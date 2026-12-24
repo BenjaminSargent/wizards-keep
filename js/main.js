@@ -120,10 +120,11 @@ function hud() {
   const out = run.folk.filter(f => !f.in).length;
   paint($('#bell'), `<button class="chip ${allIn() ? 'on' : ''}" data-act="bell">${allIn() ? 'Send them back out' : 'Everyone inside!'}</button><small>${run.folk.length} people${run.calm ? '' : `, ${out} outside`}</small>`);
   const w = run.wave, F = D.fronts(w), nf = w > 1 && F.find(f => f.w === w);
-  paint($('#horn'), `<button class="btn gold" data-act="horn">Sound the horn · wave ${w}</button><button class="chip ${run.autoHorn ? 'on' : ''}" data-act="autoHorn">Auto ${run.autoHorn ? 'on' : 'off'}</button><small>${nf ? `New attack from the ${nf.name}!` : `Attack from the ${F.map(f => f.name).join(', ')}`}</small>`);
+  paint($('#horn'), `<button class="btn gold" data-act="horn">Sound the horn · wave ${w}</button><button class="chip ${run.autoHorn ? 'on' : ''}" data-act="autoHorn">Auto ${run.autoHorn ? 'on' : 'off'}</button>`);
+  $('#foes').hidden = !run.calm; $('#foes').textContent = nf ? `New attack from the ${nf.name}!` : `Attack from the ${F.map(f => f.name).join(', ')}`;
   if (run.calm && view.aiming) view.aiming = null;
   const sp = Object.keys(run.cfg.weapons).filter(id => !D.WEAPONS[id].passive);
-  paint($('#spells'), sp.map(id => { const t = Math.max(0, run.timers[id] || 0), W = D.WEAPONS[id]; return `<button data-act="cast" data-v="${id}" data-info="spec:${id}" aria-label="${W.name}" class="${view.aiming === id ? 'aim' : ''} ${t > 0 || run.calm ? 'wait' : ''}" style="--f:${(t / run.weapon(id, 'cd') * 100).toFixed(0)}%"><img src="assets/${W.img}.png" alt="">${t > 0 ? `<b>${Math.ceil(t)}</b>` : ''}</button>`; }).join('') + (sp.length ? `<button class="auto ${run.autoCast ? 'on' : ''}" data-act="autoCast">Auto</button>` : ''));
+  paint($('#spells'), sp.map(id => { const t = Math.max(0, run.timers[id] || 0), W = D.WEAPONS[id]; return `<button data-act="cast" data-v="${id}" data-info="spec:${id}" aria-label="${W.name}" class="${view.aiming === id ? 'aim' : ''} ${t > 0 || run.calm ? 'wait' : ''}" style="--f:${(t / run.weapon(id, 'cd') * 100).toFixed(0)}%"><img src="assets/${W.img}.png" alt="">${t > 0 ? `<b>${Math.ceil(t)}</b>` : ''}</button>`; }).join('') + (sp.length ? `<button class="auto ${run.autoCast ? 'on' : ''}" data-act="autoCast">Auto</button>` : '<small>Your first special unlocks at wave 3</small>'));
   $('#aimhint').hidden = !view.aiming; if (view.aiming) $('#aimhint').textContent = `Tap a target for ${D.WEAPONS[view.aiming].name}, or tap the spell again for the thickest group`;
   paint($('#tabs'), Object.entries(TABS).map(([k, n]) => `<button data-act="tab" data-v="${k}" class="${tab === k ? 'on' : ''}">${n}</button>`).join(''));
   paint($('#panel'), tab === 'build' ? buildPanel() : tab === 'folk' ? folkPanel() : bulkSeg() + `<div class="grid">${Object.keys(D.STATS).filter(id => D.STATS[id].tab === tab && run.available(id)).map(id => {
@@ -156,7 +157,7 @@ function banner(t) { const b = $('#banner'); b.textContent = t; b.classList.remo
 
 function layout() {
   if (!run) return; const a = $('#app');
-  view.resize(a.clientWidth, Math.round(a.clientHeight * 0.56)); acc = 0;
+  view.resize(a.clientWidth, Math.round(a.clientHeight * 0.6) - $('#actions').offsetHeight); acc = 0;
 }
 // The first time a siege goes past your best wave, drop to a speed you can react at. Once per siege; the button still works after.
 function easeOff(best) {
