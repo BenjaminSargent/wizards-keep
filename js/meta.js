@@ -1,0 +1,72 @@
+// Everything that lasts between runs: gold, gems, runes, and what they bought.
+import * as D from './data.js';
+
+export const fresh = () => ({ v: 2, gold: 0, gems: 0, runes: 0, shop: {}, towers: {}, cards: {}, equip: [], cardSlots: 1, weapons: {}, best: {}, claimed: [], plan: [], auto: true, autoHorn: false, jobs: { builder: 1, bowman: 1, gatherer: 1 }, tier: 1, runs: 0, kills: 0, speed: 1, mute: false, snap: null });
+
+export class Meta {
+  constructor(data) { this.d = Object.assign(fresh(), data || {}); }
+
+  unlocks() { return new Set(D.MILESTONES.filter(m => m.unlock && this.d.claimed.includes(m.id)).map(m => m.unlock)); }
+  permits() { return 2 + D.MILESTONES.filter(m => m.unlock === 'slot' && this.d.claimed.includes(m.id)).length; }
+  maxTier() { let t = 1; const u = this.unlocks(); while (u.has('tier' + (t + 1))) t++; return t; }
+
+  config(snap) {
+    const d = this.d;
+    return { tier: snap ? snap.tier : d.tier, shop: { ...d.shop }, unlocks: this.unlocks(), towers: { ...d.towers }, permits: this.permits(), plan: d.plan, auto: d.auto, autoHorn: d.autoHorn, jobs: { ...d.jobs },
+      cards: Object.fromEntries(d.equip.map(id => [id, D.cardLevel(d.cards[id])])), weapons: JSON.parse(JSON.stringify(d.weapons)), snap };
+  }
+
+  // Record the wave reached; hands out any milestones and returns them.
+  reach(tier, wave) {
+    const d = this.d; if (wave > (d.best[tier] || 0)) d.best[tier] = wave;
+    const got = D.MILESTONES.filter(m => m.t === tier && m.w <= wave && !d.claimed.includes(m.id));
+    for (const m of got) { d.claimed.push(m.id); d.gems += m.gems || 0; d.runes += m.runes || 0; }
+    return got;
+  }
+
+  shopCost(id) { return D.cost(D.STATS[id].shop, this.d.shop[id] || 0); }
+  buyShop(id) {
+    const l = this.d.shop[id] || 0, c = this.shopCost(id);
+    if (l >= D.STATS[id].max || this.d.gold < c) return false;
+    this.d.gold -= c; this.d.shop[id] = l + 1; return true;
+  }
+  towerShopCost(id) { return D.cost(D.BUILD[id].shop, this.d.towers[id] || 0); }
+  buyTowerShop(id) {
+    const c = this.towerShopCost(id); if (this.d.gold < c) return false;
+    this.d.gold -= c; this.d.towers[id] = (this.d.towers[id] || 0) + 1; return true;
+  }
+
+  drawCard() {
+    const d = this.d; if (d.gems < D.CARD_COST) return null;
+    const open = r => Object.keys(D.CARDS).filter(id => D.CARDS[id].rar === r && (d.cards[id] || 0) < D.CARD_COPIES.at(-1));
+    let r = Math.random(), rar = r < D.RARITY_ODDS[2] ? 2 : r < D.RARITY_ODDS[2] + D.RARITY_ODDS[1] ? 1 : 0;
+    const pool = [rar, 0, 1, 2].map(open).find(p => p.length);
+    if (!pool) return null;
+    d.gems -= D.CARD_COST;
+    const id = pool[Math.floor(Math.random() * pool.length)], before = D.cardLevel(d.cards[id] || 0);
+    d.cards[id] = (d.cards[id] || 0) + 1;
+    if (!before && d.equip.length < d.cardSlots) d.equip.push(id);
+    return { id, isNew: !before, leveled: before && D.cardLevel(d.cards[id]) > before };
+  }
+  buyCardSlot() {
+    const c = D.CARD_SLOT_COST[this.d.cardSlots]; if (!c || this.d.gems < c) return false;
+    this.d.gems -= c; this.d.cardSlots++; return true;
+  }
+  toggleCard(id) {
+    const e = this.d.equip, i = e.indexOf(id);
+    if (i >= 0) { e.splice(i, 1); return true; }
+    if (e.length >= this.d.cardSlots) return false;
+    e.push(id); return true;
+  }
+
+  weaponPrice() { return D.WEAPON_UNLOCK[Object.keys(this.d.weapons).length]; }
+  buyWeapon(id) {
+    const c = this.weaponPrice(); if (this.d.weapons[id] || this.d.runes < c) return false;
+    this.d.runes -= c; this.d.weapons[id] = {}; return true;
+  }
+  upgradeWeapon(id, track) {
+    const w = this.d.weapons[id], l = w[track] || 0, c = D.weaponCost(l);
+    if (l >= D.WEAPON_MAX || this.d.runes < c) return false;
+    this.d.runes -= c; w[track] = l + 1; return true;
+  }
+}

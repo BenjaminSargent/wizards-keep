@@ -1,0 +1,1 @@
+{ "name": "Wizard's Keep", "short_name": "Wizard's Keep", "start_url": ".", "display": "standalone", "orientation": "portrait", "background_color": "#14121c", "theme_color": "#14121c", "icons": [{ "src": "assets/icon.png", "sizes": "180x180", "type": "image/png" }] }

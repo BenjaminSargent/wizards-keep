@@ -1,0 +1,33 @@
+# Wizard's Keep
+
+A fortress siege for iPhone and web. A wizard alone in his tower; his people gather what the enemy drops and build a fortress outward around him.
+
+Play: https://benjaminsargent.github.io/wizards-keep/ (pushing to `main` publishes it)
+
+Plain JavaScript on a canvas: no build step, no libraries.
+
+    python3 -m http.server 8063      # then open http://localhost:8063
+
+| File | What it does |
+| --- | --- |
+| `js/data.js` | Every tunable number: upgrades, buildings, enemies, waves, tiers, rewards, cards, spells |
+| `js/sim.js` | The battle rules. No drawing, so it can be simulated |
+| `js/meta.js` | What lasts between sieges |
+| `js/render.js` | Drawing, camera, walls (drawn in code so they join up) |
+| `js/main.js` | Screens, touch controls, saving, game loop |
+| `tools/balance.mjs` | A bot that plays the game, for balance |
+
+## How it plays
+- Between waves everything waits for the horn (or Auto). People collect drops, repair and build.
+- Attacks come from the north, then east (wave 8), west (16) and south (26).
+- Land (Utility) sets how far out you can build; the camera pulls back with it. Ranges do not grow with land.
+- Walls: palisade, reinforced (wave 12), stone (32), rune (Tier 2). A stronger wall builds over a weaker one.
+- The layout is remembered. With Auto-rebuild on, villagers put it up again as supplies allow.
+
+## Balance
+    node tools/balance.mjs 10 2 gap          # 10 hours, 2 players, layout gap|full|far|none
+    ARENA=25 node tools/balance.mjs 1 16 full # same upgrades for each layout, 16 sieges
+
+Things learned: keep walls worth building (compare with `none`), and make sure nothing can attack from beyond every defender's reach, or waves never end.
+
+Art: PixelLab.

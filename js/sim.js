@@ -1,0 +1,524 @@
+// One siege. Pure logic: no DOM, so tools/balance.mjs can play thousands of waves quickly.
+import * as D from './data.js';
+
+const { WIZ, CS, COLS, CELLS: N, KEEP_R } = D;
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+
+export class Run {
+  // cfg comes from Meta.config(): {tier, shop, unlocks:Set, towers, permits, plan, auto, jobs, cards, weapons, snap}; quiet drops visual events
+  constructor(cfg) {
+    Object.assign(this, { cfg, tier: cfg.tier, time: 0, wave: 1, waveT: 0, mana: D.START_SUPPLIES, kills: 0, over: false, usedPhoenix: false });
+    this.lv = Object.fromEntries(Object.keys(D.STATS).map(k => [k, 0]));
+    this.grid = Array(N).fill(null);
+    this.plan = (cfg.plan || []).map(p => ({ ...p })); // the layout, in build order; villagers rebuild it when auto is on
+    this.auto = cfg.auto !== false; this.autoT = 0;
+    this.earn = { gold: 0, gems: 0, runes: 0 };
+    this.enemies = []; this.shots = []; this.fx = []; this.timers = {}; this.vortex = null; this.goldenT = 0;
+    this.atkT = 0; this.pending = []; this.newWave = false; this.drops = []; this.calm = true; this.calmT = 0; this.autoHorn = !!cfg.autoHorn; this.started = !!cfg.snap; this.folk = []; this.dirty = true;
+    this.jobs = { ...cfg.jobs };
+    const s = cfg.snap;
+    if (s) {
+      Object.assign(this, { wave: s.wave, mana: s.mana, kills: s.kills, usedPhoenix: s.usedPhoenix, auto: s.auto });
+      Object.assign(this.lv, s.lv); Object.assign(this.earn, s.earn); Object.assign(this.jobs, s.jobs);
+      this.plan = s.plan; this.drops = s.drops.map(d => ({ ...d }));
+    }
+    for (const id in cfg.weapons) this.timers[id] = 8;
+    this.recalc();
+    if (s) for (const b of s.grid) { const o = this.make(b.c, b.type); o.lvl = b.lvl; o.prog = b.prog; o.hp = o.max * b.hp; this.grid[b.c] = o; }
+    this.recalc();
+    this.hp = s ? Math.min(s.hp, this.S.health) : this.S.health;
+  }
+
+  snapshot() {
+    return { tier: this.tier, wave: this.wave, mana: this.mana, hp: this.hp, kills: this.kills, usedPhoenix: this.usedPhoenix, auto: this.auto,
+      lv: { ...this.lv }, earn: { ...this.earn }, jobs: { ...this.jobs }, plan: this.plan.map(p => ({ ...p })), drops: [...this.drops, ...this.folk.filter(f => f.load).map(f => ({ x: f.x, y: f.y, v: f.load }))].map(({ x, y, v }) => ({ x, y, v })),
+      grid: this.grid.filter(Boolean).map(b => ({ c: b.c, type: b.type, lvl: b.lvl, prog: b.prog, hp: b.max ? b.hp / b.max : 1 })) };
+  }
+
+  emit(e) { if (!this.cfg.quiet) this.fx.push(e); }
+  card(id) { const l = this.cfg.cards[id]; return l ? D.CARDS[id].v(l) : 0; }
+  weapon(id, track) { const w = this.cfg.weapons[id]; return w ? D.WEAPONS[id].tracks[track].val(w[track] || 0) : 0; }
+  level(id) { return Math.min(D.STATS[id].max, (this.cfg.shop[id] || 0) + this.lv[id]); }
+  available(id) { const l = D.STATS[id].lock; return !l || this.cfg.unlocks.has(l); }
+
+  recalc() {
+    const old = this.S?.health, S = {};
+    for (const id in D.STATS) S[id] = this.available(id) ? D.STATS[id].val(this.level(id)) : 0;
+    S.damage *= 1 + this.card('blades');
+    S.speed *= 1 + this.card('haste');
+    S.health *= 1 + this.card('heart');
+    S.regen *= 1 + this.card('draught');
+    S.crit += this.card('eye');
+    S.range *= 1 + this.card('glass');
+    S.multi += this.card('volley');
+    let shrine = 0;
+    for (const b of this.grid) if (b?.type === 'shrine' && b.prog >= 1) shrine += D.shrineBonus(b.lvl, this.cfg.towers.shrine || 0);
+    S.manaMult = S.manaKill * (1 + this.card('tome')) * (1 + shrine);
+    S.goldMult = S.goldKill * (1 + this.card('sack')) * (1 + shrine) * D.tierGold(this.tier);
+    this.S = S;
+    if (old && S.health > old) this.hp += S.health - old; // buying health also heals by the amount gained
+    for (const b of this.grid) if (b?.max) { const m = this.maxHp(b.type); b.hp *= m / b.max; b.max = m; }
+    this.staff();
+  }
+
+  // --- upgrades -------------------------------------------------------------
+  runCost(id) { return D.cost(D.STATS[id].run, this.lv[id]); }
+  canBuy(id) { return this.available(id) && this.level(id) < D.STATS[id].max && this.mana >= this.runCost(id); }
+  buy(id) {
+    if (!this.canBuy(id)) return false;
+    this.mana -= this.runCost(id); this.lv[id]++; this.recalc(); return true;
+  }
+
+  // --- building -------------------------------------------------------------
+  maxHp(type) { return (D.BUILD[type].hp || 0) * this.S.masonry * D.shopPower(this.cfg.towers[type] || 0); }
+  make(c, type) { const B = D.BUILD[type], max = this.maxHp(type); return { c, type, B, ...D.cellPos(c), lvl: 1, prog: 0, max, hp: max * 0.3, t: 0, tick: 0 }; }
+  count(f) { return this.grid.filter(b => b && f(b)).length; }
+  solid(c) { return this.grid[c] && this.grid[c].B.kind !== 'trap'; }
+  unlocked(type) { const l = D.BUILD[type].lock; return !l || this.cfg.unlocks.has(l); }
+  buildCost(type) { return Math.ceil(D.BUILD[type].build * Math.pow(D.BUILD[type].grow || 1, this.count(b => b.type === type))); }
+  // Returns '' when allowed, otherwise the reason.
+  why(c, type) {
+    const B = D.BUILD[type], cur = this.grid[c];
+    if (c < 0 || D.ring(c) > this.S.land) return 'Outside your land. Buy more under Utility';
+    if (D.ring(c) < 2) return 'The tower stands here';
+    if (!this.unlocked(type)) return 'Locked';
+    if (cur && !(cur.B.kind === 'wall' && B.kind === 'wall' && B.hp > cur.B.hp)) return 'Already built here';
+    if (B.kind === 'tower' && this.count(b => b.B.kind === 'tower') >= this.cfg.permits) return 'No tower permits left';
+    if (B.kind === 'tower' && this.count(b => b.type === type) >= (B.one ? 1 : 2)) return `Only ${B.one ? 'one' : 'two'} allowed`;
+    if (B.kind !== 'trap' && !cur && this.enemies.some(e => D.cellAt(e.x, e.y) === c)) return 'Enemies in the way';
+    if (this.mana < this.buildCost(type)) return 'Not enough supplies';
+    return '';
+  }
+  build(c, type, planned) {
+    if (this.why(c, type)) return false;
+    const c0 = this.buildCost(type); this.mana -= c0; this.spent = (this.spent || 0) + c0;
+    this.grid[c] = this.make(c, type); this.dirty = true;
+    if (!planned) { this.plan = this.plan.filter(p => p.c !== c); this.plan.push({ c, type }); }
+    this.emit({ k: 'build', ...D.cellPos(c) });
+    return true;
+  }
+  upgrade(c) {
+    const b = this.grid[c];
+    if (!b || b.B.kind !== 'tower' || b.lvl >= D.TOWER_MAX || this.mana < D.upgradeCost(b.type, b.lvl)) return false;
+    this.mana -= D.upgradeCost(b.type, b.lvl); b.lvl++; this.recalc(); this.emit({ k: 'build', x: b.x, y: b.y }); return true;
+  }
+  refund(c) { const b = this.grid[c]; let v = b.B.build; for (let l = 1; l < b.lvl; l++) v += D.upgradeCost(b.type, l); return Math.floor(v * 0.5); }
+  remove(c) {
+    this.plan = this.plan.filter(p => p.c !== c);
+    if (this.grid[c]) { this.mana += this.refund(c); this.grid[c] = null; this.dirty = true; this.recalc(); }
+  }
+  damageBuilding(b, dmg, e) {
+    dmg *= 1 - this.S.armor; b.hp -= dmg; b.shake = 0.15;
+    if (e && !e.dead) {
+      if (b.B.burn) this.hit(e, this.S.damage * b.B.burn * D.shopPower(this.cfg.towers[b.type] || 0));
+      this.thorn(e);
+    }
+    if (b.hp <= 0 && this.grid[b.c] === b) {
+      this.grid[b.c] = null; this.dirty = true; this.recalc(); this.emit({ k: 'crumble', x: b.x, y: b.y, type: b.type });
+    }
+  }
+
+  // --- castle folk ----------------------------------------------------------
+  staff() { // make the people match the job counts
+    const total = this.S.folk, J = this.jobs, keys = Object.keys(D.JOBS);
+    const sum = () => keys.reduce((a, k) => a + J[k], 0);
+    while (sum() < total) J[keys.reduce((a, k) => J[k] < J[a] ? k : a, 'gatherer')]++;
+    while (sum() > total) J[keys.reduce((a, k) => J[k] > J[a] ? k : a)]--;
+    while (this.folk.length < total) this.folk.push({ x: (Math.random() - 0.5) * 60, y: 44, t: Math.random(), ph: 0, load: 0, n2: 0 });
+    this.folk.length = total;
+    let i = 0; for (const k of keys) for (let n = 0; n < J[k]; n++) { const f = this.folk[i++]; if (f.job !== k) { f.job = k; f.n = n; f.tgt = null; } f.n = n; }
+  }
+  assign(job) { // move one person into this job from the busiest other one
+    const from = Object.keys(D.JOBS).filter(k => k !== job).reduce((a, k) => this.jobs[k] > this.jobs[a] ? k : a);
+    if (!this.jobs[from]) return false;
+    this.jobs[from]--; this.jobs[job]++; this.staff(); return true;
+  }
+  walk(f, x, y, dt) {
+    const dx = x - f.x, dy = y - f.y, d = Math.hypot(dx, dy), m = (this.calm ? 105 : 70) * dt;
+    f.moving = d > 2; if (d <= m) { f.x = x; f.y = y; return true; }
+    f.x += dx / d * m; f.y += dy / d * m; f.face = dx < 0; f.ph += dt * 9; return d < 4;
+  }
+  // Archers spread over the active sides, each behind the outermost building there.
+  posts() {
+    const out = [], F = D.fronts(this.wave).map(f => {
+      const best = {};
+      for (const b of this.grid) if (b && b.B.kind !== 'trap' && b.prog >= 1) {
+        const p = b.x * f.x + b.y * f.y, side = Math.round((b.x * f.y + b.y * f.x) / CS);
+        if (p > 40 && Math.abs(side * CS) <= p && !(best[side]?.p >= p)) best[side] = { p, x: b.x - f.x * 15, y: b.y - f.y * 15 };
+      }
+      const list = Object.entries(best).sort((a, b) => Math.abs(a[0]) - Math.abs(b[0])).map(e => e[1]);
+      return list.length ? list : [-1, 0, 1].map(i => ({ x: f.x * 52 + f.y * i * 18, y: f.y * 52 + f.x * i * 18 }));
+    });
+    for (let i = 0; i < 12; i++) { const f = F[i % F.length]; out.push(f[Math.floor(i / F.length) % f.length]); }
+    return out;
+  }
+  home(f, dt) {
+    if (this.walk(f, f.load ? 0 : -40 + (f.n * 17 + (f.job === 'builder' ? 0 : 9)) % 80, f.load ? 40 : 46, dt) && f.load) {
+      this.mana += f.load; this.emit({ k: 'deposit', x: f.x, y: f.y, v: f.load }); f.load = 0; f.n2 = 0;
+    }
+  }
+  collect(f, dt) { // returns false when there is nothing left to fetch
+    if (f.drop && !this.drops.includes(f.drop)) f.drop = null;
+    const risky = d => !this.calm && (Math.max(Math.abs(d.x), Math.abs(d.y)) > (this.S.land + 1) * CS || this.enemies.some(e => dist(e, d) < 95));
+    if (f.drop && risky(f.drop)) { f.drop.by = null; f.drop = null; }
+    if (!f.drop && f.n2 < D.CARRY[f.job]) {
+      let bd = Infinity; for (const d of this.drops) if (!d.by) { const q = dist(d, f); if (q < bd && !risky(d)) { bd = q; f.drop = d; } }
+      if (f.drop) f.drop.by = f;
+    }
+    if (f.drop) { if (this.walk(f, f.drop.x, f.drop.y, dt)) { f.load += f.drop.v; f.n2++; this.drops.splice(this.drops.indexOf(f.drop), 1); f.drop = null; } return true; }
+    if (f.load) { this.home(f, dt); return true; }
+    return false;
+  }
+  people(dt) {
+    const busy = new Set(); let posts;
+    for (const f of this.folk) {
+      f.working = false;
+      if (f.job === 'builder') {
+        if (f.tgt && (this.grid[f.tgt.c] !== f.tgt || (f.tgt.prog >= 1 && f.tgt.hp >= f.tgt.max))) f.tgt = null;
+        if (!f.tgt && !f.load) {
+          let bs = Infinity;
+          for (const b of this.grid) if (b && (b.prog < 1 || b.hp < b.max * 0.97)) { const s = dist(f, b) + (busy.has(b) ? 120 : 0) + (b.prog < 1 ? -60 : b.hp / b.max * 80); if (s < bs) { bs = s; f.tgt = b; } }
+          if (f.tgt && f.drop) { f.drop.by = null; f.drop = null; }
+        }
+        const b = f.tgt;
+        if (b) { busy.add(b); f.working = this.walk(f, b.x + (f.n % 2 ? 8 : -8), b.y + 14, dt); if (f.working) this.work(b, dt); }
+        else if (!this.calm && !f.load || !this.collect(f, dt)) this.home(f, dt);
+      } else if (f.job === 'bowman') {
+        if (this.calm) { if (!this.collect(f, dt)) this.home(f, dt); continue; }
+        if (f.load) { this.home(f, dt); continue; }
+        posts ||= this.posts();
+        if ((f.look = (f.look || 0) - dt) <= 0 || !f.post) { // go where the enemy is closest, spreading out
+          f.look = 0.8; const used = new Set(this.folk.filter(o => o !== f && o.job === 'bowman').map(o => o.post)); let bs = Infinity;
+          for (let i = 0; i < 12; i++) { const e = this.nearest(posts[i], 260)[0], q = (e ? dist(e, posts[i]) : 300 + i) + (used.has(i) ? 45 : 0) + dist(f, posts[i]) * 0.3; if (q < bs) { bs = q; f.post = i; } }
+        }
+        const p = posts[f.post], there = this.walk(f, p.x + (f.n % 3 - 1) * 3, p.y, dt);
+        f.t -= dt;
+        if (f.t <= 0 && there) {
+          const e = this.nearest(f, D.BOW_RANGE)[0];
+          if (e) { f.t = 1; f.face = e.x < f.x; this.shots.push({ k: 'bow', x: f.x, y: f.y - 8, e, spd: 260, dmg: this.S.damage * this.S.drill }); }
+        }
+      } else if (!this.collect(f, dt)) this.home(f, dt);
+    }
+    for (const b of this.grid) if (b && b.prog < 1) this.work(b, dt * 0.25); // sites creep along even with no builders
+  }
+  work(b, dt) {
+    if (this.calm) dt *= D.CALM_WORK;
+    if (b.prog < 1) {
+      const p = Math.min(dt / b.B.work, 1 - b.prog); b.prog += p; b.hp = Math.min(b.max, b.hp + b.max * 0.7 * p);
+      if (b.prog >= 0.9999) { b.prog = 1; this.recalc(); }
+    } else b.hp = Math.min(b.max, b.hp + b.max * D.REPAIR * dt);
+  }
+  autoBuild(dt) {
+    if (!this.auto || (this.autoT -= dt) > 0) return;
+    this.autoT = 0.4;
+    for (const p of this.plan) {
+      const cur = this.grid[p.c];
+      if (cur && cur.type === p.type) continue;
+      const w = this.why(p.c, p.type);
+      if (!w) { this.build(p.c, p.type, true); return; }
+      if (w === 'Not enough supplies') return; // save up for the next piece in order
+    }
+  }
+
+  // --- enemies --------------------------------------------------------------
+  horn() { // the wave begins
+    if (!this.calm) return;
+    this.calm = false; this.started = true; this.waveT = 0; this.queueWave(); this.emit({ k: 'horn' });
+    for (const f of this.folk) if (f.drop) { f.drop.by = null; f.drop = null; }
+  }
+  settled() { return !this.drops.length && !this.folk.some(f => f.load) && !this.grid.some(b => b && (b.prog < 1 || b.hp < b.max * 0.97)); }
+  endWave() {
+    const S = this.S;
+    this.wave++; this.calm = true; this.calmT = 0; this.newWave = true; this.vortex = null;
+    this.mana += S.manaWave * (1 + this.card('tome')) + Math.min(this.mana * S.interest, 500 * this.tier);
+    this.gold(S.goldWave);
+    this.emit({ k: 'wave', w: this.wave });
+  }
+  queueWave() {
+    const w = this.wave, n = D.waveCount(w), bursts = D.BURSTS;
+    this.pending = [];
+    for (let i = 0; i < n; i++) {
+      const r = Math.random();
+      let type = 'goblin';
+      if (w >= 3 && r < 0.16) type = 'wolf';
+      else if (w >= 5 && r < 0.45) type = 'orc';
+      else if (w >= 9 && r < 0.6) type = 'archer';
+      else if (w >= 12 && r > 0.93) type = 'troll';
+      this.pending.push({ type, at: (i % bursts) * D.BURST_GAP + Math.random() * 3 });
+    }
+    if (w % 5 === 0 && w >= 5 && w % 10) this.pending.push({ type: 'troll', at: 2 });
+    if (w >= 14 && w % 3 === 2) for (let i = 0; i < 1 + Math.floor(w / 40); i++) this.pending.push({ type: 'ram', at: 5 + i * 2 });
+    if (w % 10 === 0) this.pending.push({ type: 'boss', at: 3 });
+    this.pending.sort((a, b) => a.at - b.at);
+  }
+
+  spawn(type) {
+    const E = D.ENEMIES[type], hp = E.hp * D.waveHp(this.wave) * D.tierHp(this.tier);
+    const F = D.fronts(this.wave), f = F[E.boss ? 0 : Math.floor(Math.random() * F.length)], d = D.spawnDist(this.S.land), l = (Math.random() - 0.5) * 2 * Math.min(110, d * 0.5);
+    this.enemies.push({ type, E, x: f.x * d + f.y * l, y: f.y * d + f.x * l, ox: (Math.random() - 0.5) * 18, oy: (Math.random() - 0.5) * 14, hp, max: hp,
+      dmg: E.dmg * D.waveDmg(this.wave) * D.tierDmg(this.tier), t: 0.4, wave: this.wave, slow: 0, poison: 0, poisonT: 0, flash: 0, ph: Math.random() * 6 });
+  }
+
+  // Shortest way to the tower from every cell; solid cells can be crossed at a price (by breaking them).
+  route() { this.dirty = false; this.flow = { normal: this.dijkstra(false), smash: this.dijkstra(true) }; }
+  dijkstra(smash) {
+    const cost = new Float64Array(N).fill(Infinity), next = new Int16Array(N).fill(-1), done = new Uint8Array(N), heap = [];
+    const push = (k, c) => { let i = heap.length; heap.push([k, c]); while (i) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
+    const pop = () => {
+      const top = heap[0], last = heap.pop(); if (!heap.length) return top;
+      heap[0] = last; let i = 0;
+      for (;;) { let m = i, l = 2 * i + 1; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (++l < heap.length && heap[l][0] < heap[m][0]) m = l; if (m === i) return top; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; }
+    };
+    for (let c = 0; c < N; c++) if (D.ring(c) < 2) { cost[c] = 0; push(0, c); }
+    while (heap.length) {
+      const u = pop()[1]; if (done[u]) continue; done[u] = 1;
+      const ux = u % COLS, uy = (u / COLS) | 0, su = this.solid(u), base = cost[u] + (su ? (smash ? 0.8 : this.grid[u].B.path) : 0);
+      for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
+        const x = ux + dx, y = uy + dy, v = y * COLS + x;
+        if ((!dx && !dy) || x < 0 || y < 0 || x >= COLS || y >= COLS || done[v]) continue;
+        if (dx && dy && (su || this.solid(uy * COLS + x) || this.solid(y * COLS + ux))) continue;
+        const k = base + (dx && dy ? 1.41 : 1);
+        if (k < cost[v]) { cost[v] = k; next[v] = u; push(k, v); }
+      }
+    }
+    return next;
+  }
+
+  hit(e, dmg, crit) {
+    if (e.dead) return;
+    if (e.poisonT > 0) dmg *= 1.15;
+    e.hp -= dmg; e.flash = 0.1;
+    this.emit({ k: 'dmg', x: e.x, y: e.y - e.E.r, v: dmg, crit });
+    if (e.hp <= 0) this.kill(e);
+  }
+  kill(e) {
+    e.dead = true; this.kills++;
+    const v = e.E.mana * D.waveMana(e.wave) * this.S.manaMult, near = this.drops.find(d => !d.by && Math.abs(d.x - e.x) < 22 && Math.abs(d.y - e.y) < 22);
+    if (near) near.v += v; else this.drops.push({ x: e.x, y: e.y + 6, v });
+    const gold = this.gold(e.E.gold * (1 + e.wave * 0.02));
+    if (e.E.boss) {
+      this.earn.gems += 1 + Math.floor(this.tier / 2);
+      if (Math.random() < 0.15 + 0.1 * this.tier) { this.earn.runes += 1; this.emit({ k: 'loot', x: e.x, y: e.y, img: 'rune' }); }
+      this.emit({ k: 'loot', x: e.x, y: e.y - 14, img: 'gem' });
+    }
+    this.emit({ k: 'die', x: e.x, y: e.y, type: e.type, gold, flip: e.flip });
+  }
+  gold(v) {
+    v *= this.S.goldMult * (this.goldenT > 0 ? this.weapon('golden', 'power') : 1);
+    this.earn.gold += v; return v;
+  }
+  thorn(e) { if (this.S.thorns > 0 && !e.dead) this.hit(e, e.max * this.S.thorns * (e.E.boss ? 0.25 : 1)); }
+
+  hurt(e, dmg) {
+    this.hp -= dmg * D.CASTLE_HIT * (1 - this.S.armor);
+    this.emit({ k: 'hurt' });
+    if (!e.dead && !e.E.shoot) this.thorn(e);
+    if (this.hp > 0 || this.over) return;
+    const p = this.card('phoenix');
+    if (p && !this.usedPhoenix) {
+      this.usedPhoenix = true; this.hp = this.S.health * p;
+      for (const o of this.enemies) if (!o.E.boss) { const d = dist(o, WIZ) || 1; o.x += o.x / d * 80; o.y += o.y / d * 80; }
+      this.emit({ k: 'phoenix' });
+    } else { this.hp = 0; this.over = true; this.killer = e.type; this.emit({ k: 'over' }); }
+  }
+
+  nearest(from, range, n = 1, not) {
+    const c = [];
+    for (const e of this.enemies) if (!e.dead && !(not && not.has(e))) { const d = dist(e, from) - e.E.r; if (d <= range) c.push([d, e]); }
+    if (n === 1) { let b = null; for (const x of c) if (!b || x[0] < b[0]) b = x; return b ? [b[1]] : []; }
+    return c.sort((a, b) => a[0] - b[0]).slice(0, n).map(x => x[1]);
+  }
+  crowd(from = WIZ, range = 999) { // enemy with the most neighbours, from a small sample
+    let best = null, bn = -1;
+    const inR = this.enemies.filter(e => !e.dead && dist(e, from) < range);
+    for (let i = 0; i < Math.min(8, inR.length); i++) {
+      const e = inR[Math.floor(Math.random() * inR.length)]; let n = 0;
+      for (const o of inR) if (dist(o, e) < 36) n++;
+      if (n > bn) { bn = n; best = e; }
+    }
+    return best;
+  }
+  splash(x, y, r, dmg) { for (const e of this.enemies) if (!e.dead && dist(e, { x, y }) < r + e.E.r * 0.5) this.hit(e, dmg); }
+  chain(from, first, n, dmg) {
+    const seen = new Set(), pts = [{ x: from.x, y: from.y }]; let e = first;
+    while (e && n-- > 0) {
+      seen.add(e); pts.push({ x: e.x, y: e.y }); this.hit(e, dmg);
+      e = this.nearest(e, 60, 1, seen)[0];
+    }
+    this.emit({ k: 'zap', pts });
+  }
+  boltDamage() { return this.S.damage * (1 + this.card('fury') * (1 - this.hp / this.S.health)); }
+
+  // --- main loop ------------------------------------------------------------
+  step(dt) {
+    if (this.over) return;
+    const S = this.S;
+    this.time += dt; this.newWave = false;
+    this.autoBuild(dt);
+    this.people(dt);
+    if (this.dirty) this.route();
+    if (this.calm) {
+      this.calmT += dt; this.fly(dt);
+      for (const b of this.grid) if (b?.shake > 0) b.shake -= dt;
+      if (this.autoHorn && this.started && this.calmT > 2 && (this.settled() || this.calmT > D.CALM_LIMIT)) this.horn();
+      return;
+    }
+    this.waveT += dt;
+    this.hp = Math.min(S.health, this.hp + S.regen * dt);
+    while (this.pending.length && this.pending[0].at <= this.waveT) this.spawn(this.pending.shift().type);
+    if (!this.pending.length && !this.enemies.length) { this.endWave(); return; }
+    if (this.waveT > D.WAVE_LIMIT) { this.endWave(); this.horn(); } // too slow: the next wave arrives on top
+
+    this.atkT -= dt;
+    if (this.atkT <= 0) {
+      const t = this.nearest(WIZ, S.range, Math.random() < S.multi ? 3 : 1);
+      if (t.length) {
+        for (const e of t) this.shots.push({ k: 'bolt', x: 0, y: -58, e, spd: 330, crit: Math.random() < S.crit, bounce: Math.random() < S.bounce ? 2 : 0 });
+        this.atkT = Math.max(0, this.atkT + 1 / S.speed); this.emit({ k: 'shoot' });
+      } else this.atkT = 0;
+    }
+
+    for (const e of this.enemies) e.slow = 0;
+    if (this.cfg.cards.chill) { const c = this.card('chill'); for (const e of this.enemies) if (dist(e, WIZ) < S.range) e.slow = c; }
+    for (const b of this.grid) if (b) { if (b.shake > 0) b.shake -= dt; if (b.prog >= 1) this.tower(b, dt); }
+    this.weapons(dt);
+    this.fly(dt);
+    for (const e of this.enemies) if (!e.dead) this.march(e, dt);
+    this.enemies = this.enemies.filter(e => !e.dead);
+  }
+
+  fly(dt) {
+    const S = this.S;
+    for (const p of this.shots) {
+      if (p.k === 'bolt' || p.k === 'bow') {
+        if (p.e.dead) { p.e = this.nearest(p, 60)[0]; if (!p.e) { p.done = true; continue; } }
+        const d = dist(p, p.e), m = p.spd * dt;
+        p.a = Math.atan2(p.e.y - p.y, p.e.x - p.x);
+        if (d > m + 4) { p.x += (p.e.x - p.x) / d * m; p.y += (p.e.y - p.y) / d * m; continue; }
+        if (p.k === 'bow') { this.hit(p.e, p.dmg); p.done = true; continue; }
+        const dmg = this.boltDamage() * (p.crit ? S.critMult : 1), e = p.e;
+        this.hit(e, dmg, p.crit);
+        if (S.steal) this.hp = Math.min(S.health, this.hp + dmg * S.steal);
+        if (this.cfg.weapons.chain && Math.random() < this.weapon('chain', 'chance')) this.chain(p, this.nearest(e, 60, 1, new Set([e]))[0] || e, this.weapon('chain', 'count'), S.damage * this.weapon('chain', 'power'));
+        (p.seen ||= new Set()).add(e);
+        const n = p.bounce-- > 0 && this.nearest(e, 80, 1, p.seen)[0];
+        if (n) p.e = n; else p.done = true;
+      } else if (p.k === 'spear') {
+        p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt;
+        for (const e of this.enemies) if (!e.dead && !p.seen.has(e) && dist(e, p) < e.E.r + 4) { p.seen.add(e); this.hit(e, p.dmg); }
+        if (p.life <= 0) p.done = true;
+      } else if (p.k === 'shell' || p.k === 'meteor') {
+        p.t += dt;
+        if (p.t >= p.dur) { p.done = true; this.splash(p.tx, p.ty, p.r, p.dmg); this.emit({ k: 'boom', x: p.tx, y: p.ty, r: p.r }); }
+      } else if (p.k === 'arrow') {
+        const d = dist(p, p.to), m = 170 * dt;
+        p.a = Math.atan2(p.to.y - p.y, p.to.x - p.x);
+        if (d > m + (p.to.c === undefined ? 24 : 5)) { p.x += (p.to.x - p.x) / d * m; p.y += (p.to.y - p.y) / d * m; continue; }
+        p.done = true;
+        if (p.to.c === undefined) this.hurt(p.e, p.dmg); else if (this.grid[p.to.c] === p.to) this.damageBuilding(p.to, p.dmg);
+      }
+    }
+    this.shots = this.shots.filter(p => !p.done);
+  }
+
+  march(e, dt) {
+    const E = e.E;
+    e.flash -= dt; if (e.lunge > 0) e.lunge -= dt;
+    if (e.poisonT > 0) { e.poisonT -= dt; e.hp -= e.poison * dt; if (e.hp <= 0) { this.kill(e); return; } }
+    const v = this.vortex;
+    if (v && dist(e, v) < v.r + E.r) {
+      const k = (E.boss ? 0.4 : 2.2) * dt; e.x += (v.x - e.x) * k; e.y += (v.y - e.y) * k;
+      if (!E.boss) return;
+    }
+    let tx, ty, foe = null; // foe: a building, or 'castle'
+    const far = dist(e, WIZ);
+    if (far < KEEP_R + E.r * 0.5) foe = 'castle';
+    else {
+      if (E.shoot) {
+        if (far < E.shoot + 10) foe = 'castle';
+        else if ((e.t -= dt) <= 0) { // loose arrows at walls and towers without breaking stride
+          let bd = E.shoot, b0 = null; for (const b of this.grid) if (b && b.B.kind !== 'trap') { const d = dist(e, b); if (d < bd) { bd = d; b0 = b; } }
+          e.t = b0 ? 1.4 : 0.2; if (b0) { e.lunge = 0.2; this.shots.push({ k: 'arrow', x: e.x, y: e.y - 4, e, to: b0, dmg: e.dmg }); }
+        }
+      }
+      if (!foe) {
+        const c = D.cellAt(e.x, e.y), under = this.grid[c];
+        if (under && under.B.kind === 'trap' && under.prog >= 1) e.slow = Math.max(e.slow, under.B.slow);
+        const n = c < 0 ? -1 : (E.smash ? this.flow.smash : this.flow.normal)[c];
+        if (n < 0) { tx = 0; ty = 0; }
+        else {
+          const p = D.cellPos(n), b = this.solid(n) ? this.grid[n] : null, vert = n % COLS === c % COLS;
+          tx = p.x + (b && !vert ? 0 : e.ox); ty = p.y + (b && vert ? 0 : e.oy);
+          if (b && Math.max(Math.abs(e.x - p.x), Math.abs(e.y - p.y)) < 23 + E.r * 0.3) foe = b;
+        }
+      }
+    }
+    if (!foe) {
+      const dx = tx - e.x, dy = ty - e.y, d = Math.hypot(dx, dy) || 1, m = Math.min(d, E.spd * (1 - Math.min(0.75, e.slow)) * dt);
+      e.x += dx / d * m; e.y += dy / d * m; e.ph += dt * E.spd * 0.35;
+      if (Math.abs(dx) > 6) e.flip = dx < 0;
+      return;
+    }
+    if (foe !== 'castle' && Math.abs(foe.x - e.x) > 4) e.flip = foe.x < e.x;
+    if ((e.t -= dt) > 0) return;
+    e.t = 1.2; e.lunge = 0.2;
+    if (E.shoot) this.shots.push({ k: 'arrow', x: e.x, y: e.y - 4, e, to: foe === 'castle' ? { x: 0, y: -10 } : foe, dmg: e.dmg });
+    else if (foe === 'castle') this.hurt(e, e.dmg);
+    else this.damageBuilding(foe, e.dmg * E.siege, e);
+  }
+
+  tower(b, dt) {
+    const B = b.B, shop = this.cfg.towers[b.type] || 0;
+    if (B.kind === 'wall' || b.type === 'shrine') return;
+    if (B.kind === 'trap') {
+      if ((b.tick -= dt) > 0) return;
+      b.tick = 0.5; const d = this.S.damage * B.mult * 0.5 * D.shopPower(shop);
+      for (const e of this.enemies) if (!e.dead && Math.abs(e.x - b.x) < CS / 2 + 2 && Math.abs(e.y - b.y) < CS / 2 + 2) this.hit(e, d);
+      return;
+    }
+    const dmg = this.S.damage * B.mult * D.towerPower(b.lvl, shop);
+    if (b.type === 'frost') { const sl = D.frostSlow(b.lvl, shop); for (const e of this.enemies) if (dist(e, b) < B.range) e.slow = Math.max(e.slow, sl); }
+    if ((b.t -= dt) > 0) return;
+    const e = this.nearest(b, B.range)[0];
+    if (!e) { b.t = 0; return; }
+    b.t = B.cd; b.kick = 0.15;
+    if (b.type === 'ballista') {
+      const a = Math.atan2(e.y - b.y + 10, e.x - b.x);
+      this.shots.push({ k: 'spear', x: b.x, y: b.y - 10, vx: Math.cos(a) * 300, vy: Math.sin(a) * 300, a, life: 0.6, dmg, seen: new Set() });
+    } else if (b.type === 'frost') {
+      this.splash(b.x, b.y, B.range, dmg); this.emit({ k: 'frost', x: b.x, y: b.y, r: B.range });
+    } else if (b.type === 'bombard') {
+      const c = this.crowd(b, B.range) || e;
+      this.shots.push({ k: 'shell', x: b.x, y: b.y - 12, tx: c.x, ty: c.y, t: 0, dur: 0.6, r: 36, dmg });
+    } else if (b.type === 'cauldron') {
+      for (const o of this.nearest(b, B.range, 4)) { o.poison = dmg; o.poisonT = 4; this.emit({ k: 'splat', x0: b.x, y0: b.y - 12, x: o.x, y: o.y }); }
+    } else if (b.type === 'obelisk') this.chain({ x: b.x, y: b.y - 18 }, e, 4, dmg);
+  }
+
+  weapons(dt) {
+    const S = this.S.range;
+    if (this.goldenT > 0) this.goldenT -= dt;
+    const v = this.vortex;
+    if (v) {
+      v.t -= dt; v.tick -= dt;
+      if (v.tick <= 0) { v.tick = 0.5; this.splash(v.x, v.y, v.r, v.dmg * 0.5); }
+      if (v.t <= 0) this.vortex = null;
+    }
+    for (const id in this.cfg.weapons) {
+      if (id === 'chain') continue;
+      this.timers[id] -= dt;
+      if (this.timers[id] > 0) continue;
+      if (id === 'golden') this.goldenT = this.weapon(id, 'dur');
+      else {
+        const c = this.crowd(WIZ, S * D.SPELL_REACH); if (!c) { this.timers[id] = 0.5; continue; }
+        if (id === 'vortex') this.vortex = { x: c.x, y: c.y, r: 55, t: this.weapon(id, 'dur'), tick: 0, dmg: this.S.damage * this.weapon(id, 'power') };
+        else for (let i = 0; i < this.weapon(id, 'count'); i++) {
+          const m = this.crowd(WIZ, S * D.SPELL_REACH);
+          this.shots.push({ k: 'meteor', tx: m.x + (Math.random() - 0.5) * 24, ty: m.y + (Math.random() - 0.5) * 24, t: -i * 0.22, dur: 0.7, r: 40, dmg: this.S.damage * this.weapon(id, 'power') });
+        }
+      }
+      this.timers[id] = this.weapon(id, 'cd');
+      this.emit({ k: 'cast', id });
+    }
+  }
+}

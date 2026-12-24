@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Wizard's Keep</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Wizard's Keep">
+<meta name="theme-color" content="#14121c">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="assets/icon.png">
+<link rel="apple-touch-icon" href="assets/icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <section id="home">
+    <header class="bar" id="purse"></header>
+    <main id="page"></main>
+    <nav id="nav"></nav>
+  </section>
+  <section id="battle" hidden>
+    <header class="bar" id="hud"></header>
+    <div id="stage"><canvas id="cv"></canvas><div id="banner"></div><div id="horn"></div></div>
+    <div id="hp"><i></i><span></span></div>
+    <div id="tabs"></div>
+    <div id="panel"></div>
+  </section>
+  <div id="toasts" aria-live="polite"></div>
+  <div id="modal" hidden></div>
+</div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
