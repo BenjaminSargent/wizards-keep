@@ -2,7 +2,7 @@
 
 A fortress siege for iPhone and web. A wizard alone in his tower; his people gather what the enemy drops and build a fortress outward around him.
 
-Play: https://benjaminsargent.github.io/wizards-keep/ (pushing to `main` publishes it)
+Play: https://benjaminsargent.github.io/wizards-keep/ (publish with `tools/publish.sh "what changed"`, which raises the version number and pushes `main`)
 
 The map is rings of slots around the tower (`js/data.js`: `slot`, `cellAt`, `NEAR`), so walls curve and enemies path around them. Specials are in `WEAPONS`; they unlock through `MILESTONES`.
 

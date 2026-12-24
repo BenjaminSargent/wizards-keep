@@ -57,7 +57,7 @@ const pages = {
     <div class="tier"><button class="btn" data-act="tier" data-v="-1" aria-label="Lower tier" ${t <= 1 ? 'disabled' : ''}>‹</button><div><strong>Tier ${t}</strong><small>Best wave ${best || '–'} · Gold ×${D.tierGold(t)}</small></div><button class="btn" data-act="tier" data-v="1" aria-label="Higher tier" ${t >= meta.maxTier() ? 'disabled' : ''}>›</button></div>
     ${s ? `<button class="btn gold big" data-act="resume">Continue siege · wave ${s.wave}</button><div style="height:8px"></div><button class="btn big" data-act="start">Start a new siege</button>` : `<button class="btn gold big" data-act="start">Defend the castle</button>`}
     ${next ? `<div style="margin-top:14px"><small>Next reward at wave ${next.w}: ${reward(next)}</small><div class="meter"><i style="width:${Math.min(100, best / next.w * 100)}%"></i></div></div>` : ''}
-    ${t === meta.maxTier() && t < D.TIERS ? `<p style="margin-top:10px">Reach wave ${D.TIER_WAVE} here to open Tier ${t + 1}.</p>` : ''}`;
+    ${t === meta.maxTier() && t < D.TIERS ? `<p style="margin-top:10px">Reach wave ${D.TIER_WAVE} here to open Tier ${t + 1}.</p>` : ''}<p class="ver">Version ${D.VERSION}</p>`;
   },
   shop() {
     const u = meta.unlocks(), d = meta.d;
@@ -212,7 +212,7 @@ const act = {
   recruit() { many(1, () => run.recruit()); }, job(v) { sound(run.assign(v) ? 'buy' : 'no'); },
   buy(v) { many(bulk, () => run.buy(v)); }, upTower() { many(1, () => run.upgrade(view.sel)); }, remove() { run.remove(view.sel); view.sel = -1; sound('crumble'); },
   speed() { const s = meta.unlocks().has('speed3') ? [1, 2, 3] : [1, 2]; meta.d.speed = s[(s.indexOf(meta.d.speed) + 1) % s.length]; },
-  pause() { paused = true; modal(`<h2>Paused</h2><button class="btn gold big" data-act="unpause">Keep fighting</button><button class="btn" data-act="mute">Sound on or off</button><button class="btn red" data-act="retreat">Retreat and keep the gold</button>`); },
+  pause() { paused = true; modal(`<h2>Paused</h2><button class="btn gold big" data-act="unpause">Keep fighting</button><button class="btn" data-act="mute">Sound on or off</button><button class="btn red" data-act="retreat">Retreat and keep the gold</button><p class="ver">Version ${D.VERSION}</p>`); },
   unpause() { paused = false; closeModal(); }, retreat() { paused = false; run.over = true; finish(); }, home(v) { leave(v); }, again() { endShown = false; begin(); },
 };
 document.addEventListener('click', ev => {

@@ -88,3 +88,4 @@ h2 { font-size:18px; margin:4px 0 2px; } p { margin:2px 0 10px; color:var(--dim)
 #spells img { width:34px; height:34px; } #spells .wait { border-color:var(--edge); } #spells .wait img { opacity:.55; } #spells button::after { content:""; position:absolute; inset:auto 0 0 0; height:var(--f,0%); background:#000a; } #spells b { position:absolute; z-index:1; font-size:16px; text-shadow:0 1px 3px #000,0 0 3px #000; }
 #spells .aim { border-color:#ff9a3c; box-shadow:0 0 0 3px #ff9a3c88; } #spells .auto { height:48px; font-size:12px; border-color:var(--edge); } #spells .auto.on { background:#39602f; border-color:var(--green); } #spells .auto::after { display:none; }
 #aimhint { position:absolute; top:56px; left:20px; right:20px; line-height:1.3; text-shadow:0 1px 2px #000,0 0 5px #000; pointer-events:none; }
+.ver { margin-top:16px; text-align:center; font-size:12.5px; opacity:.7; }
