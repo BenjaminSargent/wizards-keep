@@ -1,5 +1,5 @@
 // All tunable game numbers live here. No drawing, no saving.
-export const VERSION = 9; // shown in the game; tools/publish.sh raises it
+export const VERSION = 10; // shown in the game; tools/publish.sh raises it
 
 // The world is a set of rings around the wizard's tower at (0, 0). Each ring is cut into slots about CS wide.
 // Slot 0 of a ring points north and they run clockwise. Cell 0 is the castle itself; buildable rings start at 2.
@@ -73,13 +73,13 @@ export const STATS = {
 
   drill:    { tab: 'attack', name: 'Archer Training', desc: 'Damage of your castle archers, as a share of the wizard\'s.', max: 60, val: l => 0.4 + 0.02 * l, f: pct, run: [10, 1.1], shop: [20, 1.11] },
 
-  health:   { tab: 'defense', name: 'Castle Health', desc: 'How much punishment the castle can take once the enemy reaches the tower.', max: 999, val: l => 25 * (1 + 0.3 * l) * Math.pow(1.015, l), f: num, run: [5, 1.085], shop: [10, 1.085] },
+  health:   { tab: 'defense', name: 'Castle Health', desc: 'How much punishment the castle can take once the enemy reaches the tower.', max: 999, val: l => 25 * (1 + 0.6 * l) * Math.pow(1.025, l), f: num, run: [5, 1.085], shop: [10, 1.085] },
   masonry:  { tab: 'defense', name: 'Masonry', desc: 'Strength of every wall and tower you place.', max: 999, val: l => (1 + 0.3 * l) * Math.pow(1.015, l), f: v => '×' + v.toFixed(2), run: [6, 1.085], shop: [10, 1.085] },
   grit:     { tab: 'defense', name: 'Villager Health', desc: 'How many blows your people can take. Wounds last the whole siege.', max: 999, val: l => 8 * (1 + 0.3 * l) * Math.pow(1.015, l), f: num, run: [5, 1.085], shop: [10, 1.085] },
-  regen:    { tab: 'defense', name: 'Castle Repair', desc: 'Castle health restored every second.', max: 999, val: l => 0.15 * l * Math.pow(1.025, l), f: v => num(v) + '/s', run: [6, 1.09], shop: [12, 1.09] },
+  regen:    { tab: 'defense', name: 'Castle Repair', desc: 'Castle health restored every second.', max: 999, val: l => 0.3 * l * Math.pow(1.03, l), f: v => num(v) + '/s', run: [6, 1.09], shop: [12, 1.09] },
   armor:    { tab: 'defense', name: 'Armor', desc: 'Percentage of damage blocked by the castle, walls and towers.', max: 100, val: l => 0.006 * l, f: pct, run: [12, 1.08], shop: [30, 1.08] },
   thorns:   { tab: 'defense', name: 'Thorns', desc: 'Attackers lose this much of their full health per hit. Bosses take a quarter.', max: 50, val: l => 0.01 * l, f: pct, run: [30, 1.12], shop: [80, 1.12], lock: 'thorns' },
-  steal:    { tab: 'defense', name: 'Life Drain', desc: 'Share of bolt damage returned as health.', max: 50, val: l => 0.0005 * l, f: v => (v * 100).toFixed(2) + '%', run: [40, 1.12], shop: [200, 1.12], lock: 'steal' },
+  steal:    { tab: 'defense', name: 'Life Drain', desc: 'Heals the castle by this share of the damage your bolts do. It does not mend walls, towers or people.', max: 50, val: l => 0.005 * l, f: v => (v * 100).toFixed(1) + '%', run: [40, 1.12], shop: [200, 1.12], lock: 'steal' },
 
   folk:     { tab: 'utility', name: 'Villagers', desc: 'People you can put to work as builders, archers or gatherers.', max: 12, val: l => 3 + l, f: v => v, run: [50, 1.75], shop: [120, 2] },
   land:     { tab: 'utility', name: 'Land', desc: 'How far from the tower you can build. The view widens and your tower grows grander with it.', max: MAXLAND - 3, val: l => 3 + l, f: v => v - 1 + ' rings', run: [45, 2], shop: [250, 3.2] },
@@ -196,7 +196,7 @@ export const waveDmg = w => 1.6 * (1 + 0.15 * w) * Math.pow(1.045, w);
 export const waveMana = w => 1.3 + 0.04 * w;
 export const START_SUPPLIES = 45;
 
-export const CASTLE_HIT = 7; // enemies at the tower do real damage, so stop them at the walls
+export const CASTLE_HIT = 3; // enemies at the tower do real damage, so stop them at the walls
 export const TIERS = 10;
 export const tierHp = t => Math.pow(9, t - 1);
 export const tierDmg = t => Math.pow(6, t - 1);

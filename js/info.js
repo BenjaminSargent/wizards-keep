@@ -40,7 +40,7 @@ const NOTES = {
   damage: 'Specials and spike pits scale from it too.', range: 'Archers and towers have their own range, which this does not change.',
   health: 'Only used up by enemies who reach the tower, or by goblin archers in range.', masonry: 'Towers get stronger too, not only walls.',
   grit: 'Someone right behind a wall takes half damage from arrows. Raising this also gives wounded people the extra health.',
-  regen: 'Works only during battle.', armor: 'Protects the castle, walls and towers, but not your people.', thorns: 'Triggers when enemies strike the castle, walls or towers in melee.',
+  regen: 'Works only during battle, and only on the castle. Builders mend walls and towers.', armor: 'Protects the castle, walls and towers, but not your people.', thorns: 'Triggers when enemies strike the castle, walls or towers in melee.',
   folk: 'New people join the job with the fewest hands.', land: 'More room means a longer wall to pay for and defend.', manaKill: 'Your people still have to carry the drops home.', manaWave: 'Paid at once, with no carrying.',
 };
 
