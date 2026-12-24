@@ -31,7 +31,7 @@ export class Run {
       if (s.tally) this.tally = structuredClone(s.tally);
       this.plan = s.plan; this.drops = s.drops.map(d => ({ ...d }));
     }
-    this.autoCast = !!cfg.autoCast; this.wardT = 0; Object.assign(this.timers, s?.timers);
+    this.autoCast = !!cfg.autoCast; this.autoRecruit = !!cfg.autoRecruit; this.wardT = 0; Object.assign(this.timers, s?.timers);
     this.recalc();
     if (s) for (const b of s.grid) { const o = this.make(b.c, b.type); o.lvl = b.lvl; o.prog = b.prog; o.hp = o.max * b.hp; this.grid[b.c] = o; }
     this.recalc();
@@ -388,6 +388,7 @@ export class Run {
     if (this.over) return;
     const S = this.S;
     this.time += dt; this.newWave = false;
+    if (this.autoRecruit && this.calm && this.lost) this.recruit(); // between waves, before rebuilding spends the supplies
     this.autoBuild(dt);
     this.people(dt);
     if (this.dirty) this.route();

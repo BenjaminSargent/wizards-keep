@@ -145,11 +145,11 @@ function buildPanel() {
 }
 function folkPanel() {
   const c = run.recruitCost();
-  return `<div class="hint"><span>Wounds never heal during a siege, and the fallen stay fallen. Anyone inside the tower is safe.</span></div>` + Object.entries(D.JOBS).map(([k, J]) => {
+  return `<div class="hint"><span>Wounds never heal during a siege, and the fallen stay fallen until replaced. Anyone inside the tower is safe.</span><button class="chip ${run.autoRecruit ? 'on' : ''}" data-act="autoRecruit">Auto-replace ${run.autoRecruit ? 'on' : 'off'}</button></div>` + Object.entries(D.JOBS).map(([k, J]) => {
     const extra = k === 'bowman' ? ` · ${fmt(run.S.damage * run.S.drill)} damage each` : '';
     const pips = run.folk.filter(f => f.job === k).map(f => { const h = Math.max(0, Math.min(1, f.hp / run.S.grit)); return `<i class="${h < D.BADLY_HURT ? 'bad' : ''}"><u style="width:${Math.round(h * 100)}%"></u></i>`; }).join('');
     return `<div class="item" data-info="job:${k}"><img src="assets/${J.img}.png" alt=""><div><b>${J.name}: ${run.jobs[k]}</b><div class="pips">${pips}</div><p>${J.desc}${extra}</p></div><div class="two"><button class="btn gold" data-act="job" data-v="${k}" aria-label="One more to ${J.name}" ${run.jobs[k] >= run.folk.length ? 'disabled' : ''}>+1</button><button class="chip ${run.inside[k] ? 'on' : ''}" data-act="inside" data-v="${k}">${run.inside[k] ? 'Stay inside' : 'Go out'}</button></div></div>`;
-  }).join('') + (run.lost ? `<button class="btn" style="width:100%" data-act="recruit" ${run.mana < c ? 'disabled' : ''}>Replace a fallen villager (${run.lost} lost) ${cur('supply', fmt(c))}</button>` : '') + '<p style="margin-top:8px;font-size:12.5px">Orders apply during battle. +1 moves the healthiest person from the busiest other job. Train more people under Utility, and toughen them under Defense.</p>';
+  }).join('') + (run.lost ? `<button class="btn" style="width:100%" data-act="recruit" ${run.mana < c ? 'disabled' : ''}>Replace a fallen villager (${run.lost} lost) ${cur('supply', fmt(c))}</button>` : '') + '<p style="margin-top:8px;font-size:12.5px">Auto-replace hires new people between waves whenever you can afford it, before anything is rebuilt. Each one costs more than the last. Orders apply during battle. +1 moves the healthiest person from the busiest other job. Train more people under Utility, and toughen them under Defense.</p>';
 }
 const allIn = () => Object.values(run.inside).every(Boolean);
 function banner(t) { const b = $('#banner'); b.textContent = t; b.classList.remove('show'); void b.offsetWidth; b.classList.add('show'); }
@@ -226,6 +226,7 @@ const act = {
     if (!run.cast(v)) { sound('no'); toast('No enemies in reach'); } view.aiming = null;
   },
   autoCast() { run.autoCast = meta.d.autoCast = !run.autoCast; save(); },
+  autoRecruit() { run.autoRecruit = meta.d.autoRecruit = !run.autoRecruit; save(); },
   autoHorn() { run.autoHorn = meta.d.autoHorn = !run.autoHorn; },
   tab(v) { tab = v; view.showGrid = v === 'build'; if (v !== 'build') { view.placing = null; view.sel = -1; } $('#panel').scrollTop = 0; },
   place(v) { view.placing = view.placing === v ? null : v; view.sel = view.hover = -1; }, deselect() { view.sel = -1; },
