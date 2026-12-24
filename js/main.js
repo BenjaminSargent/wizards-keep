@@ -3,6 +3,7 @@ import * as D from './data.js';
 import { Run } from './sim.js';
 import { Meta } from './meta.js';
 import { View, loadArt, icon } from './render.js';
+import { info } from './info.js';
 import { sound, wake, setMuted } from './audio.js';
 
 const KEY = 'wizards-keep-save2', $ = s => document.querySelector(s), fmt = D.fmt;
@@ -46,7 +47,7 @@ const total = (price, have, max, n) => { let c = 0, k = 0; while (k < n && have 
 
 function upgradeBtn(id, act, have, price, money, coin, valueAt) {
   const S = D.STATS[id], lvl = valueAt.lvl, [c, k] = total(price, have, have + S.max - lvl, bulk), max = lvl >= S.max;
-  return `<button class="up ${max ? 'max' : money >= c ? 'can' : 'no'}" data-act="${act}" data-v="${id}"><b>${S.name}</b><small>${S.f(valueAt.now)}${max ? '' : ` → ${S.f(S.val(lvl + k) * valueAt.scale)}`}</small><span class="row">${max ? '<span class="cur">MAX</span>' : cur(coin, fmt(c))}<small>Lv ${lvl}</small></span></button>`;
+  return `<button class="up ${max ? 'max' : money >= c ? 'can' : 'no'}" data-act="${act}" data-v="${id}" data-info="stat:${id}"><b>${S.name}</b><small>${S.f(valueAt.now)}${max ? '' : ` → ${S.f(S.val(lvl + k) * valueAt.scale)}`}</small><span class="row">${max ? '<span class="cur">MAX</span>' : cur(coin, fmt(c))}<small>Lv ${lvl}</small></span></button>`;
 }
 const lockName = l => { const m = D.MILESTONES.find(m => m.unlock === l); return m ? `Tier ${m.t}, wave ${m.w}` : ''; };
 
@@ -65,12 +66,12 @@ const pages = {
     let body;
     if (shopTab === 'build') body = Object.entries(D.BUILD).map(([id, B]) => {
       const open = !B.lock || u.has(B.lock), l = d.towers[id] || 0, c = meta.towerShopCost(id);
-      return `<div class="item ${open ? '' : 'lock'}"><img src="${icon(id)}" alt=""><div><b>${B.name}</b>${l ? ` <small>+${l * 12}%</small>` : ''}<p>${open ? B.desc : 'Unlock: ' + lockName(B.lock)}</p></div>${open ? `<button class="btn" data-act="buyTower" data-v="${id}" ${d.gold < c ? 'disabled' : ''}>${cur('gold', fmt(c))}</button>` : ''}</div>`;
+      return `<div class="item ${open ? '' : 'lock'}" data-info="build:${id}"><img src="${icon(id)}" alt=""><div><b>${B.name}</b>${l ? ` <small>+${l * 12}%</small>` : ''}<p>${open ? B.desc : 'Unlock: ' + lockName(B.lock)}</p></div>${open ? `<button class="btn" data-act="buyTower" data-v="${id}" ${d.gold < c ? 'disabled' : ''}>${cur('gold', fmt(c))}</button>` : ''}</div>`;
     }).join('');
     else body = bulkSeg() + `<div class="grid">${Object.entries(D.STATS).filter(([, S]) => S.tab === shopTab).map(([id, S]) => S.lock && !u.has(S.lock)
-      ? `<div class="up no"><b>${S.name}</b><small>Unlock: ${lockName(S.lock)}</small></div>`
+      ? `<div class="up no" data-info="stat:${id}"><b>${S.name}</b><small>Unlock: ${lockName(S.lock)}</small></div>`
       : upgradeBtn(id, 'buyShop', d.shop[id] || 0, S.shop, d.gold, 'gold', { lvl: d.shop[id] || 0, now: S.val(d.shop[id] || 0), scale: 1 })).join('')}</div>`;
-    return `<h2>Workshop</h2><p>Permanent upgrades. Every siege starts with these.</p>${tabs}${body}`;
+    return `<h2>Workshop</h2><p>Permanent upgrades. Every siege starts with these. Press and hold anything for details.</p>${tabs}${body}`;
   },
   cards() {
     const d = meta.d, sc = D.CARD_SLOT_COST[d.cardSlots], done = Object.keys(D.CARDS).every(id => (d.cards[id] || 0) >= D.CARD_COPIES.at(-1));
@@ -84,8 +85,8 @@ const pages = {
     const d = meta.d, have = meta.specials(), ids = Object.keys(D.WEAPONS).sort((a, b) => !!have[b] - !!have[a]);
     return `<h2>Specials</h2><p>Your wizard's own spells. Tap one in battle to cast it, then wait for it to recharge. Runes come from rewards and Orc Warlords.</p>` + ids.map(id => {
       const w = D.WEAPONS[id], own = have[id];
-      return `<div class="item ${own ? '' : 'lock'}"><img src="assets/${w.img}.png" alt=""><div><b>${w.name}${w.passive ? ' · always on' : ''}</b><p>${w.desc}</p>${own ? '' : `<p>Unlock: ${lockName('sp-' + id)}</p>`}</div></div>` +
-        (own ? `<div class="track">${Object.entries(w.tracks).map(([k, T]) => { const l = own[k] || 0, m = l >= D.WEAPON_MAX, p = D.weaponCost(l); return `<button class="up ${m ? 'max' : d.runes >= p ? 'can' : 'no'}" data-act="track" data-v="${id}" data-k="${k}"><b>${T.name}</b><small>${T.f(T.val(l))}${m ? '' : ' → ' + T.f(T.val(l + 1))}</small>${m ? '<span class="cur">MAX</span>' : cur('rune', p)}</button>`; }).join('')}</div>` : '');
+      return `<div class="item ${own ? '' : 'lock'}" data-info="spec:${id}"><img src="assets/${w.img}.png" alt=""><div><b>${w.name}${w.passive ? ' · always on' : ''}</b><p>${w.desc}</p>${own ? '' : `<p>Unlock: ${lockName('sp-' + id)}</p>`}</div></div>` +
+        (own ? `<div class="track">${Object.entries(w.tracks).map(([k, T]) => { const l = own[k] || 0, m = l >= D.WEAPON_MAX, p = D.weaponCost(l); return `<button class="up ${m ? 'max' : d.runes >= p ? 'can' : 'no'}" data-act="track" data-v="${id}" data-k="${k}" data-info="spec:${id}"><b>${T.name}</b><small>${T.f(T.val(l))}${m ? '' : ' → ' + T.f(T.val(l + 1))}</small>${m ? '<span class="cur">MAX</span>' : cur('rune', p)}</button>`; }).join('')}</div>` : '');
     }).join('');
   },
   rewards() {
@@ -97,7 +98,7 @@ const pages = {
 function cardHtml(id, C) {
   const n = meta.d.cards[id] || 0, l = D.cardLevel(n), need = D.CARD_COPIES[l];
   if (!n) return `<div class="card unk r${C.rar}"><img src="assets/${C.img}.png" alt="" style="filter:brightness(0)"><b>???</b><small>${D.RARITY[C.rar]}</small></div>`;
-  return `<button class="card r${C.rar} ${meta.d.equip.includes(id) ? 'on' : ''}" data-act="equip" data-v="${id}"><img src="assets/${C.img}.png" alt=""><b>${C.name}</b><small>${C.d(C.v(l))}</small><small>Lv ${l}${need ? ` · ${n}/${need}` : ' · MAX'}</small></button>`;
+  return `<button class="card r${C.rar} ${meta.d.equip.includes(id) ? 'on' : ''}" data-act="equip" data-v="${id}" data-info="card:${id}"><img src="assets/${C.img}.png" alt=""><b>${C.name}</b><small>${C.d(C.v(l))}</small><small>Lv ${l}${need ? ` · ${n}/${need}` : ' · MAX'}</small></button>`;
 }
 function home() {
   const d = meta.d;
@@ -121,7 +122,7 @@ function hud() {
   paint($('#horn'), `<button class="btn gold" data-act="horn">Sound the horn · wave ${w}</button><button class="chip ${run.autoHorn ? 'on' : ''}" data-act="autoHorn">Auto ${run.autoHorn ? 'on' : 'off'}</button><small>${nf ? `New attack from the ${nf.name}!` : `Attack from the ${F.map(f => f.name).join(', ')}`}</small>`);
   if (run.calm && view.aiming) view.aiming = null;
   const sp = Object.keys(run.cfg.weapons).filter(id => !D.WEAPONS[id].passive);
-  paint($('#spells'), sp.map(id => { const t = Math.max(0, run.timers[id] || 0), W = D.WEAPONS[id]; return `<button data-act="cast" data-v="${id}" aria-label="${W.name}" class="${view.aiming === id ? 'aim' : ''} ${t > 0 || run.calm ? 'wait' : ''}" style="--f:${(t / run.weapon(id, 'cd') * 100).toFixed(0)}%"><img src="assets/${W.img}.png" alt="">${t > 0 ? `<b>${Math.ceil(t)}</b>` : ''}</button>`; }).join('') + (sp.length ? `<button class="auto ${run.autoCast ? 'on' : ''}" data-act="autoCast">Auto</button>` : ''));
+  paint($('#spells'), sp.map(id => { const t = Math.max(0, run.timers[id] || 0), W = D.WEAPONS[id]; return `<button data-act="cast" data-v="${id}" data-info="spec:${id}" aria-label="${W.name}" class="${view.aiming === id ? 'aim' : ''} ${t > 0 || run.calm ? 'wait' : ''}" style="--f:${(t / run.weapon(id, 'cd') * 100).toFixed(0)}%"><img src="assets/${W.img}.png" alt="">${t > 0 ? `<b>${Math.ceil(t)}</b>` : ''}</button>`; }).join('') + (sp.length ? `<button class="auto ${run.autoCast ? 'on' : ''}" data-act="autoCast">Auto</button>` : ''));
   $('#aimhint').hidden = !view.aiming; if (view.aiming) $('#aimhint').textContent = `Tap a target for ${D.WEAPONS[view.aiming].name}, or tap the spell again for the thickest group`;
   paint($('#tabs'), Object.entries(TABS).map(([k, n]) => `<button data-act="tab" data-v="${k}" class="${tab === k ? 'on' : ''}">${n}</button>`).join(''));
   paint($('#panel'), tab === 'build' ? buildPanel() : tab === 'folk' ? folkPanel() : bulkSeg() + `<div class="grid">${Object.keys(D.STATS).filter(id => D.STATS[id].tab === tab && run.available(id)).map(id => {
@@ -134,19 +135,19 @@ function buildPanel() {
   const auto = `<button class="chip ${run.auto ? 'on' : ''}" data-act="auto">Auto-rebuild ${run.auto ? 'on' : 'off'}</button>`;
   if (b && !view.placing) {
     const t = b.B.kind === 'tower', c = t && D.upgradeCost(b.type, b.lvl), max = b.lvl >= D.TOWER_MAX;
-    return `<div class="hint"><span>${b.B.desc}</span><button class="chip" data-act="deselect">Done</button></div><div class="item"><img src="${icon(b.type)}" alt=""><div><b>${b.B.name}${t ? ` · Lv ${b.lvl}` : ''}</b><p>${b.prog < 1 ? 'Under construction' : b.max ? `Strength ${fmt(b.hp)} / ${fmt(b.max)}` : 'Cannot be destroyed'}</p></div></div>
+    return `<div class="hint"><span>${b.B.desc}</span><button class="chip" data-act="deselect">Done</button></div><div class="item" data-info="spot:${b.c}"><img src="${icon(b.type)}" alt=""><div><b>${b.B.name}${t ? ` · Lv ${b.lvl}` : ''}</b><p>${b.prog < 1 ? 'Under construction' : b.max ? `Strength ${fmt(b.hp)} / ${fmt(b.max)}` : 'Cannot be destroyed'}</p></div></div>
     <div class="grid">${t ? `<button class="btn gold" data-act="upTower" ${max || run.mana < c ? 'disabled' : ''}>${max ? 'Max level' : `Upgrade ${cur('supply', fmt(c))}`}</button>` : ''}<button class="btn red" data-act="remove">Remove ${cur('supply', '+' + fmt(run.refund(b.c)))}</button></div>`;
   }
   const n = run.count(b => b.B.kind === 'tower'), P = view.placing && D.BUILD[view.placing];
-  const hint = P ? `<b>${P.name}.</b> ${P.desc} ${P.kind === 'wall' ? 'Tap or drag a line.' : P.kind === 'tower' ? 'Tap to see its range, tap again to build.' : 'Tap to place.'}` : `Pick something to build, or tap a building. Towers ${n}/${run.cfg.permits}.`;
-  return `<div class="hint"><span>${hint}</span>${auto}</div><div class="pal">${Object.entries(D.BUILD).filter(([id]) => run.unlocked(id)).map(([id, B]) => { const c = run.buildCost(id); return `<button data-act="place" data-v="${id}" aria-label="${B.name}" class="${view.placing === id ? 'sel' : ''} ${run.mana < c || B.kind === 'tower' && n >= run.cfg.permits ? 'no' : ''}"><img src="${icon(id)}" alt="">${cur('supply', fmt(c))}</button>`; }).join('')}</div>`;
+  const hint = P ? `<b>${P.name}.</b> ${P.desc} ${P.kind === 'wall' ? 'Tap or drag a line.' : P.kind === 'tower' ? 'Tap to see its range, tap again to build.' : 'Tap to place.'}` : `Pick something to build, or tap a building. Hold anything for details. Towers ${n}/${run.cfg.permits}.`;
+  return `<div class="hint"><span>${hint}</span>${auto}</div><div class="pal">${Object.entries(D.BUILD).filter(([id]) => run.unlocked(id)).map(([id, B]) => { const c = run.buildCost(id); return `<button data-act="place" data-v="${id}" data-info="build:${id}" aria-label="${B.name}" class="${view.placing === id ? 'sel' : ''} ${run.mana < c || B.kind === 'tower' && n >= run.cfg.permits ? 'no' : ''}"><img src="${icon(id)}" alt="">${cur('supply', fmt(c))}</button>`; }).join('')}</div>`;
 }
 function folkPanel() {
   const c = run.recruitCost();
   return `<div class="hint"><span>Wounds never heal during a siege, and the fallen stay fallen. Anyone inside the tower is safe.</span></div>` + Object.entries(D.JOBS).map(([k, J]) => {
     const extra = k === 'bowman' ? ` · ${fmt(run.S.damage * run.S.drill)} damage each` : '';
     const pips = run.folk.filter(f => f.job === k).map(f => { const h = Math.max(0, Math.min(1, f.hp / run.S.grit)); return `<i class="${h < D.BADLY_HURT ? 'bad' : ''}"><u style="width:${Math.round(h * 100)}%"></u></i>`; }).join('');
-    return `<div class="item"><img src="assets/${J.img}.png" alt=""><div><b>${J.name}: ${run.jobs[k]}</b><div class="pips">${pips}</div><p>${J.desc}${extra}</p></div><div class="two"><button class="btn gold" data-act="job" data-v="${k}" aria-label="One more to ${J.name}" ${run.jobs[k] >= run.folk.length ? 'disabled' : ''}>+1</button><button class="chip ${run.inside[k] ? 'on' : ''}" data-act="inside" data-v="${k}">${run.inside[k] ? 'Stay inside' : 'Go out'}</button></div></div>`;
+    return `<div class="item" data-info="job:${k}"><img src="assets/${J.img}.png" alt=""><div><b>${J.name}: ${run.jobs[k]}</b><div class="pips">${pips}</div><p>${J.desc}${extra}</p></div><div class="two"><button class="btn gold" data-act="job" data-v="${k}" aria-label="One more to ${J.name}" ${run.jobs[k] >= run.folk.length ? 'disabled' : ''}>+1</button><button class="chip ${run.inside[k] ? 'on' : ''}" data-act="inside" data-v="${k}">${run.inside[k] ? 'Stay inside' : 'Go out'}</button></div></div>`;
   }).join('') + (run.lost ? `<button class="btn" style="width:100%" data-act="recruit" ${run.mana < c ? 'disabled' : ''}>Replace a fallen villager (${run.lost} lost) ${cur('supply', fmt(c))}</button>` : '') + '<p style="margin-top:8px;font-size:12.5px">Orders apply during battle. +1 moves the healthiest person from the busiest other job. Train more people under Utility, and toughen them under Defense.</p>';
 }
 const allIn = () => Object.values(run.inside).every(Boolean);
@@ -196,7 +197,7 @@ const act = {
   draw() { const c = meta.drawCard(); if (!c) return; sound('loot'); const C = D.CARDS[c.id]; modal(`<h2>${c.isNew ? 'New card!' : c.leveled ? 'Level up!' : 'Another copy'}</h2>${cardHtml(c.id, C).replace(/data-act="equip"/, 'data-act="close"')}<button class="btn gold" data-act="close">Nice</button>`); },
   cardSlot() { many(1, () => meta.buyCardSlot()); }, equip(v) { if (!meta.toggleCard(v)) toast('All card slots are full. Tap an equipped card to free one.'); else sound('buy'); },
   track(v, e) { many(1, () => meta.upgradeWeapon(v, e.dataset.k)); },
-  close() { closeModal(); },
+  close() { closeModal(); }, closeInfo() { hideInfo(); },
   // battle
   horn() { bank(false); run.horn(); },
   cast(v) {
@@ -215,8 +216,40 @@ const act = {
   pause() { paused = true; modal(`<h2>Paused</h2><button class="btn gold big" data-act="unpause">Keep fighting</button><button class="btn" data-act="mute">Sound on or off</button><button class="btn red" data-act="retreat">Retreat and keep the gold</button><p class="ver">Version ${D.VERSION}</p>`); },
   unpause() { paused = false; closeModal(); }, retreat() { paused = false; run.over = true; finish(); }, home(v) { leave(v); }, again() { endShown = false; begin(); },
 };
+
+// Press and hold: details for whatever is under the finger. The battle waits while they are open.
+let hold = null, swallow = false, infoOpen = false, wasPaused = false;
+function showInfo(kind, v) {
+  const r = run || new Run({ ...meta.config(), quiet: true }), home = !run;
+  const i = kind === 'spot' ? r.grid[v] && info.build(r, r.grid[v].type, r.grid[v]) : kind === 'build' ? info.build(r, v) : info[kind](r, v, home, meta.d.cards[v] || 0); if (!i) return;
+  const table = rows => rows?.length ? `<dl>${rows.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>` : '';
+  wasPaused = paused; paused = true; infoOpen = true; sound('buy');
+  modal(`<div class="info">${i.img ? `<img src="${D.BUILD[i.img] ? icon(i.img) : `assets/${i.img}.png`}" alt="">` : ''}<h2>${i.title}</h2></div><p>${i.desc}</p>${table(i.rows)}${table(i.more)}${i.note ? `<p>${i.note}</p>` : ''}<button class="btn gold" data-act="closeInfo">Got it</button>`);
+}
+function hideInfo() { infoOpen = false; paused = wasPaused; closeModal(); }
+function startHold(ev, find) {
+  stopHold(); if (!ev.isPrimary || !$('#modal').hidden) return;
+  hold = { x: ev.clientX, y: ev.clientY, id: setTimeout(() => { hold = null; const t = find(); if (!t) return; swallow = true; fingers.clear(); view.gesture = false; showInfo(...t); }, 420) };
+}
+function stopHold() { if (hold) clearTimeout(hold.id); hold = null; }
+function mapTarget(ev) { // decided when the finger lands, since things move
+  if (!run || run.over || view.aiming) return () => null;
+  const w = view.toWorld(ev), c = D.cellAt(w.x, w.y), b = run.grid[c], near = e => Math.hypot(e.x - w.x, e.y - w.y);
+  const e = !view.placing && run.enemies.filter(e => near(e) < e.E.r + 8).sort((p, q) => near(p) - near(q))[0];
+  const f = !view.placing && !e && run.folk.filter(f => !f.in && near(f) < 12).sort((p, q) => near(p) - near(q))[0];
+  return () => !run ? null : e && !e.dead ? ['enemy', e] : f ? ['job', f.job] : b && run.grid[c] === b ? ['spot', c] : c === 0 ? ['castle'] : null;
+}
+document.addEventListener('pointerdown', ev => {
+  swallow = false; if (ev.target.id === 'cv') return startHold(ev, mapTarget(ev));
+  const t = ev.target.closest('[data-info]'); if (t) startHold(ev, () => t.isConnected ? t.dataset.info.split(':') : null);
+}, true);
+document.addEventListener('pointermove', ev => { if (hold && Math.hypot(ev.clientX - hold.x, ev.clientY - hold.y) > 9) stopHold(); }, true);
+for (const e of ['pointerup', 'pointercancel', 'scroll']) document.addEventListener(e, stopHold, true);
+document.addEventListener('contextmenu', ev => ev.preventDefault());
+
 document.addEventListener('click', ev => {
-  wake(); const b = ev.target.closest('[data-act]'); if (!b || b.disabled) return;
+  wake(); if (swallow) { swallow = false; return; }
+  if (infoOpen && ev.target.id === 'modal') return hideInfo(); const b = ev.target.closest('[data-act]'); if (!b || b.disabled) return;
   act[b.dataset.act]?.(b.dataset.v, b);
   if (run) hud(); else { save(); home(); }
 });
@@ -241,7 +274,7 @@ function wireCanvas(cv) {
   const slide = (dx, dy) => { view.user.x -= dx / view.s; view.user.y -= dy / view.s; view.clampUser(run); };
   cv.addEventListener('pointerdown', ev => {
     if (!run) return; fingers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY }); cv.setPointerCapture(ev.pointerId); lastCell = -1;
-    if (fingers.size === 2) { pan = mid(); view.gesture = true; } else if (fingers.size === 1) press(ev, true);
+    if (fingers.size === 2) { pan = mid(); view.gesture = true; } else if (fingers.size === 1) press(ev, true); if (fingers.size > 1) stopHold();
   });
   cv.addEventListener('pointermove', ev => {
     const f = fingers.get(ev.pointerId); if (!f || !run) return; const dx = ev.clientX - f.x, dy = ev.clientY - f.y; f.x = ev.clientX; f.y = ev.clientY;

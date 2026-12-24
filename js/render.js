@@ -1,10 +1,27 @@
 // Draws a Run onto the canvas. Reads the battle, never changes it.
 import * as D from './data.js';
+import { ANIMS } from './anims.js';
 
-const names = ['keep', 'pine', 'rock', 'goblin', 'wolf', 'orc', 'troll', 'gobarcher', 'ram', 'boss', 'ballista', 'fireball', 'frost', 'bombard', 'cauldron', 'shrine', 'obelisk', 'spikes', 'builder', 'bowman', 'gatherer', 'wizard',
+const names = ['keep', 'pine', 'rock', 'ballista', 'fireball', 'frost', 'bombard', 'cauldron', 'shrine', 'obelisk', 'spikes', 'wizard',
   'meteor', 'gold', 'gem', 'rune', 'supply'];
 export const img = {};
-export const loadArt = () => Promise.all(names.map(n => new Promise(ok => { const i = img[n] = new Image(); i.onload = i.onerror = ok; i.src = `assets/${n}.png`; })));
+const sheets = {}; // the characters' walk and attack frames, built by tools/build_anims.py
+const load = (into, n, src) => new Promise(ok => { const i = into[n] = new Image(); i.onload = i.onerror = ok; i.src = src; });
+export const loadArt = () => Promise.all([...names.map(n => load(img, n, `assets/${n}.png`)), ...Object.keys(ANIMS).map(n => load(sheets, n, `assets/anim/${n}.png`))]);
+// Coloured copies for frozen, hit, poisoned and slowed. Made once each: Safari has no canvas filters.
+const TINTS = { ice: '#a6e2ff90', hit: '#ffffff90', poison: '#6fdc3c48', slow: '#7fb4e048' }, tinted = {};
+function sheet(n, tint) {
+  if (!tint) return sheets[n];
+  return tinted[n + tint] ||= (() => {
+    const s = sheets[n], c = document.createElement('canvas'), g = c.getContext('2d'); c.width = s.width; c.height = s.height;
+    g.drawImage(s, 0, 0); g.globalCompositeOperation = 'source-atop'; g.fillStyle = TINTS[tint]; g.fillRect(0, 0, c.width, c.height); return c;
+  })();
+}
+// Pixels travelled per full walk cycle, and how much to scale each drawing.
+const STRIDE = { goblin: 20, wolf: 44, orc: 21, troll: 26, gobarcher: 18, ram: 24, boss: 26, builder: 38, bowman: 38, gatherer: 38 }, SCALE = { gatherer: 0.7 }, FEET = 8, HIT = 5;
+const walkCol = (n, ph) => Math.floor(ph / STRIDE[n] * 8) % 8;
+// Which attack frame to show: the blow lands on HIT just as the simulation deals its damage.
+const swing = (wait, since) => since > 0 ? Math.min(8, HIT + Math.floor((1 - since / D.FOLLOW) * 4)) : wait < D.WINDUP ? Math.max(0, Math.min(HIT - 1, Math.floor((1 - wait / D.WINDUP) * HIT))) : 0;
 
 // --- walls, drawn in code so that neighbours join up -------------------------
 function wallArt(kind) {
@@ -91,7 +108,7 @@ export class View {
   absorb(events, sound) { // turn simulation events into visuals and sounds
     for (const e of events) {
       if (e.k === 'dmg') { if (this.fx.length < 70) this.fx.push({ k: 'num', x: e.x + (Math.random() - 0.5) * 10, y: e.y, t: 0, d: e.crit ? 0.8 : 0.5, s: D.fmt(e.v), crit: e.crit }); }
-      else if (e.k === 'die') { this.fx.push({ ...e, t: 0, d: 0.35 }); this.burst(e.x, e.y, 5, '#7c1f1f'); sound('die'); }
+      else if (e.k === 'die') { this.fx.push({ ...e, t: 0, d: 0.55 }); this.burst(e.x, e.y, 5, '#7c1f1f'); sound('die'); }
       else if (e.k === 'boom') { this.fx.push({ ...e, t: 0, d: 0.35 }); this.burst(e.x, e.y, 8, '#ff9a3c'); this.shake = Math.max(this.shake, 2); sound('boom'); }
       else if (e.k === 'crumble') { this.burst(e.x, e.y, 14, e.type === 'palisade' ? '#8d6238' : '#888c96'); this.shake = 4; sound('crumble'); }
       else if (e.k === 'zap') { this.fx.push({ ...e, t: 0, d: 0.18 }); sound('zap'); }
@@ -118,6 +135,11 @@ export class View {
     if (o.a !== undefined) g.globalAlpha = o.a;
     if (o.filter) g.filter = o.filter;
     g.drawImage(im, -w / 2, -h); g.restore();
+  }
+  actor(n, dir, attack, col, x, y, o = {}) { // one frame of a character, feet at x,y
+    const g = this.g, A = ANIMS[n], im = sheet(n, o.tint), k = SCALE[n] || 1; if (!im.width) return;
+    g.save(); g.translate(x, y); if (o.flip && dir === 1) g.scale(-1, 1); if (o.rot) g.rotate(o.rot); if (o.a !== undefined) g.globalAlpha = o.a;
+    g.drawImage(im, col * A.w, ((attack ? 3 : 0) + dir) * A.h, A.w, A.h, -A.w * k / 2, (FEET - A.h) * k, A.w * k, A.h * k); g.restore();
   }
   shadow(x, y, r) { const g = this.g; g.fillStyle = '#0006'; g.beginPath(); g.ellipse(x, y - 1, r, r * 0.35, 0, 0, 7); g.fill(); }
   bar(x, y, w, f, col) { const g = this.g; g.fillStyle = '#000'; g.fillRect(x - w / 2 - 1, y - 1, w + 2, 4); g.fillStyle = col; g.fillRect(x - w / 2, y, w * Math.max(0, f), 2); }
@@ -214,19 +236,23 @@ export class View {
     if (this.flash > 0) { g.fillStyle = `rgba(200,30,30,${this.flash})`; g.fillRect(-900, -900, 1800, 1800); }
   }
   enemy(e) {
-    const step = e.frozen > 0 && !e.E.boss ? 0 : Math.sin(e.ph), im = img[e.E.img], a = 1, foot = e.y + e.E.r * 0.8;
+    const n = e.E.img, foot = e.y + e.E.r * 0.8, hitting = e.busy || e.lunge > 0;
+    const col = hitting ? swing(e.busy ? e.t : 9, e.lunge) : walkCol(n, e.ph);
+    const push = hitting && e.lunge > 0 ? Math.sin(e.lunge / D.FOLLOW * Math.PI) * (n === 'wolf' || n === 'ram' ? 5 : 2) : 0; // lean into the blow
     this.shadow(e.x, foot, e.E.r);
-    const lunge = e.lunge > 0 ? Math.sin(e.lunge / 0.2 * Math.PI) * 4 : 0;
-    const wheels = e.type === 'ram';
-    this.sprite(im, e.x + (wheels ? lunge * 1.5 : 0), foot - (wheels ? 0 : Math.abs(step) * 2.2) + lunge, { flip: e.flip, rot: wheels ? 0 : step * 0.07, a, filter: e.frozen > 0 ? 'brightness(1.5) saturate(.4) hue-rotate(150deg)' : e.flash > 0 ? 'brightness(1.9)' : e.poisonT > 0 ? 'hue-rotate(50deg) saturate(1.6)' : e.slow > 0.1 ? 'saturate(.5) brightness(1.15) hue-rotate(60deg)' : undefined });
-    if (e.hp < e.max) this.bar(e.x, foot - im.height - 3, e.E.boss ? 44 : e.E.r * 1.7, e.hp / e.max, '#d8504a');
+    this.actor(n, e.dir, hitting, col, e.x + (e.dir === 1 ? (e.flip ? -push : push) : 0), foot + (e.dir === 0 ? push : e.dir === 2 ? -push : 0), { flip: e.flip, tint: e.frozen > 0 ? 'ice' : e.flash > 0 ? 'hit' : e.poisonT > 0 ? 'poison' : e.slow > 0.1 ? 'slow' : null });
+    if (e.hp < e.max) this.bar(e.x, foot - ANIMS[n].tall - 5, e.E.boss ? 44 : e.E.r * 1.7, e.hp / e.max, '#d8504a');
   }
   person(f) {
-    if (f.in) return; const im = img[D.JOBS[f.job].img];
-    if (f.load) { const n = Math.min(3, f.n2); for (let i = 0; i < n; i++) this.g.drawImage(img.supply, f.x - 5, f.y - 22 - i * 6, 10, 10); }
-    const hop = f.moving ? Math.abs(Math.sin(f.ph)) * 2 : 0, swing = f.working ? Math.sin(this.t * 14) * 0.18 : 0;
-    this.shadow(f.x, f.y + 6, 6); this.sprite(im, f.x, f.y + 7 - hop, { flip: f.face, rot: swing, sx: 0.85, sy: 0.85, filter: f.flash > 0 ? 'brightness(2)' : undefined });
-    const h = f.hp / this.grit; if (h < 0.99) this.bar(f.x, f.y - 21, 14, h, h < D.BADLY_HURT ? '#d8504a' : '#74b85a');
+    if (f.in) return; const n = D.JOBS[f.job].img, dir = f.dir || 0;
+    let act = true, col = 0; // standing still is the first attack frame
+    if (f.stoop > 0) col = Math.min(8, Math.floor((1 - f.stoop / D.STOOP) * 9));
+    else if (f.working) col = Math.floor(this.t * 12 + f.n * 3) % 9;
+    else if (f.moving) { act = false; col = walkCol(n, f.ph); }
+    else if (f.job === 'bowman' && f.aim) col = swing(f.t, f.t - 1 + D.FOLLOW);
+    this.shadow(f.x, f.y + 6, 6); this.actor(n, dir, act, col, f.x, f.y + 7, { flip: f.flip, tint: f.flash > 0 ? 'hit' : null });
+    if (f.load) { const c = Math.min(3, f.n2); for (let i = 0; i < c; i++) this.g.drawImage(img.supply, f.x - 5, f.y - 27 - i * 6, 10, 10); }
+    const h = f.hp / this.grit; if (h < 0.99) this.bar(f.x, f.y - 23, 14, h, h < D.BADLY_HURT ? '#d8504a' : '#74b85a');
   }
   shot(p) {
     const g = this.g; g.save();
@@ -245,8 +271,8 @@ export class View {
       f.t += dt; const u = Math.min(1, f.t / f.d);
       if (f.k === 'num') this.text(f.s, f.x, f.y - u * 14, f.crit ? 12 : 8, f.crit ? '#ffd36c' : '#fff', 1 - u * u);
       else if (f.k === 'bit') { f.x += f.vx * dt; f.y += f.vy * dt; f.vy += 160 * dt; g.fillStyle = f.col; g.globalAlpha = 1 - u; g.fillRect(f.x, f.y, 2, 2); g.globalAlpha = 1; }
-      else if (f.k === 'die') { const E = D.ENEMIES[f.type]; this.sprite(img[E.img], f.x, f.y + E.r * 0.8, { flip: f.flip, a: 1 - u, sx: 1 + u * 0.5, sy: 1 - u * 0.7 }); if (f.gold >= 1) { g.globalAlpha = 1 - u; g.drawImage(img.gold, f.x - 4, f.y - 12 - u * 14, 8, 8); g.globalAlpha = 1; } }
-      else if (f.k === 'slain') this.sprite(img[D.JOBS[f.job].img], f.x, f.y + 7, { flip: f.flip, rot: Math.min(1, u * 4) * 1.5, a: 1 - u * u, sx: 0.85, sy: 0.85 });
+      else if (f.k === 'die') { const E = D.ENEMIES[f.type]; this.actor(E.img, f.dir, true, 7, f.x, f.y + E.r * 0.8, { flip: f.flip, a: 1 - u * u, rot: f.type === 'ram' ? 0 : -Math.min(1, u * 2.5) * 1.45, tint: u < 0.2 ? 'hit' : null }); if (f.gold >= 1) { g.globalAlpha = 1 - u; g.drawImage(img.gold, f.x - 4, f.y - 12 - u * 14, 8, 8); g.globalAlpha = 1; } }
+      else if (f.k === 'slain') this.actor(D.JOBS[f.job].img, f.dir || 0, true, 0, f.x, f.y + 7, { flip: f.flip, rot: -Math.min(1, u * 4) * 1.5, a: 1 - u * u });
       else if (f.k === 'boom') { g.globalAlpha = (1 - u) * 0.75; g.fillStyle = u < 0.3 ? '#fff3c4' : '#ff8a2b'; g.beginPath(); g.arc(f.x, f.y, f.r * (0.4 + u * 0.6), 0, 7); g.fill(); g.globalAlpha = 1; }
       else if (f.k === 'frost') { g.globalAlpha = (1 - u) * 0.45; g.strokeStyle = '#a8e6ff'; g.lineWidth = 3; g.beginPath(); g.arc(f.x, f.y, f.r * u, 0, 7); g.stroke(); g.globalAlpha = 1; }
       else if (f.k === 'splat') { const h = Math.min(1, u * 1.6); g.fillStyle = '#8fe04a'; g.beginPath(); g.arc(f.x0 + (f.x - f.x0) * h, f.y0 + (f.y - f.y0) * h - Math.sin(h * Math.PI) * 20, 2.5, 0, 7); g.fill(); }

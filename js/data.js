@@ -1,5 +1,5 @@
 // All tunable game numbers live here. No drawing, no saving.
-export const VERSION = 3; // shown in the game; tools/publish.sh raises it
+export const VERSION = 4; // shown in the game; tools/publish.sh raises it
 
 // The world is a set of rings around the wizard's tower at (0, 0). Each ring is cut into slots about CS wide.
 // Slot 0 of a ring points north and they run clockwise. Cell 0 is the castle itself; buildable rings start at 2.
@@ -173,6 +173,8 @@ export const CARD_SLOT_COST = [0, 40, 100, 200, 350, 600]; // the first slot is 
 
 // hunt: how far it will leave its path to chase one of your people.
 // siege: damage multiplier against walls and towers. smash: heads straight for the walls instead of looking for a gap.
+// Animation timing in seconds: raising the weapon, following through after a blow, picking something up.
+export const WINDUP = 0.45, FOLLOW = 0.4, STOOP = 0.3;
 export const ENEMIES = {
   goblin: { name: 'Goblin', img: 'goblin', hp: 1, dmg: 1, spd: 25, hunt: 65, r: 9, mana: 1, gold: 0.35, siege: 1 },
   wolf:   { name: 'Warg', img: 'wolf', hp: 0.7, dmg: 0.8, spd: 50, hunt: 170, r: 10, mana: 1, gold: 0.4, siege: 0.5 },

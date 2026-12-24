@@ -6,6 +6,8 @@ Play: https://benjaminsargent.github.io/wizards-keep/ (publish with `tools/publi
 
 The map is rings of slots around the tower (`js/data.js`: `slot`, `cellAt`, `NEAR`), so walls curve and enemies path around them. Specials are in `WEAPONS`; they unlock through `MILESTONES`.
 
+Press-and-hold details come from `js/info.js`; anything with a `data-info` attribute gets them.
+
 Plain JavaScript on a canvas: no build step, no libraries.
 
     python3 -m http.server 8063      # then open http://localhost:8063
@@ -32,4 +34,4 @@ Plain JavaScript on a canvas: no build step, no libraries.
 
 Things learned: keep walls worth building (compare with `none`), and make sure nothing can attack from beyond every defender's reach, or waves never end.
 
-Art: PixelLab.
+Art: PixelLab. Characters walk and attack from sheets in `assets/anim/`, packed by `tools/build_anims.py` (needs ffmpeg), which also writes `js/anims.js`.

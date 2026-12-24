@@ -4,6 +4,12 @@ import * as D from './data.js';
 const { WIZ, CS, CELLS: N, KEEP_R } = D;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
+// Face the way you are going or hitting. dir: 0 toward the viewer, 1 sideways, 2 away. Diagonals keep the current view.
+function turn(o, dx, dy) {
+  const ax = Math.abs(dx), ay = Math.abs(dy); if (ax + ay < 0.5) return;
+  if (ax * (o.dir === 1 ? 1.35 : 0.75) > ay) { o.dir = 1; o.flip = dx < 0; } else o.dir = dy < 0 ? 2 : 0;
+}
+
 export class Run {
   // cfg comes from Meta.config(): {tier, shop, unlocks:Set, towers, permits, plan, auto, jobs, cards, weapons, snap}; quiet drops visual events
   constructor(cfg) {
@@ -153,14 +159,14 @@ export class Run {
     if (f.drop) f.drop.by = null;
     if (f.load) this.drops.push({ x: f.x, y: f.y, v: f.load });
     this.folk.splice(this.folk.indexOf(f), 1); this.lost++; this.jobs[f.job]--; this.fell[f.job]++;
-    this.emit({ k: 'slain', x: f.x, y: f.y, job: f.job, flip: f.face }); this.staff();
+    this.emit({ k: 'slain', x: f.x, y: f.y, job: f.job, flip: f.flip, dir: f.dir }); this.staff();
   }
   staysIn(f) { return !this.calm && (this.inside[f.job] || f.hp < this.S.grit * D.BADLY_HURT); }
   walk(f, x, y, dt) {
     f.in = false;
     const dx = x - f.x, dy = y - f.y, d = Math.hypot(dx, dy), m = (this.calm ? 105 : 70) * dt;
-    f.moving = d > 2; if (d <= m) { f.x = x; f.y = y; return true; }
-    f.x += dx / d * m; f.y += dy / d * m; f.face = dx < 0; f.ph += dt * 9; return d < 4;
+    f.moving = d > 2; if (f.moving) turn(f, dx, dy); if (d <= m) { f.x = x; f.y = y; return true; }
+    f.x += dx / d * m; f.y += dy / d * m; f.ph += m; return d < 4;
   }
   // Archers spread over the active sides, each behind the outermost building there.
   posts() {
@@ -190,7 +196,7 @@ export class Run {
       let bd = Infinity; for (const d of this.drops) if (!d.by) { const q = dist(d, f); if (q < bd && !risky(d)) { bd = q; f.drop = d; } }
       if (f.drop) f.drop.by = f;
     }
-    if (f.drop) { if (this.walk(f, f.drop.x, f.drop.y, dt)) { f.load += f.drop.v; f.n2++; this.drops.splice(this.drops.indexOf(f.drop), 1); f.drop = null; } return true; }
+    if (f.drop) { if (this.walk(f, f.drop.x, f.drop.y, dt)) { f.load += f.drop.v; f.n2++; this.drops.splice(this.drops.indexOf(f.drop), 1); f.drop = null; if (f.job === 'gatherer') { f.stoop = D.STOOP; f.moving = false; } } return true; }
     if (f.load) { this.home(f, dt); return true; }
     return false;
   }
@@ -199,6 +205,7 @@ export class Run {
     for (const f of this.folk) {
       f.working = false; if (f.flash > 0) f.flash -= dt;
       if (this.staysIn(f)) { if (f.drop) { f.drop.by = null; f.drop = null; } f.tgt = null; this.home(f, dt); continue; }
+      if (f.stoop > 0) { f.stoop -= dt; continue; }
       if (f.job === 'builder') {
         if (f.tgt && (this.grid[f.tgt.c] !== f.tgt || (f.tgt.prog >= 1 && f.tgt.hp >= f.tgt.max))) f.tgt = null;
         if (!f.tgt && !f.load) {
@@ -207,7 +214,7 @@ export class Run {
           if (f.tgt && f.drop) { f.drop.by = null; f.drop = null; }
         }
         const b = f.tgt;
-        if (b) { busy.add(b); const q = Math.hypot(b.x, b.y) || 1, o = f.n % 2 ? 7 : -7; f.working = this.walk(f, b.x - b.x / q * 19 + b.y / q * o, b.y - b.y / q * 19 + b.x / q * o, dt); if (f.working) this.work(b, dt); }
+        if (b) { busy.add(b); const q = Math.hypot(b.x, b.y) || 1, o = f.n % 2 ? 7 : -7; f.working = this.walk(f, b.x - b.x / q * 19 + b.y / q * o, b.y - b.y / q * 19 + b.x / q * o, dt); if (f.working) { turn(f, b.x - f.x, b.y - f.y); this.work(b, dt); } }
         else if (!this.calm && !f.load || !this.collect(f, dt)) this.home(f, dt);
       } else if (f.job === 'bowman') {
         if (this.calm) { if (!this.collect(f, dt)) this.home(f, dt); continue; }
@@ -221,7 +228,7 @@ export class Run {
         f.t -= dt;
         if (f.t <= 0 && there) {
           const e = this.nearest(f, D.BOW_RANGE)[0];
-          if (e) { f.t = 1; f.face = e.x < f.x; this.shots.push({ k: 'bow', x: f.x, y: f.y - 8, e, spd: 260, dmg: this.S.damage * this.S.drill }); }
+          f.aim = !!e; if (e) { f.t = 1; turn(f, e.x - f.x, e.y - f.y); this.shots.push({ k: 'bow', x: f.x, y: f.y - 8, e, spd: 260, dmg: this.S.damage * this.S.drill }); }
         }
       } else if (!this.collect(f, dt)) this.home(f, dt);
     }
@@ -282,7 +289,7 @@ export class Run {
     const E = D.ENEMIES[type], hp = E.hp * D.waveHp(this.wave) * D.tierHp(this.tier);
     const F = D.fronts(this.wave), f = F[E.boss ? 0 : Math.floor(Math.random() * F.length)], d = D.spawnDist(this.S.land), a = (Math.random() - 0.5) * 2 * Math.min(110 / d, 0.5), c = Math.cos(a) * d, l = Math.sin(a) * d;
     this.enemies.push({ type, E, x: f.x * c + f.y * l, y: f.y * c + f.x * l, ox: (Math.random() - 0.5) * 18, oy: (Math.random() - 0.5) * 14, hp, max: hp,
-      dmg: E.dmg * D.waveDmg(this.wave) * D.tierDmg(this.tier), t: 0.4, wave: this.wave, slow: 0, poison: 0, poisonT: 0, flash: 0, ph: Math.random() * 6 });
+      dmg: E.dmg * D.waveDmg(this.wave) * D.tierDmg(this.tier), t: 0.4, wave: this.wave, slow: 0, poison: 0, poisonT: 0, flash: 0, ph: Math.random() * 40, dir: 0 });
   }
 
   // Shortest way to the tower from every cell; solid cells can be crossed at a price (by breaking them).
@@ -324,7 +331,7 @@ export class Run {
       if (Math.random() < 0.15 + 0.1 * this.tier) { this.earn.runes += 1; this.emit({ k: 'loot', x: e.x, y: e.y, img: 'rune' }); }
       this.emit({ k: 'loot', x: e.x, y: e.y - 14, img: 'gem' });
     }
-    this.emit({ k: 'die', x: e.x, y: e.y, type: e.type, gold, flip: e.flip });
+    this.emit({ k: 'die', x: e.x, y: e.y, type: e.type, gold, flip: e.flip, dir: e.dir });
   }
   gold(v) {
     v *= this.S.goldMult * (this.goldenT > 0 ? this.weapon('golden', 'power') : 1);
@@ -477,7 +484,7 @@ export class Run {
         if (far < E.shoot + 10) foe = 'castle';
         else if ((e.t -= dt) <= 0) { // loose arrows at walls and towers without breaking stride
           let bd = E.shoot, b0 = this.prey(e, E.shoot); if (!b0) for (const b of this.grid) if (b && b.B.kind !== 'trap') { const d = dist(e, b); if (d < bd) { bd = d; b0 = b; } }
-          e.t = b0 ? 1.4 : 0.2; if (b0) { e.lunge = 0.2; this.shots.push({ k: 'arrow', x: e.x, y: e.y - 4, e, to: b0, dmg: e.dmg }); }
+          e.t = b0 ? 1.4 : 0.2; if (b0) { e.lunge = D.FOLLOW; turn(e, b0.x - e.x, b0.y - e.y); this.shots.push({ k: 'arrow', x: e.x, y: e.y - 4, e, to: b0, dmg: e.dmg }); }
         }
       }
       if (!foe) {
@@ -497,13 +504,13 @@ export class Run {
     }
     if (!foe) {
       const dx = tx - e.x, dy = ty - e.y, d = Math.hypot(dx, dy) || 1, m = Math.min(d, E.spd * (1 - Math.min(0.75, e.slow)) * dt);
-      e.x += dx / d * m; e.y += dy / d * m; e.ph += dt * E.spd * 0.35;
-      if (Math.abs(dx) > 6) e.flip = dx < 0;
-      return;
+      e.x += dx / d * m; e.y += dy / d * m; e.ph += m; if (d > 2) turn(e, dx, dy);
+      e.busy = false; return;
     }
-    if (foe !== 'castle' && Math.abs(foe.x - e.x) > 4) e.flip = foe.x < e.x;
+    if (foe === 'castle') turn(e, -e.x, -e.y); else turn(e, foe.x - e.x, foe.y - e.y);
+    e.busy = true;
     if ((e.t -= dt) > 0) return;
-    e.t = 1.2; e.lunge = 0.2;
+    e.t = 1.2; e.lunge = D.FOLLOW;
     if (E.shoot) this.shots.push({ k: 'arrow', x: e.x, y: e.y - 4, e, to: foe === 'castle' ? { x: 0, y: -10 } : foe, dmg: e.dmg });
     else if (foe === 'castle') this.hurt(e, e.dmg);
     else if (foe.job) this.wound(foe, e.dmg);
