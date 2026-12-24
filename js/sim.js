@@ -408,7 +408,7 @@ export class Run {
     if (this.atkT <= 0) {
       const t = this.nearest(WIZ, S.range, Math.random() < S.multi ? 3 : 1);
       if (t.length) {
-        for (const e of t) this.shots.push({ k: 'bolt', x: 0, y: -58, e, spd: 330, crit: Math.random() < S.crit, bounce: Math.random() < S.bounce ? 2 : 0 });
+        for (const e of t) this.shots.push({ k: 'bolt', ...this.tip(), e, spd: 330, crit: Math.random() < S.crit, bounce: Math.random() < S.bounce ? 2 : 0 });
         this.atkT = Math.max(0, this.atkT + 1 / S.speed); this.emit({ k: 'shoot' });
       } else this.atkT = 0;
     }
@@ -434,7 +434,7 @@ export class Run {
         const dmg = this.boltDamage() * (p.crit ? S.critMult : 1), e = p.e;
         this.hit(e, dmg, 'bolt', p.crit);
         if (S.steal) this.hp = Math.min(S.health, this.hp + dmg * S.steal);
-        if (this.cfg.weapons.chain && Math.random() < this.weapon('chain', 'chance')) this.chain(p, this.nearest(e, 60, 1, new Set([e]))[0] || e, this.weapon('chain', 'count'), S.damage * this.weapon('chain', 'power'), 'chain');
+        if (this.cfg.weapons.chain && Math.random() < this.weapon('chain', 'chance')) this.chain(this.tip(), this.nearest(e, 60, 1, new Set([e]))[0] || e, this.weapon('chain', 'count'), S.damage * this.weapon('chain', 'power'), 'chain');
         (p.seen ||= new Set()).add(e);
         const n = p.bounce-- > 0 && this.nearest(e, 80, 1, p.seen)[0];
         if (n) p.e = n; else p.done = true;
@@ -551,6 +551,7 @@ export class Run {
   }
 
   // --- the wizard's specials ---
+  tip() { return D.keepFor(this.S.land).tip; } // the tower's crystal
   reach() { return this.S.range * D.SPELL_REACH; }
   ready(id) { return !!this.cfg.weapons[id] && !D.WEAPONS[id].passive && !this.calm && !this.over && !(this.timers[id] > 0); }
   cast(id, x, y) { // aimed specials without a spot go for the thickest group
@@ -560,17 +561,17 @@ export class Run {
       if (x === undefined) { const c = this.crowd(WIZ, this.reach()); if (!c) return false; x = c.x; y = c.y; }
       if (Math.hypot(x, y) > this.reach()) return false;
     }
-    if (id === 'fireball') this.shots.push({ k: 'shell', fire: true, x: 0, y: -58, tx: x, ty: y, t: 0, dur: 0.45, r: w('size'), dmg: S.damage * w('power') });
+    if (id === 'fireball') this.shots.push({ k: 'shell', fire: true, ...this.tip(), tx: x, ty: y, t: 0, dur: 0.45, r: w('size'), dmg: S.damage * w('power') });
     else if (id === 'nova') {
       if (!this.nearest(WIZ, S.range)[0]) return false;
       for (const e of this.enemies) if (!e.dead && dist(e, WIZ) < S.range + e.E.r) { e.frozen = w('dur'); this.hit(e, S.damage * w('power'), 'nova'); }
-      this.emit({ k: 'frost', x: 0, y: 0, r: S.range });
+      this.emit({ k: 'nova', r: S.range });
     } else if (id === 'ward') this.wardT = w('dur');
     else if (id === 'golden') this.goldenT = w('dur');
     else if (id === 'vortex') this.vortex = { x, y, r: 55, t: w('dur'), tick: 0, dmg: S.damage * w('power') };
     else if (id === 'meteor') for (let i = 0; i < w('count'); i++) {
       const a = Math.random() * 6.3, d = i ? Math.sqrt(Math.random()) * 50 : 0;
-      this.shots.push({ k: 'meteor', tx: x + Math.cos(a) * d, ty: y + Math.sin(a) * d, t: -i * 0.22, dur: 0.7, r: 40, dmg: S.damage * w('power') });
+      this.shots.push({ k: 'meteor', ...this.tip(), tx: x + Math.cos(a) * d, ty: y + Math.sin(a) * d, t: -i * 0.22, dur: 0.85, r: 40, dmg: S.damage * w('power') });
     }
     this.timers[id] = w('cd'); this.emit({ k: 'cast', id }); return true;
   }

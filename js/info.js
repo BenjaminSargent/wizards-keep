@@ -114,7 +114,7 @@ function enemy(r, e) {
 
 function castle(r) {
   const S = r.S;
-  return { title: "The Wizard's Tower", img: 'keep', desc: 'If it falls, the siege is over. The wizard shoots at the nearest enemy in range.',
+  return { title: "The Wizard's Tower", img: D.keepFor(r.S.land).img, desc: 'If it falls, the siege is over. The wizard shoots at the nearest enemy in range.',
     rows: [['Health', `${fmt(r.hp)} of ${fmt(S.health)}`], ['Repair', S.regen.toFixed(1) + '/s in battle'], ['Damage blocked', pct(S.armor)]],
     more: [['Bolt damage', fmt(S.damage)], ['Bolts per second', S.speed.toFixed(2)], ['Critical', `${pct(S.crit)} for ×${S.critMult.toFixed(2)}`], ['Damage per second', fmt(S.damage * S.speed * critAvg(S))], ['Range', rings(S.range)]] };
 }

@@ -1,5 +1,5 @@
 // All tunable game numbers live here. No drawing, no saving.
-export const VERSION = 7; // shown in the game; tools/publish.sh raises it
+export const VERSION = 8; // shown in the game; tools/publish.sh raises it
 
 // The world is a set of rings around the wizard's tower at (0, 0). Each ring is cut into slots about CS wide.
 // Slot 0 of a ring points north and they run clockwise. Cell 0 is the castle itself; buildable rings start at 2.
@@ -41,6 +41,9 @@ export const fromSquare = c => {
 // Sides the enemy attacks from, and the wave each one opens.
 export const FRONTS = [{ name: 'north', x: 0, y: -1, w: 1 }, { name: 'east', x: 1, y: 0, w: 8 }, { name: 'west', x: -1, y: 0, w: 16 }, { name: 'south', x: 0, y: 1, w: 26 }];
 export const fronts = w => FRONTS.filter(f => f.w <= w);
+// The wizard's tower grows with the land. tip: its crystal, where bolts and specials come from.
+export const KEEPS = [[10, -58, 0.8], [10, -58, 0.8], [12, -64, 0.85], [0, -93, 0.9], [0, -92, 0.9], [0, -96, 0.9]].map(([x, y, size], i) => ({ img: i ? 'keep' + (i + 1) : 'keep', size, tip: { x, y } }));
+export const keepFor = land => KEEPS[Math.max(0, Math.min(KEEPS.length - 1, land - 3))];
 export const spawnDist = land => (land + 5) * CS;
 
 const pct = v => (v * 100).toFixed(v < 0.1 ? 1 : 0) + '%';
@@ -79,7 +82,7 @@ export const STATS = {
   steal:    { tab: 'defense', name: 'Life Drain', desc: 'Share of bolt damage returned as health.', max: 50, val: l => 0.0005 * l, f: v => (v * 100).toFixed(2) + '%', run: [40, 1.12], shop: [200, 1.12], lock: 'steal' },
 
   folk:     { tab: 'utility', name: 'Villagers', desc: 'People you can put to work as builders, archers or gatherers.', max: 12, val: l => 3 + l, f: v => v, run: [50, 1.75], shop: [120, 2] },
-  land:     { tab: 'utility', name: 'Land', desc: 'How far from the tower you can build. The view widens with it.', max: MAXLAND - 3, val: l => 3 + l, f: v => v - 1 + ' rings', run: [45, 2], shop: [250, 3.2] },
+  land:     { tab: 'utility', name: 'Land', desc: 'How far from the tower you can build. The view widens and your tower grows grander with it.', max: MAXLAND - 3, val: l => 3 + l, f: v => v - 1 + ' rings', run: [45, 2], shop: [250, 3.2] },
   manaKill: { tab: 'utility', name: 'Plunder', desc: 'How much every enemy drops.', max: 150, val: l => 1 + 0.03 * l, f: v => '×' + v.toFixed(2), run: [8, 1.1], shop: [15, 1.1] },
   manaWave: { tab: 'utility', name: 'Wave Supplies', desc: 'Supplies when a wave is beaten.', max: 150, val: l => 6 + 5 * l, f: num, run: [10, 1.1], shop: [15, 1.1] },
   goldKill: { tab: 'utility', name: 'Gold Bonus', desc: 'Multiplies all gold you earn.', max: 150, val: l => 1 + 0.02 * l, f: v => '×' + v.toFixed(2), run: [15, 1.12], shop: [25, 1.1] },
