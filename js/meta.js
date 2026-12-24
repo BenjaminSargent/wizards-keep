@@ -1,10 +1,33 @@
 // Everything that lasts between runs: gold, gems, runes, and what they bought.
 import * as D from './data.js';
 
-export const fresh = () => ({ v: 2, gold: 0, gems: 0, runes: 0, shop: {}, towers: {}, cards: {}, equip: [], cardSlots: 1, weapons: {}, best: {}, claimed: [], plan: [], auto: true, autoHorn: false, jobs: { builder: 1, bowman: 1, gatherer: 1 }, tier: 1, runs: 0, kills: 0, speed: 1, mute: false, snap: null });
+export const fresh = () => ({ v: 3, gold: 0, gems: 0, runes: 0, shop: {}, towers: {}, cards: {}, equip: [], cardSlots: 1, weapons: {}, best: {}, claimed: [], plan: [], auto: true, autoHorn: false, autoCast: false, jobs: { builder: 1, bowman: 1, gatherer: 1 }, tier: 1, runs: 0, kills: 0, speed: 1, mute: false, snap: null });
 
 export class Meta {
-  constructor(data) { this.d = Object.assign(fresh(), data || {}); }
+  constructor(data) {
+    this.d = Object.assign(fresh(), data || {});
+    if (this.d.v < 3) this.toRings();
+    for (const t in this.d.best) this.reach(+t, this.d.best[t]); // rewards added in an update, for waves already reached
+  }
+  toRings() { // older saves: move square tiles onto the rings, towers first; supplies back for any that no longer fit
+    const d = this.d, move = list => {
+      const seen = new Set(), keep = new Set();
+      for (const wall of [false, true]) for (const p of list) if ((D.BUILD[p.type].kind === 'wall') === wall) { p.c = D.fromSquare(p.c); if (p.c && !seen.has(p.c)) { seen.add(p.c); keep.add(p); } }
+      return list.filter(p => keep.has(p));
+    };
+    d.plan = move(d.plan);
+    if (d.snap) {
+      const all = d.snap.grid; d.snap.plan = move(d.snap.plan); d.snap.grid = move(all);
+      for (const b of all) if (!d.snap.grid.includes(b)) d.snap.mana += D.BUILD[b.type].build;
+    }
+    d.v = 3;
+  }
+  // unlocked specials with their upgrade levels
+  specials() {
+    const u = this.unlocks(), o = {};
+    for (const id in D.WEAPONS) if (u.has('sp-' + id) || this.d.weapons[id]) o[id] = { ...this.d.weapons[id] };
+    return o;
+  }
 
   unlocks() { return new Set(D.MILESTONES.filter(m => m.unlock && this.d.claimed.includes(m.id)).map(m => m.unlock)); }
   permits() { return 2 + D.MILESTONES.filter(m => m.unlock === 'slot' && this.d.claimed.includes(m.id)).length; }
@@ -12,8 +35,8 @@ export class Meta {
 
   config(snap) {
     const d = this.d;
-    return { tier: snap ? snap.tier : d.tier, shop: { ...d.shop }, unlocks: this.unlocks(), towers: { ...d.towers }, permits: this.permits(), plan: d.plan, auto: d.auto, autoHorn: d.autoHorn, jobs: { ...d.jobs },
-      cards: Object.fromEntries(d.equip.map(id => [id, D.cardLevel(d.cards[id])])), weapons: JSON.parse(JSON.stringify(d.weapons)), snap };
+    return { tier: snap ? snap.tier : d.tier, shop: { ...d.shop }, unlocks: this.unlocks(), towers: { ...d.towers }, permits: this.permits(), plan: d.plan, auto: d.auto, autoHorn: d.autoHorn, autoCast: d.autoCast, jobs: { ...d.jobs },
+      cards: Object.fromEntries(d.equip.map(id => [id, D.cardLevel(d.cards[id])])), weapons: this.specials(), snap };
   }
 
   // Record the wave reached; hands out any milestones and returns them.
@@ -59,13 +82,9 @@ export class Meta {
     e.push(id); return true;
   }
 
-  weaponPrice() { return D.WEAPON_UNLOCK[Object.keys(this.d.weapons).length]; }
-  buyWeapon(id) {
-    const c = this.weaponPrice(); if (this.d.weapons[id] || this.d.runes < c) return false;
-    this.d.runes -= c; this.d.weapons[id] = {}; return true;
-  }
   upgradeWeapon(id, track) {
-    const w = this.d.weapons[id], l = w[track] || 0, c = D.weaponCost(l);
+    if (!this.specials()[id]) return false;
+    const w = this.d.weapons[id] ||= {}, l = w[track] || 0, c = D.weaponCost(l);
     if (l >= D.WEAPON_MAX || this.d.runes < c) return false;
     this.d.runes -= c; w[track] = l + 1; return true;
   }

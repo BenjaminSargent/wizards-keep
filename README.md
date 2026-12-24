@@ -4,6 +4,8 @@ A fortress siege for iPhone and web. A wizard alone in his tower; his people gat
 
 Play: https://benjaminsargent.github.io/wizards-keep/ (pushing to `main` publishes it)
 
+The map is rings of slots around the tower (`js/data.js`: `slot`, `cellAt`, `NEAR`), so walls curve and enemies path around them. Specials are in `WEAPONS`; they unlock through `MILESTONES`.
+
 Plain JavaScript on a canvas: no build step, no libraries.
 
     python3 -m http.server 8063      # then open http://localhost:8063

@@ -39,7 +39,7 @@ function modal(html) { const m = $('#modal'); m.innerHTML = `<div class="box">${
 const closeModal = () => { $('#modal').hidden = true; };
 
 // --- home screens -------------------------------------------------------------
-const PAGES = { siege: ['Siege', 'keep'], shop: ['Workshop', 'builder'], cards: ['Cards', 'phoenix'], arcana: ['Arcana', 'meteor'], rewards: ['Rewards', 'sack'] };
+const PAGES = { siege: ['Siege', 'keep'], shop: ['Workshop', 'builder'], cards: ['Cards', 'phoenix'], arcana: ['Specials', 'fireball'], rewards: ['Rewards', 'sack'] };
 const bulkSeg = () => `<div class="seg">${[1, 5, 25].map(n => `<button data-act="bulk" data-v="${n}" class="${bulk === n ? 'on' : ''}">Buy ×${n}</button>`).join('')}</div>`;
 // price of the next n levels
 const total = (price, have, max, n) => { let c = 0, k = 0; while (k < n && have + k < max) c += D.cost(price, have + k++); return [c, k]; };
@@ -81,10 +81,10 @@ const pages = {
     <p style="margin-top:12px">Odds per draw: ${D.RARITY.map((r, i) => `${r} ${Math.round(D.RARITY_ODDS[i] * 100)}%`).join(' · ')}</p>`;
   },
   arcana() {
-    const d = meta.d;
-    return `<h2>Arcana</h2><p>Great spells the wizard casts on his own. Runes come from rewards and from Orc Warlords.</p>` + Object.entries(D.WEAPONS).map(([id, w]) => {
-      const own = d.weapons[id], c = meta.weaponPrice();
-      return `<div class="item"><img src="assets/${w.img}.png" alt=""><div><b>${w.name}</b><p>${w.desc}</p></div>${own ? '' : `<button class="btn gold" data-act="weapon" data-v="${id}" ${d.runes < c ? 'disabled' : ''}>${cur('rune', c)}</button>`}</div>` +
+    const d = meta.d, have = meta.specials(), ids = Object.keys(D.WEAPONS).sort((a, b) => !!have[b] - !!have[a]);
+    return `<h2>Specials</h2><p>Your wizard's own spells. Tap one in battle to cast it, then wait for it to recharge. Runes come from rewards and Orc Warlords.</p>` + ids.map(id => {
+      const w = D.WEAPONS[id], own = have[id];
+      return `<div class="item ${own ? '' : 'lock'}"><img src="assets/${w.img}.png" alt=""><div><b>${w.name}${w.passive ? ' · always on' : ''}</b><p>${w.desc}</p>${own ? '' : `<p>Unlock: ${lockName('sp-' + id)}</p>`}</div></div>` +
         (own ? `<div class="track">${Object.entries(w.tracks).map(([k, T]) => { const l = own[k] || 0, m = l >= D.WEAPON_MAX, p = D.weaponCost(l); return `<button class="up ${m ? 'max' : d.runes >= p ? 'can' : 'no'}" data-act="track" data-v="${id}" data-k="${k}"><b>${T.name}</b><small>${T.f(T.val(l))}${m ? '' : ' → ' + T.f(T.val(l + 1))}</small>${m ? '<span class="cur">MAX</span>' : cur('rune', p)}</button>`; }).join('')}</div>` : '');
     }).join('');
   },
@@ -102,7 +102,7 @@ function cardHtml(id, C) {
 function home() {
   const d = meta.d;
   paint($('#purse'), cur('gold', fmt(d.gold)) + cur('gem', d.gems) + cur('rune', d.runes) + `<span class="sp"></span><button class="sq" data-act="mute">${d.mute ? 'Sound off' : 'Sound on'}</button>`);
-  const dots = { shop: Object.keys(D.STATS).some(id => (!D.STATS[id].lock || meta.unlocks().has(D.STATS[id].lock)) && (d.shop[id] || 0) < D.STATS[id].max && d.gold >= meta.shopCost(id)), cards: d.gems >= D.CARD_COST, arcana: d.runes >= (meta.weaponPrice() ?? 99) };
+  const dots = { shop: Object.keys(D.STATS).some(id => (!D.STATS[id].lock || meta.unlocks().has(D.STATS[id].lock)) && (d.shop[id] || 0) < D.STATS[id].max && d.gold >= meta.shopCost(id)), cards: d.gems >= D.CARD_COST, arcana: Object.entries(meta.specials()).some(([id, o]) => Object.keys(D.WEAPONS[id].tracks).some(k => (o[k] || 0) < D.WEAPON_MAX && d.runes >= D.weaponCost(o[k] || 0))) };
   paint($('#nav'), Object.entries(PAGES).map(([k, [n, i]]) => `<button data-act="page" data-v="${k}" class="${page === k ? 'on' : ''} ${dots[k] ? 'dot' : ''}"><img src="assets/${i}.png" alt="">${n}</button>`).join(''));
   paint($('#page'), pages[page]());
 }
@@ -114,8 +114,15 @@ function hud() {
   paint($('#hud'), `<div class="wv">Wave ${run.wave}<br><small>Tier ${run.tier} · ${run.calm ? 'build and gather' : left + ' left'}</small></div>${cur('supply', fmt(run.mana))}${cur('gold', fmt(run.earn.gold))}<span class="sp"></span><button class="sq" data-act="speed">×${d.speed}</button><button class="sq" data-act="pause" aria-label="Pause">❚❚</button>`);
   $('#hp i').style.transform = `scaleX(${Math.max(0, run.hp / run.S.health)})`;
   $('#hp span').textContent = `Castle ${fmt(Math.min(run.S.health, Math.ceil(Math.max(0, run.hp))))} / ${fmt(run.S.health)}`;
-  $('#horn').hidden = !run.calm; const w = run.wave, F = D.fronts(w), nf = w > 1 && F.find(f => f.w === w);
+  $('#horn').hidden = !run.calm; $('#bell').hidden = $('#spells').hidden = run.calm;
+  const out = run.folk.filter(f => !f.in).length;
+  paint($('#bell'), `<button class="chip ${allIn() ? 'on' : ''}" data-act="bell">${allIn() ? 'Send them back out' : 'Everyone inside!'}</button><small>${run.folk.length} people${run.calm ? '' : `, ${out} outside`}</small>`);
+  const w = run.wave, F = D.fronts(w), nf = w > 1 && F.find(f => f.w === w);
   paint($('#horn'), `<button class="btn gold" data-act="horn">Sound the horn · wave ${w}</button><button class="chip ${run.autoHorn ? 'on' : ''}" data-act="autoHorn">Auto ${run.autoHorn ? 'on' : 'off'}</button><small>${nf ? `New attack from the ${nf.name}!` : `Attack from the ${F.map(f => f.name).join(', ')}`}</small>`);
+  if (run.calm && view.aiming) view.aiming = null;
+  const sp = Object.keys(run.cfg.weapons).filter(id => !D.WEAPONS[id].passive);
+  paint($('#spells'), sp.map(id => { const t = Math.max(0, run.timers[id] || 0), W = D.WEAPONS[id]; return `<button data-act="cast" data-v="${id}" aria-label="${W.name}" class="${view.aiming === id ? 'aim' : ''} ${t > 0 || run.calm ? 'wait' : ''}" style="--f:${(t / run.weapon(id, 'cd') * 100).toFixed(0)}%"><img src="assets/${W.img}.png" alt="">${t > 0 ? `<b>${Math.ceil(t)}</b>` : ''}</button>`; }).join('') + (sp.length ? `<button class="auto ${run.autoCast ? 'on' : ''}" data-act="autoCast">Auto</button>` : ''));
+  $('#aimhint').hidden = !view.aiming; if (view.aiming) $('#aimhint').textContent = `Tap a target for ${D.WEAPONS[view.aiming].name}, or tap the spell again for the thickest group`;
   paint($('#tabs'), Object.entries(TABS).map(([k, n]) => `<button data-act="tab" data-v="${k}" class="${tab === k ? 'on' : ''}">${n}</button>`).join(''));
   paint($('#panel'), tab === 'build' ? buildPanel() : tab === 'folk' ? folkPanel() : bulkSeg() + `<div class="grid">${Object.keys(D.STATS).filter(id => D.STATS[id].tab === tab && run.available(id)).map(id => {
     const lvl = run.level(id), base = D.STATS[id].val(lvl) || 1, now = id === 'manaKill' || id === 'goldKill' ? D.STATS[id].val(lvl) : run.S[id];
@@ -135,11 +142,14 @@ function buildPanel() {
   return `<div class="hint"><span>${hint}</span>${auto}</div><div class="pal">${Object.entries(D.BUILD).filter(([id]) => run.unlocked(id)).map(([id, B]) => { const c = run.buildCost(id); return `<button data-act="place" data-v="${id}" aria-label="${B.name}" class="${view.placing === id ? 'sel' : ''} ${run.mana < c || B.kind === 'tower' && n >= run.cfg.permits ? 'no' : ''}"><img src="${icon(id)}" alt="">${cur('supply', fmt(c))}</button>`; }).join('')}</div>`;
 }
 function folkPanel() {
-  return `<div class="hint"><span>Tap a job to send someone from the busiest other one. Train more villagers under Utility.</span></div>` + Object.entries(D.JOBS).map(([k, J]) => {
-    const extra = { builder: '', bowman: ` · ${fmt(run.S.damage * run.S.drill)} damage each`, gatherer: ` · ${D.CARRY.gatherer} loads a trip` }[k];
-    return `<div class="item"><img src="assets/${J.img}.png" alt=""><div><b>${J.name}: ${run.jobs[k]}</b><p>${J.desc}${extra}</p></div><button class="btn gold" data-act="job" data-v="${k}" ${run.jobs[k] >= run.S.folk ? 'disabled' : ''}>+1</button></div>`;
-  }).join('');
+  const c = run.recruitCost();
+  return `<div class="hint"><span>Wounds never heal during a siege, and the fallen stay fallen. Anyone inside the tower is safe.</span></div>` + Object.entries(D.JOBS).map(([k, J]) => {
+    const extra = k === 'bowman' ? ` · ${fmt(run.S.damage * run.S.drill)} damage each` : '';
+    const pips = run.folk.filter(f => f.job === k).map(f => { const h = Math.max(0, Math.min(1, f.hp / run.S.grit)); return `<i class="${h < D.BADLY_HURT ? 'bad' : ''}"><u style="width:${Math.round(h * 100)}%"></u></i>`; }).join('');
+    return `<div class="item"><img src="assets/${J.img}.png" alt=""><div><b>${J.name}: ${run.jobs[k]}</b><div class="pips">${pips}</div><p>${J.desc}${extra}</p></div><div class="two"><button class="btn gold" data-act="job" data-v="${k}" aria-label="One more to ${J.name}" ${run.jobs[k] >= run.folk.length ? 'disabled' : ''}>+1</button><button class="chip ${run.inside[k] ? 'on' : ''}" data-act="inside" data-v="${k}">${run.inside[k] ? 'Stay inside' : 'Go out'}</button></div></div>`;
+  }).join('') + (run.lost ? `<button class="btn" style="width:100%" data-act="recruit" ${run.mana < c ? 'disabled' : ''}>Replace a fallen villager (${run.lost} lost) ${cur('supply', fmt(c))}</button>` : '') + '<p style="margin-top:8px;font-size:12.5px">Orders apply during battle. +1 moves the healthiest person from the busiest other job. Train more people under Utility, and toughen them under Defense.</p>';
 }
+const allIn = () => Object.values(run.inside).every(Boolean);
 function banner(t) { const b = $('#banner'); b.textContent = t; b.classList.remove('show'); void b.offsetWidth; b.classList.add('show'); }
 
 function layout() {
@@ -148,7 +158,7 @@ function layout() {
 }
 function begin(snap) {
   if (!snap) { meta.d.snap = null; meta.d.runs++; }
-  run = new Run(meta.config(snap)); banked = { ...run.earn }; paused = false; view.fx = []; view.sel = -1; view.placing = null; tab = 'build'; view.showGrid = true; view.user = { z: 1, x: 0, y: 0 };
+  run = new Run(meta.config(snap)); banked = { ...run.earn }; paused = false; view.fx = []; view.sel = -1; view.placing = view.aiming = null; tab = 'build'; view.showGrid = true; view.user = { z: 1, x: 0, y: 0 };
   $('#home').hidden = true; $('#battle').hidden = false; $('#banner').classList.remove('show'); closeModal(); layout(); hud(); save();
   navigator.wakeLock?.request('screen').catch(() => {});
 }
@@ -156,10 +166,10 @@ function begin(snap) {
 function bank(ended) {
   const d = meta.d;
   d.gold += run.earn.gold - banked.gold; d.gems += run.earn.gems - banked.gems; d.runes += run.earn.runes - banked.runes; banked = { ...run.earn };
-  d.plan = run.plan.map(p => ({ ...p })); d.jobs = { ...run.jobs }; d.auto = run.auto;
+  d.plan = run.plan.map(p => ({ ...p })); d.jobs = Object.fromEntries(Object.keys(run.jobs).map(k => [k, run.jobs[k] + run.fell[k]])); d.auto = run.auto;
   const got = meta.reach(run.tier, run.wave);
   if (got.length) {
-    run.cfg.unlocks = meta.unlocks(); run.cfg.permits = meta.permits(); run.recalc();
+    run.cfg.unlocks = meta.unlocks(); run.cfg.permits = meta.permits(); run.cfg.weapons = meta.specials(); run.recalc();
     for (const m of got) toast(`Wave ${m.w}! ${reward(m)}`); sound('loot');
   }
   if (ended) d.kills += run.kills;
@@ -185,14 +195,21 @@ const act = {
   buyShop(v) { many(bulk, () => meta.buyShop(v)); }, buyTower(v) { many(1, () => meta.buyTowerShop(v)); },
   draw() { const c = meta.drawCard(); if (!c) return; sound('loot'); const C = D.CARDS[c.id]; modal(`<h2>${c.isNew ? 'New card!' : c.leveled ? 'Level up!' : 'Another copy'}</h2>${cardHtml(c.id, C).replace(/data-act="equip"/, 'data-act="close"')}<button class="btn gold" data-act="close">Nice</button>`); },
   cardSlot() { many(1, () => meta.buyCardSlot()); }, equip(v) { if (!meta.toggleCard(v)) toast('All card slots are full. Tap an equipped card to free one.'); else sound('buy'); },
-  weapon(v) { many(1, () => meta.buyWeapon(v)); }, track(v, e) { many(1, () => meta.upgradeWeapon(v, e.dataset.k)); },
+  track(v, e) { many(1, () => meta.upgradeWeapon(v, e.dataset.k)); },
   close() { closeModal(); },
   // battle
   horn() { bank(false); run.horn(); },
+  cast(v) {
+    if (!run.ready(v)) { sound('no'); return; }
+    if (D.WEAPONS[v].aim && view.aiming !== v) { view.aiming = v; return; }
+    if (!run.cast(v)) { sound('no'); toast('No enemies in reach'); } view.aiming = null;
+  },
+  autoCast() { run.autoCast = meta.d.autoCast = !run.autoCast; save(); },
   autoHorn() { run.autoHorn = meta.d.autoHorn = !run.autoHorn; },
   tab(v) { tab = v; view.showGrid = v === 'build'; if (v !== 'build') { view.placing = null; view.sel = -1; } $('#panel').scrollTop = 0; },
   place(v) { view.placing = view.placing === v ? null : v; view.sel = view.hover = -1; }, deselect() { view.sel = -1; },
-  auto() { run.auto = !run.auto; }, job(v) { sound(run.assign(v) ? 'buy' : 'no'); },
+  auto() { run.auto = !run.auto; }, inside(v) { run.inside[v] = !run.inside[v]; }, bell() { const v = !allIn(); for (const k in run.inside) run.inside[k] = v; sound('horn'); },
+  recruit() { many(1, () => run.recruit()); }, job(v) { sound(run.assign(v) ? 'buy' : 'no'); },
   buy(v) { many(bulk, () => run.buy(v)); }, upTower() { many(1, () => run.upgrade(view.sel)); }, remove() { run.remove(view.sel); view.sel = -1; sound('crumble'); },
   speed() { const s = meta.unlocks().has('speed3') ? [1, 2, 3] : [1, 2]; meta.d.speed = s[(s.indexOf(meta.d.speed) + 1) % s.length]; },
   pause() { paused = true; modal(`<h2>Paused</h2><button class="btn gold big" data-act="unpause">Keep fighting</button><button class="btn" data-act="mute">Sound on or off</button><button class="btn red" data-act="retreat">Retreat and keep the gold</button>`); },
@@ -209,6 +226,7 @@ let lastCell = -1, pan = null; const fingers = new Map();
 function press(ev, first) {
   if (!run || run.over) return;
   const w = view.toWorld(ev), c = D.cellAt(w.x, w.y), P = view.placing && D.BUILD[view.placing];
+  if (view.aiming) { if (!first) return; if (run.cast(view.aiming, w.x, w.y)) view.aiming = null; else { sound('no'); toast('Out of the wizard\'s reach'); } hud(); return; }
   if (P) {
     if (c === lastCell && !first) return; lastCell = c;
     if (first && c >= 0 && run.grid[c] && run.why(c, view.placing) === 'Already built here') { view.placing = null; view.sel = c; hud(); return; }

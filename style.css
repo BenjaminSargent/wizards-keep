@@ -56,7 +56,7 @@ h2 { font-size:18px; margin:4px 0 2px; } p { margin:2px 0 10px; color:var(--dim)
 
 .cards { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
 .card { background:var(--card); border:2px solid #57506b; border-radius:8px; padding:8px 5px; text-align:center; display:grid; justify-items:center; gap:3px; align-content:start; }
-.card img { width:48px; height:48px; } .card b { font-size:12px; line-height:1.1; } .card small { font-size:11px; color:var(--dim); line-height:1.2; }
+.card img { flex:0 1 48px; min-width:0; height:48px; } .card b { font-size:12px; line-height:1.1; } .card small { font-size:11px; color:var(--dim); line-height:1.2; }
 .card.r1 { border-color:#4c8ed6; } .card.r2 { border-color:#c07be8; } .card.on { background:#46396a; box-shadow:0 0 0 2px var(--gold); } .card.unk { opacity:.4; }
 .track { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin:-2px 0 12px; }
 .ms { display:grid; grid-template-columns:54px 1fr auto; gap:8px; padding:9px; border-radius:6px; background:var(--card); margin-bottom:5px; align-items:center; } .ms.got { opacity:.45; }
@@ -81,3 +81,10 @@ h2 { font-size:18px; margin:4px 0 2px; } p { margin:2px 0 10px; color:var(--dim)
 .box { width:100%; max-width:340px; background:#231f30; border:2px solid var(--edge); border-radius:12px; padding:20px; text-align:center; display:grid; gap:10px; max-height:86dvh; overflow-y:auto; } .box h2 { font:800 26px/1.1 "Palatino",serif; } .box .cur { justify-content:center; font-size:18px; } .box .cur img { width:22px; height:22px; }
 .box .card { border-width:3px; padding:16px; } .box .card img { width:96px; height:96px; } .box .card b { font-size:18px; } .box .card small { font-size:14px; }
 @media (prefers-reduced-motion:reduce) { .toast,#banner.show { animation-timing-function:steps(1); } }
+#bell { position:absolute; left:8px; top:8px; display:flex; align-items:center; gap:8px; line-height:1.2; } #bell .chip { padding:9px 12px; background:#2d2543ee; } #bell .chip.on { background:#39602f; } #bell small { text-shadow:0 1px 2px #000,0 0 4px #000; }
+.pips { display:flex; flex-wrap:wrap; gap:3px; margin:3px 0; } .pips i { width:22px; height:6px; background:#000; border-radius:2px; overflow:hidden; } .pips u { display:block; height:100%; background:var(--green); } .pips .bad u { background:var(--red); }
+.two { display:grid; gap:5px; }
+#spells { position:absolute; left:6px; right:6px; bottom:8px; display:flex; justify-content:center; gap:5px; line-height:1; } #spells[hidden], #bell[hidden] { display:none; } #spells button { position:relative; flex:0 1 48px; min-width:0; height:48px; border-radius:10px; background:#231f30ee; border:2px solid var(--gold); display:grid; place-items:center; overflow:hidden; }
+#spells img { width:34px; height:34px; } #spells .wait { border-color:var(--edge); } #spells .wait img { opacity:.55; } #spells button::after { content:""; position:absolute; inset:auto 0 0 0; height:var(--f,0%); background:#000a; } #spells b { position:absolute; z-index:1; font-size:16px; text-shadow:0 1px 3px #000,0 0 3px #000; }
+#spells .aim { border-color:#ff9a3c; box-shadow:0 0 0 3px #ff9a3c88; } #spells .auto { height:48px; font-size:12px; border-color:var(--edge); } #spells .auto.on { background:#39602f; border-color:var(--green); } #spells .auto::after { display:none; }
+#aimhint { position:absolute; top:56px; left:20px; right:20px; line-height:1.3; text-shadow:0 1px 2px #000,0 0 5px #000; pointer-events:none; }

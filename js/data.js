@@ -1,16 +1,41 @@
 // All tunable game numbers live here. No drawing, no saving.
 
-// The world is a square grid with the wizard's tower in the middle at (0, 0).
-export const CS = 32, MAXLAND = 8, MID = MAXLAND + 6, COLS = MID * 2 + 1, CELLS = COLS * COLS;
+// The world is a set of rings around the wizard's tower at (0, 0). Each ring is cut into slots about CS wide.
+// Slot 0 of a ring points north and they run clockwise. Cell 0 is the castle itself; buildable rings start at 2.
+export const CS = 32, MAXLAND = 8, MID = MAXLAND + 6;
 export const KEEP_R = 42;                    // enemies this close to the middle attack the castle
 export const WIZ = { x: 0, y: 0 };
-export const cellPos = c => ({ x: (c % COLS - MID) * CS, y: (Math.floor(c / COLS) - MID) * CS });
+export const SLOTS = [1, 0], START = [0, 1]; // per ring: how many slots, and the number of its first cell
+const RING = [0], SPOT = [{ x: 0, y: 0, a: 0 }];
+for (let k = 2; k <= MID; k++) {
+  const n = SLOTS[k] = 4 * Math.round(Math.PI * k / 2); START[k] = RING.length; // a multiple of 4, so every side has a middle slot
+  for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; RING.push(k); SPOT.push({ x: Math.sin(a) * k * CS, y: -Math.cos(a) * k * CS, a }); }
+}
+export const CELLS = RING.length;
+export const ring = c => RING[c];
+export const cellPos = c => ({ x: SPOT[c].x, y: SPOT[c].y });
+export const cellAngle = c => SPOT[c].a;     // clockwise from north
+export const slot = (k, i) => START[k] + ((i % SLOTS[k]) + SLOTS[k]) % SLOTS[k];
 export const cellAt = (x, y) => {
-  const cx = Math.round(x / CS) + MID, cy = Math.round(y / CS) + MID;
-  return cx < 0 || cy < 0 || cx >= COLS || cy >= COLS ? -1 : cy * COLS + cx;
+  const k = Math.round(Math.hypot(x, y) / CS);
+  return k < 2 ? 0 : k > MID ? -1 : slot(k, Math.round(Math.atan2(x, -y) / (Math.PI * 2) * SLOTS[k]));
 };
-export const ring = c => Math.max(Math.abs(c % COLS - MID), Math.abs(Math.floor(c / COLS) - MID)); // 0-1 is the castle itself
-export const at = (dx, dy) => (dy + MID) * COLS + dx + MID;
+// Cells that share an edge: both neighbours in the ring, and whatever lies in front and behind.
+export const NEAR = RING.map((k, c) => {
+  if (!c) return Array.from({ length: SLOTS[2] }, (_, i) => slot(2, i));
+  const i = c - START[k], out = [slot(k, i - 1), slot(k, i + 1)];
+  if (k === 2) out.push(0);
+  for (const q of [k - 1, k + 1]) if (q >= 2 && q <= MID) {
+    const at = i / SLOTS[k] * SLOTS[q], half = (SLOTS[q] / SLOTS[k] + 1) / 2;
+    for (let j = Math.ceil(at - half); j <= at + half; j++) if ((half - Math.abs(j - at)) / SLOTS[q] > 0.29 / Math.max(SLOTS[k], SLOTS[q])) out.push(slot(q, j)); // skip slivers too thin to walk through
+  }
+  return out;
+});
+// Saves from before the rings used square tiles, 29 to a row.
+export const fromSquare = c => {
+  const x = c % 29 - 14, y = Math.floor(c / 29) - 14, k = Math.max(Math.abs(x), Math.abs(y));
+  return k < 2 ? 0 : slot(k, Math.round(Math.atan2(x, -y) / (Math.PI * 2) * SLOTS[k]));
+};
 
 // Sides the enemy attacks from, and the wave each one opens.
 export const FRONTS = [{ name: 'north', x: 0, y: -1, w: 1 }, { name: 'east', x: 1, y: 0, w: 8 }, { name: 'west', x: -1, y: 0, w: 16 }, { name: 'south', x: 0, y: 1, w: 26 }];
@@ -34,7 +59,7 @@ export function fmt(v) {
 // run: [first supply cost, growth] while playing. shop: [first gold cost, growth] in the Workshop.
 // The value depends on Workshop level + levels bought in the run.
 export const STATS = {
-  damage:   { tab: 'attack', name: 'Damage', desc: 'Damage of each of the wizard\'s bolts. Archers, towers and big weapons all scale from it too.', max: 999, val: l => 3 * (1 + 0.3 * l) * Math.pow(1.015, l), f: num, run: [5, 1.085], shop: [10, 1.085] },
+  damage:   { tab: 'attack', name: 'Damage', desc: 'Damage of each of the wizard\'s bolts. Archers, towers and specials all scale from it too.', max: 999, val: l => 3 * (1 + 0.3 * l) * Math.pow(1.015, l), f: num, run: [5, 1.085], shop: [10, 1.085] },
   speed:    { tab: 'attack', name: 'Attack Speed', desc: 'Bolts fired per second.', max: 80, val: l => 1 + 0.04 * l, f: v => v.toFixed(2) + '/s', run: [8, 1.12], shop: [15, 1.115] },
   crit:     { tab: 'attack', name: 'Critical Chance', desc: 'Chance for a bolt to hit critically.', max: 60, val: l => 0.02 + 0.01 * l, f: pct, run: [8, 1.11], shop: [20, 1.11] },
   critMult: { tab: 'attack', name: 'Critical Power', desc: 'How hard critical hits land.', max: 150, val: l => 1.5 + 0.06 * l, f: v => '×' + v.toFixed(2), run: [8, 1.09], shop: [20, 1.09] },
@@ -42,17 +67,18 @@ export const STATS = {
   multi:    { tab: 'attack', name: 'Multishot', desc: 'Chance to shoot 3 targets at once.', max: 50, val: l => 0.01 * l, f: pct, run: [25, 1.12], shop: [80, 1.12], lock: 'multi' },
   bounce:   { tab: 'attack', name: 'Ricochet', desc: 'Chance for a bolt to bounce to 2 more enemies.', max: 50, val: l => 0.01 * l, f: pct, run: [40, 1.12], shop: [150, 1.12], lock: 'bounce' },
 
-  drill:    { tab: 'attack', name: 'Archer Training', desc: 'Damage of your castle archers, as a share of the wizard\'s.', max: 60, val: l => 0.3 + 0.02 * l, f: pct, run: [10, 1.1], shop: [20, 1.11] },
+  drill:    { tab: 'attack', name: 'Archer Training', desc: 'Damage of your castle archers, as a share of the wizard\'s.', max: 60, val: l => 0.4 + 0.02 * l, f: pct, run: [10, 1.1], shop: [20, 1.11] },
 
   health:   { tab: 'defense', name: 'Castle Health', desc: 'How much punishment the castle can take once the enemy reaches the tower.', max: 999, val: l => 25 * (1 + 0.3 * l) * Math.pow(1.015, l), f: num, run: [5, 1.085], shop: [10, 1.085] },
   masonry:  { tab: 'defense', name: 'Masonry', desc: 'Strength of every wall and tower you place.', max: 999, val: l => (1 + 0.3 * l) * Math.pow(1.015, l), f: v => '×' + v.toFixed(2), run: [6, 1.085], shop: [10, 1.085] },
+  grit:     { tab: 'defense', name: 'Villager Health', desc: 'How many blows your people can take. Wounds last the whole siege.', max: 999, val: l => 8 * (1 + 0.3 * l) * Math.pow(1.015, l), f: num, run: [5, 1.085], shop: [10, 1.085] },
   regen:    { tab: 'defense', name: 'Castle Repair', desc: 'Castle health restored every second.', max: 999, val: l => 0.15 * l * Math.pow(1.025, l), f: v => num(v) + '/s', run: [6, 1.09], shop: [12, 1.09] },
   armor:    { tab: 'defense', name: 'Armor', desc: 'Percentage of damage blocked by the castle, walls and towers.', max: 100, val: l => 0.006 * l, f: pct, run: [12, 1.08], shop: [30, 1.08] },
   thorns:   { tab: 'defense', name: 'Thorns', desc: 'Attackers lose this much of their full health per hit. Bosses take a quarter.', max: 50, val: l => 0.01 * l, f: pct, run: [30, 1.12], shop: [80, 1.12], lock: 'thorns' },
   steal:    { tab: 'defense', name: 'Life Drain', desc: 'Share of bolt damage returned as health.', max: 50, val: l => 0.0005 * l, f: v => (v * 100).toFixed(2) + '%', run: [40, 1.12], shop: [200, 1.12], lock: 'steal' },
 
   folk:     { tab: 'utility', name: 'Villagers', desc: 'People you can put to work as builders, archers or gatherers.', max: 12, val: l => 3 + l, f: v => v, run: [50, 1.75], shop: [120, 2] },
-  land:     { tab: 'utility', name: 'Land', desc: 'How far from the tower you can build. The view widens with it.', max: MAXLAND - 3, val: l => 3 + l, f: v => v + ' tiles', run: [45, 2], shop: [250, 3.2] },
+  land:     { tab: 'utility', name: 'Land', desc: 'How far from the tower you can build. The view widens with it.', max: MAXLAND - 3, val: l => 3 + l, f: v => v - 1 + ' rings', run: [45, 2], shop: [250, 3.2] },
   manaKill: { tab: 'utility', name: 'Plunder', desc: 'How much every enemy drops.', max: 150, val: l => 1 + 0.03 * l, f: v => '×' + v.toFixed(2), run: [8, 1.1], shop: [15, 1.1] },
   manaWave: { tab: 'utility', name: 'Wave Supplies', desc: 'Supplies when a wave is beaten.', max: 150, val: l => 6 + 5 * l, f: num, run: [10, 1.1], shop: [15, 1.1] },
   goldKill: { tab: 'utility', name: 'Gold Bonus', desc: 'Multiplies all gold you earn.', max: 150, val: l => 1 + 0.02 * l, f: v => '×' + v.toFixed(2), run: [15, 1.12], shop: [25, 1.1] },
@@ -88,26 +114,37 @@ export const TOWER_MAX = 25;
 
 // Jobs for the castle folk.
 export const JOBS = {
-  builder:  { name: 'Builders', img: 'builder', desc: 'Raise and repair, then help collect' },
-  bowman:   { name: 'Archers', img: 'bowman', desc: 'Man the outer walls, then help collect' },
-  gatherer: { name: 'Gatherers', img: 'gatherer', desc: 'Carry the most, and dash out during battle' },
+  builder:  { name: 'Builders', img: 'builder', desc: 'Raise walls, and repair them mid-battle' },
+  bowman:   { name: 'Archers', img: 'bowman', desc: 'Shoot from behind the outer walls' },
+  gatherer: { name: 'Gatherers', img: 'gatherer', desc: 'Carry the most, and fetch drops mid-battle' },
 };
-export const BOW_RANGE = 125, REPAIR = 0.08, CALM_WORK = 4;
+export const WARY = 60;         // gatherers leave a drop alone if an enemy is this close to it
+export const PEOPLE_HIT = 1.7;  // how hard blows land on people
+export const COVER = 0.5;        // share of arrow damage that reaches someone standing right behind a wall
+export const BADLY_HURT = 0.2;  // below this share of health, people stay inside during battle
+export const recruitCost = (wave, n) => Math.ceil(12 * waveMana(wave) * Math.pow(1.3, n));
+export const BOW_RANGE = 125, REPAIR = 0.1, CALM_WORK = 4;
 export const CARRY = { gatherer: 5, builder: 2, bowman: 2 }; // drops carried per trip
-export const SPELL_REACH = 1.5; // big weapons reach this many times the wizard's range
+export const SPELL_REACH = 1.5; // aimed specials reach this many times the wizard's range
 
-// Big weapons: bought and upgraded with runes, cast on their own.
+// The wizard's specials. Unlocked by reaching waves, upgraded with runes, cast by the player (or by Auto-cast).
+// aim: the player picks a spot. passive: always on. Lock ids are 'sp-' + id, see MILESTONES.
 export const WEAPONS = {
-  meteor: { name: 'Meteor Storm', img: 'meteor', desc: 'Meteors crash into the thickest groups.', tracks: {
+  fireball: { name: 'Fireball', img: 'fireball', aim: 45, desc: 'A blast wherever you point.', tracks: {
+    power: { name: 'Damage', val: l => 6 + 2.5 * l, f: v => '×' + v }, size: { name: 'Size', val: l => 45 + 4 * l, f: v => v }, cd: { name: 'Cooldown', val: l => 16 - 0.8 * l, f: v => +v.toFixed(1) + 's' } } },
+  nova: { name: 'Frost Nova', img: 'snow', desc: 'Freezes every enemy in the wizard\'s range. Warlords only slow.', tracks: {
+    dur: { name: 'Freeze', val: l => 2.5 + 0.3 * l, f: v => +v.toFixed(1) + 's' }, power: { name: 'Damage', val: l => 1 + 0.8 * l, f: v => '×' + v.toFixed(1) }, cd: { name: 'Cooldown', val: l => 40 - 2 * l, f: v => v + 's' } } },
+  ward: { name: 'Guardian Ward', img: 'ward', desc: 'Shields every villager, wall and tower. It cannot mend wounds.', tracks: {
+    dur: { name: 'Duration', val: l => 5 + 0.5 * l, f: v => v + 's' }, power: { name: 'Blocked', val: l => 0.7 + 0.03 * l, f: pct }, cd: { name: 'Cooldown', val: l => 50 - 2.5 * l, f: v => v + 's' } } },
+  meteor: { name: 'Meteor Storm', img: 'meteor', aim: 60, desc: 'Meteors rain down around the spot you choose.', tracks: {
     power: { name: 'Damage', val: l => 8 + 3 * l, f: v => '×' + v }, count: { name: 'Meteors', val: l => 3 + l, f: v => v }, cd: { name: 'Cooldown', val: l => 40 - 2 * l, f: v => v + 's' } } },
-  chain: { name: 'Chain Lightning', img: 'bolt', desc: 'The wizard\'s bolts can burst into leaping lightning.', tracks: {
+  chain: { name: 'Chain Lightning', img: 'bolt', passive: true, desc: 'The wizard\'s bolts can burst into leaping lightning.', tracks: {
     power: { name: 'Damage', val: l => 1.5 + 0.6 * l, f: v => '×' + v.toFixed(1) }, count: { name: 'Leaps', val: l => 3 + l, f: v => v }, chance: { name: 'Chance', val: l => 0.08 + 0.015 * l, f: pct } } },
-  vortex: { name: 'Arcane Vortex', img: 'vortex', desc: 'Drags enemies together and grinds them down.', tracks: {
+  vortex: { name: 'Arcane Vortex', img: 'vortex', aim: 55, desc: 'Drags enemies together and grinds them down.', tracks: {
     power: { name: 'Damage/s', val: l => 1 + 0.6 * l, f: v => '×' + v.toFixed(1) }, dur: { name: 'Duration', val: l => 5 + 0.5 * l, f: v => v + 's' }, cd: { name: 'Cooldown', val: l => 45 - 2 * l, f: v => v + 's' } } },
   golden: { name: 'Golden Hour', img: 'hourglass', desc: 'All gold is multiplied for a while.', tracks: {
     power: { name: 'Gold', val: l => 2 + 0.3 * l, f: v => '×' + v.toFixed(1) }, dur: { name: 'Duration', val: l => 10 + l, f: v => v + 's' }, cd: { name: 'Cooldown', val: l => 70 - 3 * l, f: v => v + 's' } } },
 };
-export const WEAPON_UNLOCK = [5, 15, 35, 70];
 export const WEAPON_MAX = 10;
 export const weaponCost = l => 2 + l * 2 + Math.floor(l * l / 3);
 
@@ -133,11 +170,12 @@ export const CARD_COST = 20;
 export const cardLevel = n => CARD_COPIES.filter(c => n >= c).length;
 export const CARD_SLOT_COST = [0, 40, 100, 200, 350, 600]; // the first slot is free
 
+// hunt: how far it will leave its path to chase one of your people.
 // siege: damage multiplier against walls and towers. smash: heads straight for the walls instead of looking for a gap.
 export const ENEMIES = {
-  goblin: { name: 'Goblin', img: 'goblin', hp: 1, dmg: 1, spd: 25, r: 9, mana: 1, gold: 0.35, siege: 1 },
-  wolf:   { name: 'Warg', img: 'wolf', hp: 0.7, dmg: 0.8, spd: 50, r: 10, mana: 1, gold: 0.4, siege: 0.5 },
-  orc:    { name: 'Orc', img: 'orc', hp: 2.2, dmg: 1.7, spd: 21, r: 11, mana: 2, gold: 0.8, siege: 1.2 },
+  goblin: { name: 'Goblin', img: 'goblin', hp: 1, dmg: 1, spd: 25, hunt: 65, r: 9, mana: 1, gold: 0.35, siege: 1 },
+  wolf:   { name: 'Warg', img: 'wolf', hp: 0.7, dmg: 0.8, spd: 50, hunt: 170, r: 10, mana: 1, gold: 0.4, siege: 0.5 },
+  orc:    { name: 'Orc', img: 'orc', hp: 2.2, dmg: 1.7, spd: 21, hunt: 60, r: 11, mana: 2, gold: 0.8, siege: 1.2 },
   archer: { name: 'Goblin Archer', img: 'gobarcher', hp: 0.9, dmg: 0.8, spd: 22, r: 9, mana: 2, gold: 0.7, siege: 1, shoot: 68 },
   troll:  { name: 'Troll', img: 'troll', hp: 8, dmg: 4, spd: 15, r: 18, mana: 6, gold: 2.5, siege: 2, smash: true },
   ram:    { name: 'Battering Ram', img: 'ram', hp: 7, dmg: 2, spd: 13, r: 18, mana: 7, gold: 3, siege: 9, smash: true },
@@ -160,6 +198,13 @@ export const TIER_WAVE = 60; // reach this wave to open the next tier
 // Rewards for reaching a wave. unlock ids: stats/towers use their `lock` id; 'slot' adds a tower permit.
 export const MILESTONES = (() => {
   const m = [
+    { t: 1, w: 3, unlock: 'sp-fireball', name: 'Fireball special', runes: 2 },
+    { t: 1, w: 18, unlock: 'sp-nova', name: 'Frost Nova special', runes: 2 },
+    { t: 1, w: 28, unlock: 'sp-ward', name: 'Guardian Ward special', runes: 3 },
+    { t: 1, w: 45, unlock: 'sp-meteor', name: 'Meteor Storm special', runes: 3 },
+    { t: 1, w: 70, unlock: 'sp-chain', name: 'Chain Lightning', runes: 5 },
+    { t: 2, w: 15, unlock: 'sp-vortex', name: 'Arcane Vortex special', runes: 5 },
+    { t: 2, w: 35, unlock: 'sp-golden', name: 'Golden Hour special', runes: 5 },
     { t: 1, w: 5, unlock: 'spikes', name: 'Spike Pit', gems: 20 },
     { t: 1, w: 12, unlock: 'timber', name: 'Reinforced Wall' },
     { t: 1, w: 32, unlock: 'stone', name: 'Stone Wall' },

@@ -7,33 +7,34 @@ import { Meta } from '../js/meta.js';
 const HOURS = +(process.argv[2] || 20), PLAYERS = +(process.argv[3] || 1);
 const DT = 1 / 15;
 const LAYOUT_M = process.argv[4] === 'none' ? 0.1 : 2;
-// Ways a player might fortify. Each fn returns [dx, dy] cells around the tower.
-const side = (r, skip = []) => { const o = []; for (let i = -r; i <= r; i++) if (!skip.includes(i)) o.push(i); return o; };
-const wallsAt = (r, skip, F) => F.flatMap(f => side(r - (f.x ? 1 : 0), skip).map(i => [f.x * r + f.y * i, f.y * r + f.x * i]));
+// Ways a player might fortify, as slots on the rings. F: the active sides, r: which ring.
+const mid = (f, k) => D.SLOTS[k] / 4 * (f.y < 0 ? 0 : f.x > 0 ? 1 : f.y > 0 ? 2 : 3);
+const wallsAt = (k, gap, F) => { const o = new Set(), h = Math.ceil(D.SLOTS[k] / 8); for (const f of F) for (let i = 0; i <= h; i++) for (const j of [i, -i]) if (!gap || i) o.add(D.slot(k, mid(f, k) + j)); if (gap) for (const f of F) o.delete(D.slot(k, mid(f, k))); return [...o]; };
+const spikesAt = (k, F) => F.flatMap(f => [k, k + 1].map(q => D.slot(q, mid(f, q))));
 const LAYOUTS = {
-  gap: { walls: (F, r) => wallsAt(r, [0], F), spikes: (F, r) => F.flatMap(f => [r, r + 1].map(k => [f.x * k, f.y * k])) },
-  full: { walls: (F, r) => wallsAt(r, [], F), spikes: () => [] },
-  far: { walls: (F, r) => wallsAt(r + 2, [0], F), spikes: (F, r) => F.flatMap(f => [r + 2, r + 3].map(k => [f.x * k, f.y * k])) },
+  gap: { walls: (F, r) => wallsAt(r, true, F), spikes: (F, r) => spikesAt(r, F) },
+  full: { walls: (F, r) => wallsAt(r, false, F), spikes: () => [] },
+  far: { walls: (F, r) => wallsAt(r + 2, true, F), spikes: (F, r) => spikesAt(r + 2, F) },
   none: { walls: () => [], spikes: () => [] },
 };
 const LAYOUT = process.argv[4] || 'gap', L = LAYOUTS[LAYOUT];
-const TSPOT = [[0, -2], [2, 0], [-2, 0], [0, 2], [1, -2], [-1, -2]];
-const cell = ([x, y]) => D.at(x, y);
+const TSPOT = [0, 3, 9, 6, 1, 11].map(i => D.slot(2, i));
 function plan(meta, wave = 1) {
   const u = meta.unlocks(), ok = t => !D.BUILD[t].lock || u.has(D.BUILD[t].lock);
   const wall = ['runewall', 'stone', 'timber', 'palisade'].find(ok), out = [], F = D.fronts(wave), r = 3;
   const towers = ['ballista', 'obelisk', 'frost', 'bombard', 'cauldron', 'shrine', 'ballista', 'bombard'].filter(ok).slice(0, meta.permits());
-  const w = L.walls(F, r).map(p => ({ c: cell(p), type: wall }));
-  if (towers[0]) out.push({ c: cell(TSPOT[0]), type: towers[0] });
-  out.push(...w); towers.slice(1).forEach((type, i) => out.push({ c: cell(TSPOT[i + 1]), type }));
-  if (ok('spikes')) out.push(...L.spikes(F, r).map(p => ({ c: cell(p), type: 'spikes' })));
+  const w = L.walls(F, r).map(c => ({ c, type: wall }));
+  if (towers[0]) out.push({ c: TSPOT[0], type: towers[0] });
+  out.push(...w); towers.slice(1).forEach((type, i) => out.push({ c: TSPOT[i + 1], type }));
+  if (ok('spikes')) out.push(...L.spikes(F, r).map(c => ({ c, type: 'spikes' })));
   return out;
 }
 
 // Rough "how much do I want this" weights; the bot buys the lowest cost / weight.
-const WANT = { damage: 3, speed: 2, crit: 1, critMult: 0.9, range: 0.7, multi: 1.2, bounce: 1, health: 1.8, masonry: LAYOUT_M, drill: 1, folk: 6, land: LAYOUT === 'far' ? 12 : 0.4, regen: 1.6, armor: 1.4, thorns: 0.7, steal: 0.5, manaKill: 1.6, manaWave: 1.2, goldKill: 1.2, goldWave: 0.7, interest: 0.4 };
+const WANT = { damage: 3, speed: 2, crit: 1, critMult: 0.9, range: 0.7, multi: 1.2, bounce: 1, health: 1.8, masonry: LAYOUT_M, drill: 1, folk: 6, grit: 1.2, land: LAYOUT === 'far' ? 12 : 0.4, regen: 1.6, armor: 1.4, thorns: 0.7, steal: 0.5, manaKill: 1.6, manaWave: 1.2, goldKill: 1.2, goldWave: 0.7, interest: 0.4 };
 function battle(meta, cap = 400) {
-  const run = new Run({ ...meta.config(), plan: plan(meta), quiet: true, autoHorn: true }); run.horn(); let pw = 1;
+  const run = new Run({ ...meta.config(), plan: plan(meta), quiet: true, autoHorn: true, autoCast: !process.env.NOCAST }); run.horn(); let pw = 1;
+  if (process.env.ORDERS === 'careful') run.inside.gatherer = true; if (process.env.ORDERS === 'hide') for (const k in run.inside) run.inside[k] = true;
   let think = 0;
   while (!run.over && run.wave < cap) {
     const m0 = run.calm, h0 = run.hp; run.step(DT); if (m0) run.calmAll = (run.calmAll || 0) + DT;
@@ -49,10 +50,11 @@ function battle(meta, cap = 400) {
       for (const b of run.grid) if (b?.B.kind === 'tower' && b.lvl < D.TOWER_MAX) {
         const c = D.upgradeCost(b.type, b.lvl), v = c / 3; if (v < bs) { bs = v; best = () => run.upgrade(b.c); best.c = c; }
       }
+      if (run.lost && run.mana >= run.recruitCost() && run.recruitCost() < run.runCost('damage') * 3) run.recruit();
       if (!best || run.mana < best.c || !best()) break;
     }
   }
-  run.spentBuild = run.spent || 0; return run;
+  run.fallen = run.lost + run.recruits; run.spentBuild = run.spent || 0; return run;
 }
 
 function spend(meta) {
@@ -75,9 +77,9 @@ function spend(meta) {
   }
   const pref = ['blades', 'phoenix', 'sack', 'haste', 'heart', 'volley', 'fury', 'chill', 'tome', 'eye', 'draught', 'glass'];
   meta.d.equip = pref.filter(c => meta.d.cards[c]).slice(0, meta.d.cardSlots);
-  for (const id of ['meteor', 'golden', 'chain', 'vortex']) if (!meta.d.weapons[id]) { if (!meta.buyWeapon(id)) break; }
-  if (meta.weaponPrice() === undefined || meta.d.runes > 0) {
-    for (let go = true; go;) { go = false; for (const id in meta.d.weapons) for (const tr in D.WEAPONS[id].tracks) if ((meta.d.weapons[id][tr] || 0) < 3 || meta.weaponPrice() === undefined) go = meta.upgradeWeapon(id, tr) || go; }
+  for (let go = true; go;) { // runes: raise every special evenly
+    go = false; const sp = meta.specials();
+    for (const id in sp) { const T = Object.keys(D.WEAPONS[id].tracks), low = Math.min(...T.map(k => sp[id][k] || 0)); for (const k of T) if ((sp[id][k] || 0) <= low) go = meta.upgradeWeapon(id, k) || go; }
   }
 }
 
@@ -85,12 +87,13 @@ function spend(meta) {
 if (process.env.ARENA) {
   const lv = +process.env.ARENA, runs = [];
   for (let i = 0; i < PLAYERS; i++) {
-    const meta = new Meta(); for (const id of ['damage', 'masonry', 'health', 'speed', 'regen', 'manaKill', 'manaWave']) meta.d.shop[id] = lv;
-    if (lv >= 8) meta.reach(1, 30); else if (lv >= 3) meta.reach(1, 15);
-    runs.push(battle(meta));
+    const meta = new Meta(); for (const id of ['damage', 'masonry', 'health', 'grit', 'speed', 'regen', 'manaKill', 'manaWave']) meta.d.shop[id] = lv;
+    if (process.env.FOLK) meta.d.shop.folk = +process.env.FOLK;
+    if (lv >= 25) meta.reach(1, 45); else if (lv >= 8) meta.reach(1, 30); else if (lv >= 3) meta.reach(1, 15);
+    spend(meta); runs.push(battle(meta));
   }
   runs.sort((a, b) => a.wave - b.wave); const avg = f => runs.reduce((a, r) => a + f(r), 0) / runs.length;
-  console.log(LAYOUT.padEnd(5), 'shop', String(lv).padStart(2), ' median wave', runs[runs.length >> 1].wave, ' avg', avg(r => r.wave).toFixed(1), ' fight s/wave', avg(r => (r.time - r.calmAll) / r.wave).toFixed(0), ' calm s/wave', avg(r => r.calmAll / r.wave).toFixed(0), ' spent on building', (avg(r => r.spentBuild) ).toFixed(0), ' last hits by', JSON.stringify(runs.reduce((o, r) => { o[r.killer] = (o[r.killer] || 0) + 1; return o; }, {})));
+  console.log(LAYOUT.padEnd(5), (process.env.ORDERS || 'careless').padEnd(8), process.env.NOCAST ? 'no-specials' : 'specials   ', 'trained', process.env.FOLK || 0, 'shop', String(lv).padStart(2), ' median wave', runs[runs.length >> 1].wave, ' avg', avg(r => r.wave).toFixed(1), ' fight s/wave', avg(r => (r.time - r.calmAll) / r.wave).toFixed(0), ' calm s/wave', avg(r => r.calmAll / r.wave).toFixed(0), ' people lost', avg(r => r.fallen).toFixed(1), ' spent on building', (avg(r => r.spentBuild) ).toFixed(0), ' last hits by', JSON.stringify(runs.reduce((o, r) => { o[r.killer] = (o[r.killer] || 0) + 1; return o; }, {})));
 } else for (let p = 0; p < PLAYERS; p++) {
   const meta = new Meta(); let t = 0, n = 0, lastPrint = -1;
   console.log(`\nplayer ${p + 1}   (hours are at ×1 speed; ×2 halves them)`);
