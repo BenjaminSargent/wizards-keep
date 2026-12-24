@@ -1,5 +1,5 @@
 // All tunable game numbers live here. No drawing, no saving.
-export const VERSION = 8; // shown in the game; tools/publish.sh raises it
+export const VERSION = 9; // shown in the game; tools/publish.sh raises it
 
 // The world is a set of rings around the wizard's tower at (0, 0). Each ring is cut into slots about CS wide.
 // Slot 0 of a ring points north and they run clockwise. Cell 0 is the castle itself; buildable rings start at 2.
@@ -126,6 +126,7 @@ export const WARY = 60;         // gatherers leave a drop alone if an enemy is t
 export const PEOPLE_HIT = 1.7;  // how hard blows land on people
 export const COVER = 0.5;        // share of arrow damage that reaches someone standing right behind a wall
 export const BADLY_HURT = 0.2;  // below this share of health, people stay inside during battle
+export const FREE_RETURN = 1; // fallen villagers who come back free after each wave
 export const recruitCost = (wave, n) => Math.ceil(12 * waveMana(wave) * Math.pow(1.3, n));
 export const BOW_RANGE = 125, REPAIR = 0.1, CALM_WORK = 4;
 export const CARRY = { gatherer: 5, builder: 2, bowman: 2 }; // drops carried per trip

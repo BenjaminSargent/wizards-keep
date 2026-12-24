@@ -119,6 +119,7 @@ export class View {
       else if (e.k === 'splat') this.fx.push({ ...e, t: 0, d: 0.35 });
       else if (e.k === 'slain') { this.fx.push({ ...e, t: 0, d: 0.9 }); this.burst(e.x, e.y, 10, '#b3261e'); this.fx.push({ k: 'num', x: e.x, y: e.y - 16, t: 0, d: 1.6, s: 'Slain!', crit: true }); sound('slain'); }
       else if (e.k === 'ouch') { this.burst(e.x, e.y - 4, 2, '#b3261e'); sound('ouch'); }
+      else if (e.k === 'back') { this.fx.push({ k: 'num', x: 0, y: 58, t: 0, d: 2.2, s: 'A villager returns!', crit: true }); this.burst(0, 44, 10, '#74b85a'); }
       else if (e.k === 'loot') { this.fx.push({ ...e, t: 0, d: 1.3 }); sound('loot'); }
       else if (e.k === 'deposit') { this.fx.push({ k: 'num', x: e.x, y: e.y - 14, t: 0, d: 0.9, s: '+' + D.fmt(e.v), crit: true }); sound('buy'); }
       else if (e.k === 'build') { this.burst(e.x, e.y + 8, 6, '#c9b48a'); sound('build'); }

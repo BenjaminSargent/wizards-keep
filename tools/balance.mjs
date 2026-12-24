@@ -54,7 +54,7 @@ function battle(meta, cap = 400) {
       if (!best || run.mana < best.c || !best()) break;
     }
   }
-  run.fallen = run.lost + run.recruits; run.spentBuild = run.spent || 0; return run;
+  run.fallen = run.lost + run.recruits + (run.tally.back || 0); run.spentBuild = run.spent || 0; return run;
 }
 
 function spend(meta) {

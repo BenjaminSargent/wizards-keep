@@ -147,10 +147,13 @@ export class Run {
   recruitCost() { return D.recruitCost(this.wave, this.recruits); }
   recruit() { // replace someone who fell
     if (!this.lost || this.mana < this.recruitCost()) return false;
-    this.mana -= this.recruitCost(); this.lost--; this.recruits++;
+    this.mana -= this.recruitCost(); this.recruits++; this.bringBack(); return true;
+  }
+  bringBack() {
+    this.lost--;
     const k = Object.keys(this.fell).reduce((a, k) => this.fell[k] > this.fell[a] ? k : a); // take the place of the fallen
     if (this.fell[k]) this.fell[k]--;
-    this.jobs[k]++; this.folk.push({ job: k, hp: this.S.grit, x: 0, y: 44, t: 0, ph: 0, load: 0, n2: 0 }); this.staff(); return true;
+    this.jobs[k]++; this.folk.push({ job: k, hp: this.S.grit, x: 0, y: 44, t: 0, ph: 0, load: 0, n2: 0 }); this.staff();
   }
   wound(f, dmg, arrow) {
     if (f.in || f.hp <= 0) return;
@@ -267,6 +270,7 @@ export class Run {
     this.wave++; this.calm = true; this.calmT = 0; this.newWave = true; this.vortex = null;
     this.mana += S.manaWave * (1 + this.card('tome')) + Math.min(this.mana * S.interest, 500 * this.tier);
     this.gold(S.goldWave);
+    for (let i = 0; i < D.FREE_RETURN && this.lost; i++) { this.bringBack(); this.tally.back = (this.tally.back || 0) + 1; this.emit({ k: 'back' }); } // so losing everyone is never the end
     this.emit({ k: 'wave', w: this.wave });
   }
   queueWave() {
