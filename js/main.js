@@ -45,9 +45,10 @@ const bulkSeg = () => `<div class="seg">${[1, 5, 25].map(n => `<button data-act=
 // price of the next n levels
 const total = (price, have, max, n) => { let c = 0, k = 0; while (k < n && have + k < max) c += D.cost(price, have + k++); return [c, k]; };
 
+const infoDot = (id, name) => `<span class="i" role="button" data-act="info" data-v="${id}" aria-label="What ${name} does">i</span>`;
 function upgradeBtn(id, act, have, price, money, coin, valueAt) {
   const S = D.STATS[id], lvl = valueAt.lvl, [c, k] = total(price, have, have + S.max - lvl, bulk), max = lvl >= S.max;
-  return `<button class="up ${max ? 'max' : money >= c ? 'can' : 'no'}" data-act="${act}" data-v="${id}" data-info="stat:${id}"><b>${S.name}</b><small>${S.f(valueAt.now)}${max ? '' : ` → ${S.f(S.val(lvl + k) * valueAt.scale)}`}</small><span class="row">${max ? '<span class="cur">MAX</span>' : cur(coin, fmt(c))}<small>Lv ${lvl}</small></span></button>`;
+  return `<button class="up ${max ? 'max' : money >= c ? 'can' : 'no'}" data-act="${act}" data-v="${id}" data-info="stat:${id}">${act === 'buyShop' ? infoDot('stat:' + id, S.name) : ''}<b>${S.name}</b><small>${S.f(valueAt.now)}${max ? '' : ` → ${S.f(S.val(lvl + k) * valueAt.scale)}`}</small><span class="row">${max ? '<span class="cur">MAX</span>' : cur(coin, fmt(c))}<small>Lv ${lvl}</small></span></button>`;
 }
 const lockName = l => { const m = D.MILESTONES.find(m => m.unlock === l); return m ? `Tier ${m.t}, wave ${m.w}` : ''; };
 
@@ -66,12 +67,12 @@ const pages = {
     let body;
     if (shopTab === 'build') body = Object.entries(D.BUILD).map(([id, B]) => {
       const open = !B.lock || u.has(B.lock), l = d.towers[id] || 0, c = meta.towerShopCost(id);
-      return `<div class="item ${open ? '' : 'lock'}" data-info="build:${id}"><img src="${icon(id)}" alt=""><div><b>${B.name}</b>${l ? ` <small>+${l * 12}%</small>` : ''}<p>${open ? B.desc : 'Unlock: ' + lockName(B.lock)}</p></div>${open ? `<button class="btn" data-act="buyTower" data-v="${id}" ${d.gold < c ? 'disabled' : ''}>${cur('gold', fmt(c))}</button>` : ''}</div>`;
+      return `<div class="item ${open ? '' : 'lock'}" data-info="build:${id}"><img src="${icon(id)}" alt=""><div><b>${B.name}</b>${infoDot('build:' + id, B.name)}${l ? ` <small>+${l * 12}%</small>` : ''}<p>${open ? B.desc : 'Unlock: ' + lockName(B.lock)}</p></div>${open ? `<button class="btn" data-act="buyTower" data-v="${id}" ${d.gold < c ? 'disabled' : ''}>${cur('gold', fmt(c))}</button>` : ''}</div>`;
     }).join('');
     else body = bulkSeg() + `<div class="grid">${Object.entries(D.STATS).filter(([, S]) => S.tab === shopTab).map(([id, S]) => S.lock && !u.has(S.lock)
-      ? `<div class="up no" data-info="stat:${id}"><b>${S.name}</b><small>Unlock: ${lockName(S.lock)}</small></div>`
+      ? `<div class="up no" data-info="stat:${id}">${infoDot('stat:' + id, S.name)}<b>${S.name}</b><small>Unlock: ${lockName(S.lock)}</small></div>`
       : upgradeBtn(id, 'buyShop', d.shop[id] || 0, S.shop, d.gold, 'gold', { lvl: d.shop[id] || 0, now: S.val(d.shop[id] || 0), scale: 1 })).join('')}</div>`;
-    return `<h2>Workshop</h2><p>Permanent upgrades. Every siege starts with these. Press and hold anything for details.</p>${tabs}${body}`;
+    return `<h2>Workshop</h2><p>Permanent upgrades. Every siege starts with these. Tap <span class="i">i</span> or press and hold to see what something does.</p>${tabs}${body}`;
   },
   cards() {
     const d = meta.d, sc = D.CARD_SLOT_COST[d.cardSlots], done = Object.keys(D.CARDS).every(id => (d.cards[id] || 0) >= D.CARD_COPIES.at(-1));
@@ -157,10 +158,15 @@ function layout() {
   if (!run) return; const a = $('#app');
   view.resize(a.clientWidth, Math.round(a.clientHeight * 0.56)); acc = 0;
 }
+// The first time a siege goes past your best wave, drop to a speed you can react at. Once per siege; the button still works after.
+function easeOff(best) {
+  if (run.eased || run.wave <= best) return; run.eased = true;
+  if (meta.d.speed > D.EASE_TO) { meta.d.fast = meta.d.speed; meta.d.speed = D.EASE_TO; toast(`<b>Wave ${run.wave} is new to you.</b> Slowed to ×${D.EASE_TO}.`); }
+}
 function begin(snap) {
-  if (!snap) { meta.d.snap = null; meta.d.runs++; }
-  run = new Run(meta.config(snap)); banked = { ...run.earn }; paused = false; view.fx = []; view.sel = -1; view.placing = view.aiming = null; tab = 'build'; view.showGrid = true; view.user = { z: 1, x: 0, y: 0 };
-  $('#home').hidden = true; $('#battle').hidden = false; $('#banner').classList.remove('show'); closeModal(); layout(); hud(); save();
+  if (!snap) { meta.d.snap = null; meta.d.runs++; if (meta.d.fast) { meta.d.speed = meta.d.fast; meta.d.fast = 0; } } // back to the grinding speed
+  run = new Run(meta.config(snap)); banked = { ...run.earn }; paused = false; view.fx = []; run.eased = !!snap && !!meta.d.fast; view.sel = -1; view.placing = view.aiming = null; tab = 'build'; view.showGrid = true; view.user = { z: 1, x: 0, y: 0 };
+  $('#home').hidden = true; $('#battle').hidden = false; $('#banner').classList.remove('show'); closeModal(); layout(); easeOff(meta.d.best[run.tier] || 0); hud(); save();
   navigator.wakeLock?.request('screen').catch(() => {});
 }
 // Move earnings into the purse, then record where we are. Both go in one save, so nothing is lost or paid twice.
@@ -177,11 +183,25 @@ function bank(ended) {
   d.snap = ended ? null : run.snapshot(); save(); return got;
 }
 let endShown = false;
+// The end-of-siege recap: each source's amount and its share, biggest first; small ones are added up.
+function shares(o, name, n) {
+  const all = Object.entries(o).filter(e => e[1] > 0).sort((a, b) => b[1] - a[1]), sum = all.reduce((t, e) => t + e[1], 0), rest = all.slice(n).reduce((t, e) => t + e[1], 0);
+  return [...all.slice(0, n).map(([k, v]) => [name(k), v]), ...(rest ? [['Everything else', rest]] : [])].map(([k, v]) => [k, `${fmt(v)} <small>${v / sum < 0.01 ? '<1' : Math.round(v / sum * 100)}%</small>`]);
+}
+const recap = (title, rows) => rows.length ? `<section><h3>${title}</h3><dl>${rows.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl></section>` : '';
 function finish() {
   if (endShown) return; endShown = true;
   const before = meta.d.best[run.tier] || 0; bank(true);
   const r = run.wave > before || run.wave === meta.d.best[run.tier];
-  modal(`<h2>${run.hp <= 0 ? 'The castle has fallen' : 'You retreat'}</h2><div>Wave ${run.wave}${r ? ' · best yet' : ` · best ${before}`}<br><small>${run.kills} enemies slain</small></div>${cur('gold', '+' + fmt(run.earn.gold))}${run.earn.gems ? cur('gem', '+' + run.earn.gems) : ''}${run.earn.runes ? cur('rune', '+' + run.earn.runes) : ''}<button class="btn gold big" data-act="home" data-v="shop">Spend gold</button><button class="btn" data-act="again">Defend again</button>`);
+  const fell = run.hp <= 0 && D.ENEMIES[run.killer], T = run.tally, an = n => (/^[AEIOU]/.test(n) ? 'an ' : 'a ') + n;
+  modal(`<h2>${run.hp <= 0 ? 'The tower has fallen' : 'You retreat'}</h2>${fell ? `<div class="felled"><img src="assets/${fell.img}.png" alt=""><span>The final blow came from <b>${an(fell.name)}</b></span></div>` : ''}
+    <div>Tier ${run.tier}, wave ${run.wave}${r ? ' · best yet' : ` · best ${before}`}</div><div class="won">${cur('gold', '+' + fmt(run.earn.gold))}${run.earn.gems ? cur('gem', '+' + run.earn.gems) : ''}${run.earn.runes ? cur('rune', '+' + run.earn.runes) : ''}</div>
+    ${recap(fell ? 'What brought it down (last wave)' : 'Damage to your tower', shares(fell ? T.last : T.tower, k => D.ENEMIES[k].name, 3))}
+    ${recap('Your damage', shares(T.dealt, k => ({ bolt: "Wizard's bolts", bow: 'Your archers', thorns: 'Thorns' })[k] || (D.BUILD[k] || D.WEAPONS[k]).name, 5))}
+    ${recap('Enemies slain', [['Total', fmt(run.kills)], ...Object.entries(T.slain).sort((a, b) => b[1] - a[1]).map(([k, n]) => [D.ENEMIES[k].name, fmt(n)])])}
+    ${recap('Your side', [['People lost', run.lost + run.recruits], ['Buildings destroyed', T.ruined], ['Supplies carried home', fmt(T.supplies)]])}
+    <div class="ends"><button class="btn gold big" data-act="home" data-v="shop">Spend gold</button><button class="btn" data-act="again">Defend again</button></div>`);
+  $('#modal .box').scrollTop = 0;
 }
 function leave(p) { run = null; endShown = false; page = p; $('#battle').hidden = true; $('#home').hidden = false; closeModal(); home(); $('#page').scrollTop = 0; }
 
@@ -197,7 +217,7 @@ const act = {
   draw() { const c = meta.drawCard(); if (!c) return; sound('loot'); const C = D.CARDS[c.id]; modal(`<h2>${c.isNew ? 'New card!' : c.leveled ? 'Level up!' : 'Another copy'}</h2>${cardHtml(c.id, C).replace(/data-act="equip"/, 'data-act="close"')}<button class="btn gold" data-act="close">Nice</button>`); },
   cardSlot() { many(1, () => meta.buyCardSlot()); }, equip(v) { if (!meta.toggleCard(v)) toast('All card slots are full. Tap an equipped card to free one.'); else sound('buy'); },
   track(v, e) { many(1, () => meta.upgradeWeapon(v, e.dataset.k)); },
-  close() { closeModal(); }, closeInfo() { hideInfo(); },
+  close() { closeModal(); }, closeInfo() { hideInfo(); }, info(v) { showInfo(...v.split(':')); },
   // battle
   horn() { bank(false); run.horn(); },
   cast(v) {
@@ -212,7 +232,7 @@ const act = {
   auto() { run.auto = !run.auto; }, inside(v) { run.inside[v] = !run.inside[v]; }, bell() { const v = !allIn(); for (const k in run.inside) run.inside[k] = v; sound('horn'); },
   recruit() { many(1, () => run.recruit()); }, job(v) { sound(run.assign(v) ? 'buy' : 'no'); },
   buy(v) { many(bulk, () => run.buy(v)); }, upTower() { many(1, () => run.upgrade(view.sel)); }, remove() { run.remove(view.sel); view.sel = -1; sound('crumble'); },
-  speed() { const s = meta.unlocks().has('speed3') ? [1, 2, 3] : [1, 2]; meta.d.speed = s[(s.indexOf(meta.d.speed) + 1) % s.length]; },
+  speed() { meta.d.speed = meta.d.speed % D.MAX_SPEED + 1; meta.d.fast = 0; },
   pause() { paused = true; modal(`<h2>Paused</h2><button class="btn gold big" data-act="unpause">Keep fighting</button><button class="btn" data-act="mute">Sound on or off</button><button class="btn red" data-act="retreat">Retreat and keep the gold</button><p class="ver">Version ${D.VERSION}</p>`); },
   unpause() { paused = false; closeModal(); }, retreat() { paused = false; run.over = true; finish(); }, home(v) { leave(v); }, again() { endShown = false; begin(); },
 };
@@ -229,7 +249,7 @@ function showInfo(kind, v) {
 function hideInfo() { infoOpen = false; paused = wasPaused; closeModal(); }
 function startHold(ev, find) {
   stopHold(); if (!ev.isPrimary || !$('#modal').hidden) return;
-  hold = { x: ev.clientX, y: ev.clientY, id: setTimeout(() => { hold = null; const t = find(); if (!t) return; swallow = true; fingers.clear(); view.gesture = false; showInfo(...t); }, 420) };
+  hold = { x: ev.clientX, y: ev.clientY, id: setTimeout(() => { hold = null; const t = find(); if (!t) return; swallow = true; fingers.clear(); view.gesture = false; showInfo(...t); }, 380) };
 }
 function stopHold() { if (hold) clearTimeout(hold.id); hold = null; }
 function mapTarget(ev) { // decided when the finger lands, since things move
@@ -243,7 +263,7 @@ document.addEventListener('pointerdown', ev => {
   swallow = false; if (ev.target.id === 'cv') return startHold(ev, mapTarget(ev));
   const t = ev.target.closest('[data-info]'); if (t) startHold(ev, () => t.isConnected ? t.dataset.info.split(':') : null);
 }, true);
-document.addEventListener('pointermove', ev => { if (hold && Math.hypot(ev.clientX - hold.x, ev.clientY - hold.y) > 9) stopHold(); }, true);
+document.addEventListener('pointermove', ev => { if (hold && Math.hypot(ev.clientX - hold.x, ev.clientY - hold.y) > 14) stopHold(); }, true);
 for (const e of ['pointerup', 'pointercancel', 'scroll']) document.addEventListener(e, stopHold, true);
 document.addEventListener('contextmenu', ev => ev.preventDefault());
 
@@ -296,7 +316,7 @@ function frame(t) {
     acc += el * meta.d.speed;
     while (acc >= DT && !run.over) {
       acc -= DT; run.step(DT);
-      if (run.newWave) { bank(false); banner(`Wave ${run.wave - 1} beaten`); view.showGrid = tab === 'build'; }
+      if (run.newWave) { const best = meta.d.best[run.tier] || 0; bank(false); easeOff(best); banner(`Wave ${run.wave - 1} beaten`); view.showGrid = tab === 'build'; }
     }
   }
   if (run.fx.some(f => f.k === 'horn')) banner(run.wave % 10 ? 'They are coming!' : 'Orc Warlord!');

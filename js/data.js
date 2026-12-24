@@ -1,5 +1,5 @@
 // All tunable game numbers live here. No drawing, no saving.
-export const VERSION = 4; // shown in the game; tools/publish.sh raises it
+export const VERSION = 5; // shown in the game; tools/publish.sh raises it
 
 // The world is a set of rings around the wizard's tower at (0, 0). Each ring is cut into slots about CS wide.
 // Slot 0 of a ring points north and they run clockwise. Cell 0 is the castle itself; buildable rings start at 2.
@@ -184,6 +184,7 @@ export const ENEMIES = {
   ram:    { name: 'Battering Ram', img: 'ram', hp: 7, dmg: 2, spd: 13, r: 18, mana: 7, gold: 3, siege: 9, smash: true },
   boss:   { name: 'Orc Warlord', img: 'boss', hp: 22, dmg: 6, spd: 11, r: 24, mana: 20, gold: 8, siege: 3, smash: true, boss: true },
 };
+export const MAX_SPEED = 5, EASE_TO = 2; // the speed button, and the speed for waves you have not reached before
 export const WAVE_LIMIT = 75, CALM_LIMIT = 45, BURSTS = 3, BURST_GAP = 6;
 export const waveCount = w => Math.min(40, Math.floor(6 + w * 0.45));
 export const waveHp = w => 4.5 * (1 + 0.22 * w) * Math.pow(1.055, w);
@@ -217,7 +218,7 @@ export const MILESTONES = (() => {
     { t: 1, w: 25, unlock: 'thorns', name: 'Thorns upgrade' },
     { t: 1, w: 30, unlock: 'bombard', name: 'Bombard tower', gems: 20 },
     { t: 1, w: 35, unlock: 'interest', name: 'Interest upgrade' },
-    { t: 1, w: 40, unlock: 'speed3', name: '×3 game speed', runes: 5 },
+    { t: 1, w: 40, gems: 20, runes: 5 },
     { t: 1, w: 50, unlock: 'cauldron', name: 'Witch Cauldron tower', gems: 30 },
     { t: 1, w: 60, unlock: 'tier2', name: 'Tier 2', gems: 40, runes: 10 },
     { t: 1, w: 80, unlock: 'bounce', name: 'Ricochet upgrade', runes: 10 },
