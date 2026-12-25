@@ -2,14 +2,14 @@
 import * as D from './data.js';
 import { ANIMS } from './anims.js';
 
-const names = [...D.KEEPS.map(k => k.img), 'pine', 'rock', 'ballista', 'fireball', 'frost', 'bombard', 'cauldron', 'shrine', 'obelisk', 'spikes', 'wizard', 'banner', 'colossus', 'colossus2', 'dragon', 'dragon2', ...Object.values(D.EVOLVE).map(f => f.img),
+const names = [...D.KEEPS.map(k => k.img), 'pine', 'rock', 'fireball', 'wizard', 'colossus2', 'dragon', 'dragon2', ...Object.values(D.BUILD).map(f => f.img).filter(Boolean), ...Object.values(D.EVOLVE).map(f => f.img),
   'meteor', 'gold', 'gem', 'rune', 'supply'];
 export const img = {};
 const sheets = {}; // the characters' walk and attack frames, built by tools/build_anims.py
 const load = (into, n, src) => new Promise(ok => { const i = into[n] = new Image(); i.onload = i.onerror = ok; i.src = src; });
 export const loadArt = () => Promise.all([...names.map(n => load(img, n, `assets/${n}.png`)), ...Object.keys(ANIMS).map(n => load(sheets, n, `assets/anim/${n}.png`))]);
-// Coloured copies for frozen, hit, poisoned and slowed. Made once each: Safari has no canvas filters.
-const TINTS = { ice: '#a6e2ff90', hit: '#ffffff90', poison: '#6fdc3c48', shock: '#ffe66a80', slow: '#7fb4e048' }, tinted = {};
+// Coloured copies for frozen, hit, stunned and slowed. Made once each: Safari has no canvas filters.
+const TINTS = { ice: '#a6e2ff90', hit: '#ffffff90', shock: '#ffe66a80', slow: '#7fb4e048' }, tinted = {};
 function sheet(n, tint) {
   if (!tint) return sheets[n];
   return tinted[n + tint] ||= (() => {
@@ -91,8 +91,8 @@ const scenery = (() => {
   return out;
 })();
 
-const GLOW = { fireball: '#ff8a2b', nova: '#8fdcff', ward: '#ffe08a', meteor: '#ff5a3c', vortex: '#b57bff', golden: '#ffd13c' };
-const AURA = { frost: '#8fdcff', obelisk: '#7fb0ff', cauldron: '#8fe04a', bombard: '#ff8a2b', ballista: '#ffd36c', shrine: '#ffd13c' }; // the glow around an evolved tower's foot // each special's colour at the crystal
+const GLOW = { fireball: '#ff8a2b', nova: '#8fdcff', ward: '#ffe08a', meteor: '#ff5a3c', vortex: '#b57bff', golden: '#ffd13c', chain: '#7fb0ff' }; // each special's colour, at the crystal and on the tower paired with it
+
 export class View {
   constructor(canvas) {
     this.cv = canvas; this.g = canvas.getContext('2d'); this.fx = []; this.shake = 0; this.t = 0; this.ground = groundArt();
@@ -121,7 +121,8 @@ export class View {
       else if (e.k === 'shatter') { this.burst(e.x, e.y, 9, '#c9f1ff'); sound('crumble'); }
       else if (e.k === 'slam') { this.fx.push({ ...e, t: 0, d: 0.4 }); this.burst(e.x, e.y, 10, '#c9b48a'); this.shake = Math.max(this.shake, 3); sound('boom'); }
       else if (e.k === 'evolve') { for (const c of ['#ffd36c', '#fff', '#c79bff']) this.burst(e.x, e.y - 8, 14, c); this.fx.push({ k: 'bloom', x: e.x, y: e.y - 8, t: 0, d: 1 }); this.fx.push({ k: 'num', x: e.x, y: e.y - 34, t: 0, d: 2, s: e.name + '!', crit: true }); this.shake = 4; sound('loot'); sound('cast'); }
-      else if (e.k === 'splat') this.fx.push({ ...e, t: 0, d: 0.35 });
+      else if (e.k === 'join') { this.fx.push({ ...e, t: 0, d: 0.6 }); }
+      else if (e.k === 'implode') { this.fx.push({ ...e, t: 0, d: 0.4 }); this.burst(e.x, e.y, 10, '#c79bff'); this.shake = Math.max(this.shake, 2); sound('boom'); }
       else if (e.k === 'slain') { this.fx.push({ ...e, t: 0, d: 0.9 }); this.burst(e.x, e.y, 10, '#b3261e'); this.fx.push({ k: 'num', x: e.x, y: e.y - 16, t: 0, d: 1.6, s: 'Slain!', crit: true }); sound('slain'); }
       else if (e.k === 'ouch') { this.burst(e.x, e.y - 4, 2, '#b3261e'); sound('ouch'); }
       else if (e.k === 'back') { this.fx.push({ k: 'num', x: 0, y: 58, t: 0, d: 2.2, s: 'A villager returns!', crit: true }); this.burst(0, 44, 10, '#74b85a'); }
@@ -174,7 +175,7 @@ export class View {
     const x = b.x + (b.shake > 0 ? Math.sin(this.t * 90) * 1.5 : 0), foot = b.y + 16, done = b.prog >= 1, g = this.g;
     const im = img[b.type === 'colossus' && b.slam > 0 ? 'colossus2' : b.B.img];
     if (b.B.kind === 'tower' && done) this.shadow(x, foot - 2, b.evo || b.type === 'colossus' ? 21 : 15);
-    if (b.evo) this.glow(x, foot - 8, 26 + Math.sin(this.t * 3 + b.c) * 2, AURA[b.type], 0.28);
+    if (b.evo) this.glow(x, foot - 8, 26 + Math.sin(this.t * 3 + b.c) * 2, GLOW[b.B.with], 0.28);
     if (!done) {
       const h = im.height * b.prog;
       this.sprite(im, x, foot, { a: 0.25 });
@@ -225,7 +226,7 @@ export class View {
 
     else if (this.sel > 0 && run.planned(this.sel)) { const p = D.cellPos(this.sel), B = D.BUILD[run.planned(this.sel).type]; g.strokeStyle = '#6cc4f5'; g.lineWidth = 1.5; this.slotPath(this.sel); g.stroke(); if (B.range) circle(p.x, p.y, B.range, '#6cc4f5'); }
 
-    if (run.vortex) { const v = run.vortex, a = Math.min(1, (this.t - (v.born ??= this.t)) * 3); for (let i = 0; i < 4; i++) { g.strokeStyle = ['#8c62c9', '#c79bff', '#5a35a0', '#e9d5ff'][i]; g.lineWidth = 3 - i * 0.5; g.globalAlpha = 0.7 * a; g.beginPath(); g.ellipse(v.x, v.y, v.r * a * (1 - i * 0.22), v.r * a * 0.7 * (1 - i * 0.22), 0, this.t * (4 + i) + i, this.t * (4 + i) + i + 4.5); g.stroke(); } g.globalAlpha = 1; }
+    for (const v of run.rifts) { const a = Math.min(1, (this.t - (v.born ??= this.t)) * 3); for (let i = 0; i < 4; i++) { g.strokeStyle = ['#8c62c9', '#c79bff', '#5a35a0', '#e9d5ff'][i]; g.lineWidth = 3 - i * 0.5; g.globalAlpha = 0.7 * a; g.beginPath(); g.ellipse(v.x, v.y, v.r * a * (1 - i * 0.22), v.r * a * 0.7 * (1 - i * 0.22), 0, this.t * (4 + i) + i, this.t * (4 + i) + i + 4.5); g.stroke(); } g.globalAlpha = 1; }
 
     for (const f of run.fires) { // burning ground
       const a = Math.min(1, f.t), R = i => { const v = Math.sin(i * 127.1 + f.x) * 43758.5; return v - Math.floor(v); }; g.globalAlpha = 0.35 * a; g.fillStyle = '#3a1a0c'; g.beginPath(); g.ellipse(f.x, f.y, f.r, f.r * 0.8, 0, 0, 7); g.fill();
@@ -266,7 +267,7 @@ export class View {
     const col = hitting ? swing(e.busy ? e.t : 9, e.lunge) : walkCol(n, e.ph);
     const push = hitting && e.lunge > 0 ? Math.sin(e.lunge / D.FOLLOW * Math.PI) * (n === 'wolf' || n === 'ram' ? 5 : 2) : 0; // lean into the blow
     this.shadow(e.x, foot, e.E.r);
-    this.actor(n, e.dir, hitting, col, e.x + (e.dir === 1 ? (e.flip ? -push : push) : 0), foot + (e.dir === 0 ? push : e.dir === 2 ? -push : 0), { flip: e.flip, tint: e.frozen > 0 ? 'ice' : e.stun > 0 ? 'shock' : e.flash > 0 ? 'hit' : e.poisonT > 0 ? 'poison' : e.slow > 0.1 ? 'slow' : null });
+    this.actor(n, e.dir, hitting, col, e.x + (e.dir === 1 ? (e.flip ? -push : push) : 0), foot + (e.dir === 0 ? push : e.dir === 2 ? -push : 0), { flip: e.flip, tint: e.frozen > 0 ? 'ice' : e.stun > 0 ? 'shock' : e.flash > 0 ? 'hit' : e.slow > 0.1 ? 'slow' : null });
     if (e.hp < e.max) this.bar(e.x, foot - ANIMS[n].tall - 5, e.E.boss ? 44 : e.E.r * 1.7, e.hp / e.max, '#d8504a');
   }
   person(f) {
@@ -285,14 +286,14 @@ export class View {
     g.globalAlpha = a; g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.globalAlpha = 1;
   }
   rays(x, y, r, n, spin, col, a) { const g = this.g; g.globalAlpha = a; g.fillStyle = col; for (let i = 0; i < n; i++) { const b = spin + i * Math.PI * 2 / n, w = i % 2 ? 0.05 : 0.09; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(b - w) * r, y + Math.sin(b - w) * r); g.lineTo(x + Math.cos(b + w) * r, y + Math.sin(b + w) * r); g.fill(); } g.globalAlpha = 1; }
-  beam(x, y, col, w, a) { // a wavering line of light from the crystal
-    const g = this.g, p = this.tip, dx = x - p.x, dy = y - p.y, d = Math.hypot(dx, dy) || 1; g.strokeStyle = col; g.lineWidth = w; g.globalAlpha = a; g.beginPath(); g.moveTo(p.x, p.y);
+  beam(x, y, col, w, a, p = this.tip) { // a wavering line of light, usually from the crystal
+    const g = this.g, dx = x - p.x, dy = y - p.y, d = Math.hypot(dx, dy) || 1; g.strokeStyle = col; g.lineWidth = w; g.globalAlpha = a; g.beginPath(); g.moveTo(p.x, p.y);
     for (let i = 1; i <= 10; i++) { const u = i / 10, s = Math.sin(u * 9 - this.t * 14) * 4 * Math.sin(u * Math.PI); g.lineTo(p.x + dx * u - dy / d * s, p.y + dy * u + dx / d * s); } g.stroke(); g.globalAlpha = 1;
   }
   crystal(run) { // what the tower's crystal is doing: gathering power for an aimed special, or feeding one that lasts
     const p = this.tip, pulse = Math.sin(this.t * 7);
     if (this.aiming) { const c = GLOW[this.aiming]; this.glow(p.x, p.y, 20 + pulse * 3, c, 0.8); for (let i = 0; i < 6; i++) { const u = (this.t * 1.6 + i / 6) % 1, a = i * 2.4; this.g.fillStyle = c; this.g.fillRect(p.x + Math.cos(a) * 34 * (1 - u), p.y + Math.sin(a) * 34 * (1 - u), 2, 2); } }
-    if (run.vortex) { const v = run.vortex; this.glow(p.x, p.y, 17 + pulse * 2, GLOW.vortex, 0.8); this.beam(v.x, v.y, '#8c4be0', 5, 0.45); this.beam(v.x, v.y, '#ecd9ff', 1.6, 0.9); }
+    for (const v of run.rifts) { const f = v.from, big = v.hold ? 1 : 0.5; this.glow(f.x, f.y, (17 + pulse * 2) * (big + 1) / 2, GLOW.vortex, 0.8 * big); this.beam(v.x, v.y, '#8c4be0', 5 * big, 0.45, f); this.beam(v.x, v.y, '#ecd9ff', 1.6 * big, 0.9 * big, f); }
     if (run.wardT > 0) { this.glow(p.x, p.y, 20 + pulse * 2, GLOW.ward, 0.75); }
     if (run.goldenT > 0) { this.rays(p.x, p.y, 120, 14, this.t * 0.5, GLOW.golden, 0.16); this.glow(p.x, p.y, 24 + pulse * 3, GLOW.golden, 0.9); }
   }
@@ -301,10 +302,9 @@ export class View {
     if (p.k === 'bolt') { g.translate(p.x, p.y); g.rotate(p.a || -1.5); g.fillStyle = p.crit ? '#ffd36c' : '#6cc4f5'; g.fillRect(-9, -1.5, 9, 3); g.fillStyle = '#fff'; g.fillRect(-2, -2, 5, 4); }
     else if (p.k === 'bow') { g.translate(p.x, p.y); g.rotate(p.a || 0); g.fillStyle = '#e8dcc0'; g.fillRect(-5, -0.5, 9, 1); }
     else if (p.k === 'arrow') { g.translate(p.x, p.y); g.rotate(p.a || 0); g.fillStyle = '#c03a2b'; g.fillRect(-5, -0.5, 9, 1.4); }
-    else if (p.k === 'spear') { g.translate(p.x, p.y); g.rotate(p.a); if (p.giant) { g.scale(1.8, 1.8); g.fillStyle = '#ffd36c66'; g.fillRect(-26, -1, 18, 2); } g.fillStyle = '#2a1a10'; g.fillRect(-10, -1.5, 18, 3); g.fillStyle = '#dfe6ee'; g.fillRect(6, -2, 5, 4); }
-    else if (p.k === 'shell' && p.fire || p.k === 'meteor' && p.t > 0) { // both leave the crystal: a fireball straight at its target, meteors up and over
-      const fire = p.fire, at = u => { const v = 1 - u, cx = p.x + (p.tx - p.x) * 0.45, cy = Math.min(p.y, p.ty) - 190; return fire ? [p.x + (p.tx - p.x) * u, p.y + (p.ty - p.y) * u - Math.sin(u * Math.PI) * 14] : [v * v * p.x + 2 * v * u * cx + u * u * p.tx, v * v * p.y + 2 * v * u * cy + u * u * p.ty]; };
-      const f = p.t / p.dur, [x, y] = at(f), z = (fire ? 34 : 36) * Math.min(1, 0.45 + f * 1.4);
+    else if ((p.k === 'shell' || p.k === 'meteor') && p.t > 0) { // both leave the crystal, or a tower: a fireball straight at its target, meteors up and over
+      const fire = p.k === 'shell', at = u => { const v = 1 - u, cx = p.x + (p.tx - p.x) * 0.45, cy = Math.min(p.y, p.ty) - (p.size < 36 ? 130 : 190); return fire ? [p.x + (p.tx - p.x) * u, p.y + (p.ty - p.y) * u - Math.sin(u * Math.PI) * 14] : [v * v * p.x + 2 * v * u * cx + u * u * p.tx, v * v * p.y + 2 * v * u * cy + u * u * p.ty]; };
+      const f = p.t / p.dur, [x, y] = at(f), z = p.size * Math.min(1, 0.45 + f * 1.4);
       if (!fire) { g.fillStyle = '#0005'; g.beginPath(); g.ellipse(p.tx, p.ty, p.r * 0.5 * f, p.r * 0.25 * f, 0, 0, 7); g.fill(); }
       for (let i = 9; i > 0; i--) { const u = f - i * 0.028; if (u < 0) continue; const [a, b] = at(u); g.globalAlpha = 0.75 - i * 0.07; g.fillStyle = i < 3 ? '#fff0a8' : i < 6 ? '#ff9a3c' : '#c8402a'; g.beginPath(); g.arc(a + Math.sin(i * 9 + this.t * 30) * 1.5, b, z * 0.32 * (1 - i / 12), 0, 7); g.fill(); } g.globalAlpha = 1;
       g.drawImage(fire ? img.fireball : img.meteor, x - z / 2, y - z / 2, z, z); }
@@ -313,7 +313,6 @@ export class View {
       if (p.hot) for (let i = 0; i < 12; i++) { const u = (this.t * 3 + i / 12) % 1; g.globalAlpha = (1 - u) * 0.85; g.fillStyle = u < 0.3 ? '#fff0a8' : u < 0.65 ? '#ff9a3c' : '#c8402a'; g.beginPath(); g.arc(p.x + s * (18 + u * 16) + Math.sin(i * 7) * u * 9, p.y - 4 + u * 26, 2.5 + u * 7, 0, 7); g.fill(); } g.globalAlpha = 1;
       this.dragon(p.x, p.y, 54, p.flip, Math.floor(this.t * 7) % 2);
     }
-    else if (p.k === 'shell') { const f = p.t / p.dur; if (p.burn) { g.fillStyle = '#ff8a2b99'; g.beginPath(); g.arc(p.x + (p.tx - p.x) * f, p.y + (p.ty - p.y) * f - Math.sin(f * Math.PI) * 40, 7, 0, 7); g.fill(); } g.fillStyle = '#17151f'; g.beginPath(); g.arc(p.x + (p.tx - p.x) * f, p.y + (p.ty - p.y) * f - Math.sin(f * Math.PI) * 40, 3.5, 0, 7); g.fill(); }
     g.restore();
   }
   effects(dt) {
@@ -338,7 +337,10 @@ export class View {
         const h = Math.min(1, u * 1.8), p = this.tip; g.globalAlpha = (1 - u) * 0.8; g.strokeStyle = '#ffe08a'; g.lineWidth = 3; g.beginPath(); g.arc(0, 0, 40 + 260 * u, 0, 7); g.stroke();
         for (const q of this.shielded || []) { const x = p.x + (q.x - p.x) * h, y = p.y + (q.y - p.y) * h, h0 = Math.max(0, h - 0.35); g.strokeStyle = '#fff3c4'; g.lineWidth = 2; g.beginPath(); g.moveTo(p.x + (q.x - p.x) * h0, p.y + (q.y - p.y) * h0); g.lineTo(x, y); g.stroke(); } g.globalAlpha = 1; }
       else if (f.k === 'golden') { const p = this.tip; this.rays(p.x, p.y, 60 + 240 * u, 18, u, '#ffd13c', (1 - u) * 0.5); }
-      else if (f.k === 'splat') { const h = Math.min(1, u * 1.6); g.fillStyle = '#8fe04a'; g.beginPath(); g.arc(f.x0 + (f.x - f.x0) * h, f.y0 + (f.y - f.y0) * h - Math.sin(h * Math.PI) * 20, 2.5, 0, 7); g.fill(); }
+      else if (f.k === 'join') { // the crystal's light leaps to a tower that joins the spell
+        const p = this.tip, c = GLOW[f.id], h = Math.min(1, u * 2.2); g.strokeStyle = c; g.globalAlpha = 1 - u; for (const w of [5, 2]) { g.lineWidth = w * (1 - u) + 0.5; g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(p.x + (f.x - p.x) * h, p.y + (f.y - p.y) * h); g.stroke(); g.strokeStyle = '#fff'; } g.globalAlpha = 1;
+        if (h === 1) { this.glow(f.x, f.y, 26, c, (1 - u) * 1.4 > 1 ? 1 : (1 - u) * 1.4); this.rays(f.x, f.y, 34, 8, 0.4, c, (1 - u) * 0.6); } }
+      else if (f.k === 'implode') { g.globalAlpha = (1 - u) * 0.7; g.fillStyle = u < 0.35 ? '#ecd9ff' : '#8c4be0'; g.beginPath(); g.arc(f.x, f.y, f.r * (u < 0.35 ? 1 - u * 2 : 0.3 + u * 0.7), 0, 7); g.fill(); g.globalAlpha = 1; }
       else if (f.k === 'zap') { for (const [w, c] of [[4, '#4f8dff88'], [1.5, '#eaf6ff']]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); f.pts.forEach((p, i) => { if (!i) return g.moveTo(p.x, p.y); const q = f.pts[i - 1]; g.lineTo((p.x + q.x) / 2 + (Math.random() - 0.5) * 12, (p.y + q.y) / 2 + (Math.random() - 0.5) * 12); g.lineTo(p.x, p.y); }); g.stroke(); } }
       else if (f.k === 'loot') { g.globalAlpha = u > 0.7 ? (1 - u) / 0.3 : 1; g.drawImage(img[f.img], f.x - 10, f.y - 10 - u * 34, 20, 20); g.globalAlpha = 1; }
     }

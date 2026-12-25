@@ -1,5 +1,5 @@
 // All tunable game numbers live here. No drawing, no saving.
-export const VERSION = 12; // shown in the game; tools/publish.sh raises it
+export const VERSION = 13; // shown in the game; tools/publish.sh raises it
 
 // The world is a set of rings around the wizard's tower at (0, 0). Each ring is cut into slots about CS wide.
 // Slot 0 of a ring points north and they run clockwise. Cell 0 is the castle itself; buildable rings start at 2.
@@ -101,32 +101,39 @@ export const BUILD = {
   stone:    { kind: 'wall', name: 'Stone Wall', desc: 'Four times as tough as logs.', build: 9, grow: 1.03, shop: [60, 1.3], hp: 145, path: 7, work: 4, lock: 'stone' },
   runewall: { kind: 'wall', name: 'Rune Wall', desc: 'Very tough, and burns whatever strikes it.', build: 25, grow: 1.03, shop: [400, 1.3], hp: 290, path: 9, work: 6, lock: 'runewall', burn: 0.6 },
   spikes:   { kind: 'trap', name: 'Spike Pit', img: 'spikes', desc: 'Hurts and slows everything that walks over it. Best in a gap.', build: 9, grow: 1.18, shop: [40, 1.35], mult: 0.55, slow: 0.3, work: 3, lock: 'spikes' },
-  ballista: { kind: 'tower', name: 'Ballista', img: 'ballista', desc: 'Heavy bolts that punch through a line of enemies.', build: 30, shop: [50, 1.35], range: 130, cd: 1.7, mult: 1.6 },
-  frost:    { kind: 'tower', name: 'Frost Crystal', img: 'frost', desc: 'Slows everything near it and chips away at health.', build: 50, shop: [80, 1.35], range: 80, cd: 1, mult: 0.25, lock: 'frost' },
-  bombard:  { kind: 'tower', name: 'Bombard', img: 'bombard', desc: 'Lobs shells that explode in crowds.', build: 80, shop: [150, 1.35], range: 150, cd: 3.2, mult: 2.0, lock: 'bombard' },
-  cauldron: { kind: 'tower', name: 'Witch Cauldron', img: 'cauldron', desc: 'Poisons enemies, who also take 15% more damage.', build: 110, shop: [300, 1.35], range: 105, cd: 2, mult: 0.7, lock: 'cauldron' },
-  shrine:   { kind: 'tower', name: 'Dragon Shrine', img: 'shrine', desc: 'Never attacks. Raises all gold and supplies earned.', build: 100, shop: [500, 1.35], range: 0, cd: 0, mult: 0, lock: 'shrine', one: true },
-  obelisk:  { kind: 'tower', name: 'Storm Obelisk', img: 'obelisk', desc: 'Lightning that leaps between enemies.', build: 160, shop: [600, 1.35], range: 130, cd: 1.9, mult: 1.3, lock: 'obelisk' },
-  banner:   { kind: 'tower', name: 'War Banner', img: 'banner', desc: 'Never attacks. Towers and archers near it attack faster.', build: 120, shop: [900, 1.35], range: 140, cd: 0, mult: 0, lock: 'banner' },
-  colossus: { kind: 'tower', name: 'Arcane Colossus', img: 'colossus', desc: 'A stone guardian as tough as a wall. Its fists smash, stun and throw back everything close by. Place it where the fighting is.', build: 260, shop: [2500, 1.35], range: 66, cd: 2, mult: 7, hp: 1200, work: 10, lock: 'colossus', one: true },
+  // Every tower is paired with one of the wizard's specials (with): it does a small version of it on its own, and joins in when you cast it (joins).
+  // The ids are older than the pairing, and saves use them, so they stay.
+  ballista: { kind: 'tower', name: 'Flame Tower', img: 'flame', with: 'fireball', desc: 'Throws small fireballs.', joins: 'It hurls one of its own at your target too, from any distance.', build: 30, shop: [50, 1.35], range: 130, cd: 1.9, mult: 1.5, blast: 26 },
+  frost:    { kind: 'tower', name: 'Frost Crystal', img: 'frost', with: 'nova', desc: 'Chills and slows everything near it, and now and then freezes it solid for a moment.', joins: 'It bursts with a nova of its own, so the freeze reaches farther than the wizard can.', build: 50, shop: [80, 1.35], range: 80, cd: 1, mult: 0.25, freeze: 0.6, every: 7, burst: 1.5, lock: 'frost' },
+  bombard:  { kind: 'tower', name: 'Meteor Spire', img: 'meteorspire', with: 'meteor', desc: 'Calls down a meteor on the thickest crowd it can reach.', joins: 'It adds 2 meteors to the storm.', build: 80, shop: [150, 1.35], range: 150, cd: 3.2, mult: 2.0, blast: 36, extra: 2, lock: 'bombard' },
+  cauldron: { kind: 'tower', name: 'Vortex Well', img: 'well', with: 'vortex', desc: 'Opens small vortexes that drag enemies together. Anything caught in a vortex takes 15% more damage.', joins: 'It opens a second full vortex on another group.', build: 110, shop: [300, 1.35], range: 115, cd: 5, mult: 1.1, blast: 36, lasts: 2.5, weak: 0.15, lock: 'cauldron' },
+  shrine:   { kind: 'tower', name: 'Dragon Shrine', img: 'shrine', with: 'golden', desc: 'Never attacks. Raises all gold and supplies earned.', joins: 'Golden Hour lasts 3s longer, and enemies drop half again as many supplies during it.', build: 100, shop: [500, 1.35], range: 0, cd: 0, mult: 0, longer: 3, bounty: 0.5, lock: 'shrine', one: true },
+  obelisk:  { kind: 'tower', name: 'Storm Obelisk', img: 'obelisk', with: 'chain', desc: 'Strikes with leaping lightning. Any lightning passing within its range jumps through it and leaps on.', joins: 'It makes Chain Lightning strike more often, leap farther and hit one more enemy.', build: 160, shop: [600, 1.35], range: 130, cd: 1.9, mult: 1.2, leaps: 4, relay: 3, chance: 0.05, more: 1, farther: 20, lock: 'obelisk' },
+  banner:   { kind: 'tower', name: 'Guardian Banner', img: 'banner', with: 'ward', desc: 'Never attacks. Shields the walls, towers and people near it, and makes towers and archers there attack faster.', joins: 'The ward lasts 2s longer, and attacks near the banner speed up even more until it ends.', build: 120, shop: [900, 1.35], range: 140, cd: 0, mult: 0, longer: 2, lock: 'banner' },
+  colossus: { kind: 'tower', name: 'Arcane Colossus', img: 'colossus', with: '*', desc: 'A stone guardian as tough as a wall. Its fists smash, stun and throw back everything close by. Place it where the fighting is.', joins: 'It slams the ground at once, twice as hard and much wider.', build: 260, shop: [2500, 1.35], range: 66, cd: 2, mult: 7, hp: 1200, work: 10, lock: 'colossus', one: true },
 };
 for (const id in BUILD) if (BUILD[id].kind === 'tower') BUILD[id] = { hp: 60, path: 6, work: 5, ...BUILD[id] };
 // What a tower can turn into, once a tier has taught it: a one-time payment on a tower of EVOLVE_LV, lasting until the siege ends.
 // Anything not listed here stays as it was in BUILD. by: its name in the recap.
 export const EVOLVE_LV = 5, EVOLVE_HP = 3;
 export const EVOLVE = {
-  ballista: { name: 'Giantslayer', img: 'giantslayer', desc: 'Huge bolts that do triple damage to trolls, rams and warlords, and throw enemies back.', range: 160, mult: 2.4, giant: 3, push: 26 },
-  frost:    { name: 'Winter Heart', img: 'winterheart', desc: 'Freezes everything near it every few seconds. Enemies killed while frozen shatter and hurt those around them.', range: 100, mult: 0.6, freeze: 1.3, every: 5, shatter: 4 },
-  bombard:  { name: 'Dragonfire Mortar', img: 'dragonfire', desc: 'Far bigger blasts that leave the ground burning.', range: 165, mult: 2.8, blast: 52, fire: 0.3, fireT: 4 },
-  cauldron: { name: 'Plague Cauldron', img: 'plague', desc: 'Its poison builds up with every hit, weakens enemies more, and jumps to others when a victim dies.', range: 125, mult: 0.8, targets: 7, stacks: 5, weak: 0.3, spread: 0.6 },
-  obelisk:  { name: 'Tempest Spire', img: 'tempest', desc: 'Lightning that leaps farther, stuns, and grows stronger with a second obelisk standing.', range: 150, mult: 2, leaps: 7, leap: 90, stun: 0.6, pair: 0.4 },
-  shrine:   { name: 'Dragon Roost', img: 'roost', desc: 'A dragon flies out to breathe fire on the thickest crowd. Raises gold and supplies even more.', range: 230, cd: 7, mult: 2, income: 1.5 },
+  ballista: { name: 'Inferno Spire', img: 'inferno', desc: 'Bigger, white-hot fireballs that leave the ground burning and do triple damage to trolls, rams and warlords.', joins: 'It hurls a huge fireball of its own at your target, and the ground there burns.', range: 160, mult: 2, blast: 36, giant: 3, fire: 0.25, fireT: 3 },
+  frost:    { name: 'Winter Heart', img: 'winterheart', desc: 'Freezes everything near it every few seconds. Enemies killed while frozen shatter and hurt those around them.', joins: 'It bursts with a great nova of its own, and everything it freezes can shatter.', range: 100, mult: 0.6, freeze: 1.3, every: 5, shatter: 4 },
+  bombard:  { name: 'Starfall Spire', img: 'starfall', desc: 'Far bigger meteors that leave the ground burning.', joins: 'It adds 4 meteors to the storm.', range: 165, mult: 2.8, blast: 52, fire: 0.3, fireT: 4, extra: 4 },
+  cauldron: { name: 'Void Maw', img: 'maw', desc: 'Wider vortexes that collapse with a blast. Anything caught in a vortex takes 30% more damage.', joins: 'It opens a second full vortex on another group, and that one collapses too.', range: 135, cd: 4.5, mult: 1.5, blast: 48, lasts: 3, weak: 0.3, collapse: 3 },
+  obelisk:  { name: 'Tempest Spire', img: 'tempest', desc: 'Lightning that leaps farther and stuns. Any lightning passing within its range jumps through it, stuns, and leaps on for longer.', joins: 'It makes Chain Lightning strike much more often, leap farther and hit 2 more enemies.', range: 150, mult: 2, leaps: 7, leap: 90, stun: 0.6, relay: 5, chance: 0.08, more: 2, farther: 30 },
+  shrine:   { name: 'Dragon Roost', img: 'roost', desc: 'A dragon flies out to breathe fire on the thickest crowd. Raises gold and supplies even more.', joins: 'Golden Hour lasts 5s longer, enemies drop twice the supplies, and the dragon hunts twice as often.', range: 230, cd: 7, mult: 2, income: 1.5, longer: 5, bounty: 1 },
 };
 for (const id in EVOLVE) EVOLVE[id] = { ...BUILD[id], ...EVOLVE[id] };
 export const formOf = (type, evo) => evo ? EVOLVE[type] : BUILD[type];
 export const evolveCost = t => BUILD[t].build * 5;
+// How much of the special's power a tower brings when it joins in, and what the special's own Damage upgrades add to the tower's attacks.
+export const echoShare = (lvl, shop, evo) => Math.min(1.5, 0.5 + 0.04 * (lvl - 1) + 0.01 * shop) * (evo ? 1.5 : 1);
+export const LINK = 0.06;
+export const helper = special => Object.keys(BUILD).find(id => BUILD[id].with === special);
+export const bannerGuard = (lvl, shop) => Math.min(0.5, 0.2 + 0.01 * (lvl - 1) + 0.005 * shop), WARD_HASTE = 1.5;
 export const bannerHaste = (lvl, shop) => Math.min(1.5, 0.5 + 0.03 * (lvl - 1) + 0.01 * shop);
-export const WEAKEN = 0.15; // extra damage poisoned enemies take
+export const WAS = { giantslayer: 'inferno', dragonfire: 'starfall', plague: 'maw' }; // in sieges saved before version 13, by the names their damage was recorded under
 export const sourceName = k => (BUILD[k] || WEAPONS[k] || Object.values(EVOLVE).find(f => f.img === k)).name;
 export const shopPower = shop => 1 + 0.12 * shop;
 export const towerPower = (lvl, shop) => (1 + 0.3 * (lvl - 1)) * shopPower(shop);
@@ -239,10 +246,10 @@ export const MILESTONES = (() => {
     { t: 1, w: 15, unlock: 'multi', name: 'Multishot upgrade' },
     { t: 1, w: 20, unlock: 'slot', name: 'Third tower permit', runes: 5 },
     { t: 1, w: 25, unlock: 'thorns', name: 'Thorns upgrade' },
-    { t: 1, w: 30, unlock: 'bombard', name: 'Bombard tower', gems: 20 },
+    { t: 1, w: 30, unlock: 'bombard', name: 'Meteor Spire tower', gems: 20 },
     { t: 1, w: 35, unlock: 'interest', name: 'Interest upgrade' },
     { t: 1, w: 40, gems: 20, runes: 5 },
-    { t: 1, w: 50, unlock: 'cauldron', name: 'Witch Cauldron tower', gems: 30 },
+    { t: 1, w: 50, unlock: 'cauldron', name: 'Vortex Well tower', gems: 30 },
     { t: 1, w: 60, unlock: 'tier2', name: 'Tier 2', gems: 40, runes: 10 },
     { t: 1, w: 80, unlock: 'bounce', name: 'Ricochet upgrade', runes: 10 },
     { t: 1, w: 100, gems: 60, runes: 15 },

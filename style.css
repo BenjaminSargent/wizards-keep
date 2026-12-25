@@ -104,3 +104,5 @@ h2 { font-size:18px; margin:4px 0 2px; } p { margin:2px 0 10px; color:var(--dim)
 .evolve{grid-column:1/-1;display:flex;align-items:center;gap:10px;justify-content:center}.evolve img{width:40px;height:40px;object-fit:contain;image-rendering:pixelated}
 .item p.evo{display:flex;align-items:center;gap:6px;margin-top:4px}.item p.evo img{width:28px;height:28px;object-fit:contain}
 .ms .head{display:block;color:#ffd36c}
+/* the special a tower works with */
+.pal button{position:relative}.pal img.pair{position:absolute;top:1px;right:1px;width:17px;height:17px}.item img.pair{width:18px;height:18px;margin-left:5px;vertical-align:-4px}

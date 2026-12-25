@@ -13,7 +13,7 @@ const { lockText } = D;
 
 // What each upgrade changes in practice.
 const EFFECTS = {
-  damage: r => [['Bolt', fmt(r.S.damage)], ['Critical bolt', fmt(r.S.damage * r.S.critMult)], ['Archer arrow', fmt(r.S.damage * r.S.drill)], ...open(r, 'tower').filter(id => D.BUILD[id].mult).map(id => [D.BUILD[id].name + ' Lv 1', fmt(r.S.damage * D.BUILD[id].mult * D.towerPower(1, shopLv(r, id)))])],
+  damage: r => [['Bolt', fmt(r.S.damage)], ['Critical bolt', fmt(r.S.damage * r.S.critMult)], ['Archer arrow', fmt(r.S.damage * r.S.drill)], ...open(r, 'tower').filter(id => D.BUILD[id].mult).map(id => [D.BUILD[id].name + ' Lv 1', fmt(r.force(id, D.BUILD[id], 1))])],
   speed: r => [['One bolt every', secs(1 / r.S.speed)], ['Bolt damage per second', fmt(r.S.damage * r.S.speed * critAvg(r.S))]],
   crit: r => [['Critical bolts hit for', '×' + r.S.critMult.toFixed(2)], ['Average damage gain', '+' + pct(critAvg(r.S) - 1)]],
   critMult: r => [['Critical chance', pct(r.S.crit)], ['Average damage gain', '+' + pct(critAvg(r.S) - 1)]],
@@ -52,30 +52,41 @@ function stat(r, id, home) {
   return { title: T.name, desc: T.desc, rows, more: r.available(id) ? EFFECTS[id]?.(r) : null, note: r.available(id) ? NOTES[id] : 'Unlock: ' + lockText(T.lock) };
 }
 
-// What a tower does in a fight, in either form.
+// What a tower does in a fight, in either form, and with its special.
 function fights(r, id, B, lvl, shop) {
-  const d = r.S.damage * B.mult * D.towerPower(lvl, shop), o = [];
-  if (id === 'banner') return [['Attack speed nearby', '+' + pct(D.bannerHaste(lvl, shop))], ['Range', rings(B.range)]];
+  const d = r.force(id, B, lvl), o = [], W = D.WEAPONS[B.with], own = r.cfg.weapons[B.with], share = D.echoShare(lvl, shop, B === D.EVOLVE[id]), sp = k => W.tracks[k].val(own?.[k] || 0);
+  const big = B.with !== '*' && W.tracks.power && fmt(r.S.damage * sp('power') * share);
+  if (id === 'banner') o.push(['Damage blocked nearby', pct(D.bannerGuard(lvl, shop))], ['Attack speed nearby', '+' + pct(D.bannerHaste(lvl, shop))], ['Range', rings(B.range)]);
   if (id === 'shrine') o.push(['Extra gold and supplies', '+' + pct(D.shrineBonus(lvl, shop) * (B.income || 1))]);
-  if (!B.mult) return o;
-  o.push([id === 'cauldron' ? 'Poison per second, for 4s' : id === 'obelisk' ? `Damage per leap, up to ${B.leaps || 4}` : id === 'shrine' ? 'Dragon fire, each breath' : 'Damage per hit', fmt(d)], [id === 'shrine' ? 'Dragon flies every' : 'Fires every', secs(B.cd)], ['Range', rings(B.range)]);
-  if (id === 'frost') o.push(['Slows by', pct(D.frostSlow(lvl, shop))]);
-  if (id === 'cauldron') o.push(['Enemies hit at once', B.targets || 4], ['Poisoned enemies take', '+' + pct(B.weak || D.WEAKEN) + ' damage']);
+  if (B.mult) o.push([{ cauldron: 'Vortex damage per second', obelisk: `Damage per leap, ${B.leaps} leaps`, shrine: 'Dragon fire, each breath', bombard: 'Damage per meteor', ballista: 'Damage per fireball' }[id] || 'Damage per hit', fmt(d)], [id === 'shrine' ? 'Dragon flies every' : id === 'cauldron' ? 'Opens one every' : 'Fires every', secs(B.cd)], ['Range', rings(B.range)]);
+  if (id === 'frost') o.push(['Slows by', pct(D.frostSlow(lvl, shop))], ['Freezes for', `${secs(B.freeze)}, every ${B.every}s`]);
+  if (id === 'cauldron') o.push(['Each vortex lasts', secs(B.lasts)], ['Enemies in a vortex take', '+' + pct(B.weak) + ' damage']);
+  if (id === 'obelisk') o.push(['Passing lightning gains', B.relay + ' leaps']);
   if (B.giant) o.push(['Trolls, rams, warlords', fmt(d * B.giant)]);
-  if (B.freeze) o.push(['Freezes for', `${secs(B.freeze)}, every ${B.every}s`], ['Shatter damage', fmt(d * B.shatter)]);
+  if (B.shatter) o.push(['Shatter damage', fmt(d * B.shatter)]);
   if (B.fire) o.push(['Burning ground', `${fmt(d * B.fire)} a second for ${B.fireT}s`]);
-  if (B.stacks) o.push(['Poison builds up to', fmt(d * B.stacks) + ' a second']);
-  if (B.stun) o.push(['Stuns for', secs(B.stun)], ['With a second obelisk', '+' + pct(B.pair) + ' damage']);
+  if (B.collapse) o.push(['Collapse blast', fmt(d * B.collapse)]);
+  if (B.stun) o.push(['Stuns for', secs(B.stun)]);
+  // with its special
+  o.push(['Works with', W ? W.name + (own ? '' : ' (locked)') : 'every special you cast']);
+  if (id === 'ballista') o.push(['Its extra fireball', big]);
+  if (id === 'frost') o.push(['Its own nova', `${big}, reaches ${rings(B.range * B.burst)}`]);
+  if (id === 'bombard') o.push(['Extra meteors', `${B.extra}, ${big} each`]);
+  if (id === 'cauldron') o.push(['Its full vortex', big + ' a second']);
+  if (id === 'obelisk') o.push(['Chain Lightning chance', '+' + pct(B.chance)], ['Chain Lightning leaps', '+' + B.more]);
+  if (id === 'colossus') o.push(['Slam when you cast', `${fmt(d * 2)}, reaches ${rings(B.range * 1.7)}`]);
+  if (B.mult && own?.power) o.push([`From ${W.name} runes`, '+' + pct(r.link(id) - 1) + ' damage']);
   return o;
 }
+const joins = B => B.joins ? ` ${B.with === '*' ? 'Whenever you cast a special' : `With ${D.WEAPONS[B.with].name}`}: ${B.joins}` : '';
 function evo(r, id) { // a look ahead at the evolved form
   const F = D.EVOLVE[id], b = r.grid.find(b => b?.type === id), lvl = Math.max(D.EVOLVE_LV, b?.lvl || 0);
-  return { title: F.name, img: F.img, desc: F.desc, rows: [['Evolves from', D.BUILD[id].name], ['Needs', `level ${D.EVOLVE_LV}`], ['Cost', fmt(D.evolveCost(id)) + ' supplies'], ['Strength', fmt(r.maxHp(id, true))]],
+  return { title: F.name, img: F.img, desc: F.desc + joins(F), rows: [['Evolves from', D.BUILD[id].name], ['Needs', `level ${D.EVOLVE_LV}`], ['Cost', fmt(D.evolveCost(id)) + ' supplies'], ['Strength', fmt(r.maxHp(id, true))]],
     more: fights(r, id, F, lvl, shopLv(r, id)).map(([k, v], i) => i ? [k, v] : [`${k} (Lv ${lvl})`, v]), note: r.knows(id) ? `Raise the tower to level ${D.EVOLVE_LV}, tap it, then evolve it. It lasts until the siege ends.` : 'Unlock: ' + lockText('evo-' + id) };
 }
 
 function build(r, id, b) { // b: the one standing on the map, if any
-  const B = b ? b.B : D.BUILD[id], shop = shopLv(r, id), lvl = b ? b.lvl : 1, rows = [], more = [], dmg = r.S.damage * B.mult * D.towerPower(lvl, shop);
+  const B = b ? b.B : D.BUILD[id], shop = shopLv(r, id), lvl = b ? b.lvl : 1, rows = [], more = [];
   const max = r.maxHp(id);
   if (b) {
     rows.push(['State', b.prog < 1 ? `Being built, ${Math.floor(b.prog * 100)}%` : b.max && b.hp < b.max ? 'Damaged' : 'Good']);
@@ -89,12 +100,12 @@ function build(r, id, b) { // b: the one standing on the map, if any
   if (B.kind === 'wall') { for (const t of ['goblin', 'orc', 'troll', 'ram']) more.push([D.ENEMIES[t].name + ' hits to break', hitsOnWall(r, b ? b.hp : max, t)]); if (B.burn) more.push(['Burns attackers for', fmt(r.S.damage * B.burn * D.shopPower(shop))]); }
   if (B.kind === 'trap') more.push(['Damage per second', fmt(r.S.damage * B.mult * D.shopPower(shop))], ['Slows by', pct(B.slow)]);
   if (B.kind === 'tower') more.push(...fights(r, id, B, lvl, shop));
-  if (b && B.kind === 'tower' && b.lvl < D.TOWER_MAX) more.push(['Next level', id === 'shrine' ? '+' + pct(D.shrineBonus(lvl + 1, shop) * (B.income || 1)) + ' income' : id === 'banner' ? '+' + pct(D.bannerHaste(lvl + 1, shop)) + ' speed' : fmt(r.S.damage * B.mult * D.towerPower(lvl + 1, shop)) + (id === 'cauldron' ? ' poison' : ' damage')], ['Upgrade cost', fmt(D.upgradeCost(id, lvl)) + ' supplies']);
+  if (b && B.kind === 'tower' && b.lvl < D.TOWER_MAX) more.push(['Next level', id === 'shrine' ? '+' + pct(D.shrineBonus(lvl + 1, shop) * (B.income || 1)) + ' income' : id === 'banner' ? '+' + pct(D.bannerHaste(lvl + 1, shop)) + ' speed' : fmt(r.force(id, B, lvl + 1)) + ' damage'], ['Upgrade cost', fmt(D.upgradeCost(id, lvl)) + ' supplies']);
   if (D.EVOLVE[id] && !b?.evo) more.push(['Evolves into', D.EVOLVE[id].name], ['Needs', (r.knows(id) ? '' : lockText('evo-' + id) + ', then ') + `level ${D.EVOLVE_LV} and ${fmt(D.evolveCost(id))} supplies`]);
   more.push(['Workshop bonus', `+${pct(D.shopPower(shop) - 1)}, next +${pct(D.shopPower(shop + 1) - 1)}`]);
   const note = !r.unlocked(id) ? 'Unlock: ' + lockText(B.lock) : B.kind === 'wall' ? 'Trolls, rams and warlords break straight through walls. The rest look for a gap first. A stronger wall can be built right over a weaker one.'
     : B.kind === 'trap' ? 'Enemies cannot damage it.' : `Uses a tower permit. ${B.one ? 'You can have one' : 'You can have two'} of these.`;
-  return { title: B.name, img: b?.evo ? B.img : id, desc: B.desc, rows, more, note };
+  return { title: B.name, img: B.img || id, desc: B.desc + joins(B), rows, more, note };
 }
 
 function spec(r, id, home) {
@@ -108,7 +119,8 @@ function spec(r, id, home) {
   if (W.aim) more.push(['Can be aimed up to', rings(r.reach())]);
   if (W.tracks.dur) more.push(['Active', pct(Math.min(1, w('dur') / w('cd'))) + ' of the time at best']);
   if (!home && r.timers[id] > 0) more.push(['Ready in', Math.ceil(r.timers[id]) + 's']);
-  return { title: W.name, img: W.img, desc: W.desc, rows, more, note: own ? 'Upgraded with runes between sieges, up to level 10.' + (W.passive ? '' : ' Cooldowns only run down during battle.') : 'Unlock: ' + lockText('sp-' + id) };
+  const h = D.helper(id); if (h) { const b = r.grid.find(b => b?.type === h), B = b?.B || D.BUILD[h]; more.push(['Tower that joins in', B.name]); if (id === 'chain') more.push(['Chance with your obelisks', pct(r.stormChance())]); }
+  return { title: W.name, img: W.img, desc: W.desc + (h ? ` With a ${D.BUILD[h].name}: ${D.BUILD[h].joins}` : ''), rows, more, note: own ? 'Upgraded with runes between sieges, up to level 10.' + (W.passive ? '' : ' Cooldowns only run down during battle.') : 'Unlock: ' + lockText('sp-' + id) };
 }
 
 function card(r, id, home, copies) {
