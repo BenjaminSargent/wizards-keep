@@ -22,10 +22,11 @@ const TSPOT = [0, 3, 9, 6, 1, 11].map(i => D.slot(2, i));
 function plan(meta, wave = 1) {
   const u = meta.unlocks(), ok = t => !D.BUILD[t].lock || u.has(D.BUILD[t].lock);
   const wall = ['runewall', 'stone', 'timber', 'palisade'].find(ok), out = [], F = D.fronts(wave), r = 3;
-  const towers = ['ballista', 'obelisk', 'frost', 'bombard', 'cauldron', 'shrine', 'ballista', 'bombard'].filter(ok).slice(0, meta.permits());
-  const w = L.walls(F, r).map(c => ({ c, type: wall }));
-  if (towers[0]) out.push({ c: TSPOT[0], type: towers[0] });
-  out.push(...w); towers.slice(1).forEach((type, i) => out.push({ c: TSPOT[i + 1], type }));
+  const towers = (process.env.TOWERS?.split(',') || ['ballista', 'obelisk', 'frost', 'bombard', 'cauldron', 'shrine', 'ballista', 'bombard']).filter(ok).slice(0, meta.permits());
+  const w = L.walls(F, r).filter(c => !towers.includes('colossus') || c !== D.slot(r, 0)).map(c => ({ c, type: wall }));
+  const at = (type, i) => type === 'colossus' ? D.slot(r, 0) : TSPOT[i]; // the guardian stands out in front
+  if (towers[0]) out.push({ c: at(towers[0], 0), type: towers[0] });
+  out.push(...w); towers.slice(1).forEach((type, i) => out.push({ c: at(type, i + 1), type }));
   if (ok('spikes')) out.push(...L.spikes(F, r).map(c => ({ c, type: 'spikes' })));
   return out;
 }
@@ -49,6 +50,9 @@ function battle(meta, cap = 400) {
       }
       for (const b of run.grid) if (b?.B.kind === 'tower' && b.lvl < D.TOWER_MAX) {
         const c = D.upgradeCost(b.type, b.lvl), v = c / 3; if (v < bs) { bs = v; best = () => run.upgrade(b.c); best.c = c; }
+      }
+      for (const b of run.grid) if (b?.B.kind === 'tower' && run.knows(b.type) && !b.evo && !process.env.NOEVO) {
+        const late = b.lvl >= D.EVOLVE_LV, c = late ? D.evolveCost(b.type) : D.upgradeCost(b.type, b.lvl), v = c / 9; if (v < bs) { bs = v; best = () => late ? run.evolve(b.c) : run.upgrade(b.c); best.c = c; }
       }
       if (run.lost && run.mana >= run.recruitCost() && run.recruitCost() < run.runCost('damage') * 3) run.recruit();
       if (!best || run.mana < best.c || !best()) break;

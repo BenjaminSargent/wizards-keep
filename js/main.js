@@ -14,7 +14,7 @@ setMuted(meta.d.mute);
 let run = null, banked = null, paused = false, page = 'siege', shopTab = 'attack', msTier = 0, tab = 'build', bulk = 1, view, acc = 0, lastT = 0, uiT = 0;
 
 const cur = (k, v) => `<span class="cur"><img src="assets/${k}.png" alt="${{ gold: 'Gold', gem: 'Gems', rune: 'Runes', supply: 'Supplies' }[k]}">${v}</span>`;
-const reward = m => [m.name && `<b>${m.name}</b>`, m.gems && cur('gem', m.gems), m.runes && cur('rune', m.runes)].filter(Boolean).join(' ');
+const reward = m => [m.name && `<b>${m.name}</b>`, m.also && `<b class="head">${m.alsoName}</b>`, m.gems && cur('gem', m.gems), m.runes && cur('rune', m.runes)].filter(Boolean).join(' ');
 
 // Update only what changed, so a tap is never lost to a redraw and scrolling stays put.
 function paint(el, html) {
@@ -50,7 +50,7 @@ function upgradeBtn(id, act, have, price, money, coin, valueAt) {
   const S = D.STATS[id], lvl = valueAt.lvl, [c, k] = total(price, have, have + S.max - lvl, bulk), max = lvl >= S.max;
   return `<button class="up ${max ? 'max' : money >= c ? 'can' : 'no'}" data-act="${act}" data-v="${id}" data-info="stat:${id}">${act === 'buyShop' ? infoDot('stat:' + id, S.name) : ''}<b>${S.name}</b><small>${S.f(valueAt.now)}${max ? '' : ` → ${S.f(S.val(lvl + k) * valueAt.scale)}`}</small><span class="row">${max ? '<span class="cur">MAX</span>' : cur(coin, fmt(c))}<small>Lv ${lvl}</small></span></button>`;
 }
-const lockName = l => { const m = D.MILESTONES.find(m => m.unlock === l); return m ? `Tier ${m.t}, wave ${m.w}` : ''; };
+const lockName = D.lockText;
 
 const pages = {
   siege() {
@@ -67,7 +67,7 @@ const pages = {
     let body;
     if (shopTab === 'build') body = Object.entries(D.BUILD).map(([id, B]) => {
       const open = !B.lock || u.has(B.lock), l = d.towers[id] || 0, c = meta.towerShopCost(id);
-      return `<div class="item ${open ? '' : 'lock'}" data-info="build:${id}"><img src="${icon(id)}" alt=""><div><b>${B.name}</b>${infoDot('build:' + id, B.name)}${l ? ` <small>+${l * 12}%</small>` : ''}<p>${open ? B.desc : 'Unlock: ' + lockName(B.lock)}</p></div>${open ? `<button class="btn" data-act="buyTower" data-v="${id}" ${d.gold < c ? 'disabled' : ''}>${cur('gold', fmt(c))}</button>` : ''}</div>`;
+      return `<div class="item ${open ? '' : 'lock'}" data-info="build:${id}"><img src="${icon(id)}" alt=""><div><b>${B.name}</b>${infoDot('build:' + id, B.name)}${l ? ` <small>+${l * 12}%</small>` : ''}<p>${open ? B.desc : 'Unlock: ' + lockName(B.lock)}</p>${open && D.EVOLVE[id] ? `<p class="evo" data-info="evo:${id}" data-act="info" data-v="evo:${id}"><img src="${icon(id, true)}" alt=""><span>${u.has('evo-' + id) ? 'Evolves into' : 'Evolution:'} <b>${D.EVOLVE[id].name}</b></span></p>` : ''}</div>${open ? `<button class="btn" data-act="buyTower" data-v="${id}" ${d.gold < c ? 'disabled' : ''}>${cur('gold', fmt(c))}</button>` : ''}</div>`;
     }).join('');
     else body = bulkSeg() + `<div class="grid">${Object.entries(D.STATS).filter(([, S]) => S.tab === shopTab).map(([id, S]) => S.lock && !u.has(S.lock)
       ? `<div class="up no" data-info="stat:${id}">${infoDot('stat:' + id, S.name)}<b>${S.name}</b><small>Unlock: ${lockName(S.lock)}</small></div>`
@@ -93,7 +93,7 @@ const pages = {
   rewards() {
     const d = meta.d, t = msTier || d.tier;
     return `<h2>Rewards</h2><p>Collected the moment you reach the wave.</p><div class="tier"><button class="btn" data-act="msTier" data-v="-1" aria-label="Lower tier" ${t <= 1 ? 'disabled' : ''}>‹</button><strong>Tier ${t}</strong><button class="btn" data-act="msTier" data-v="1" aria-label="Higher tier" ${t >= D.TIERS ? 'disabled' : ''}>›</button></div>` +
-      D.MILESTONES.filter(m => m.t === t).map(m => `<div class="ms ${d.claimed.includes(m.id) ? 'got' : ''}"><small>Wave ${m.w}</small><span>${reward(m)}</span><span>${d.claimed.includes(m.id) ? '✓' : ''}</span></div>`).join('');
+      D.MILESTONES.filter(m => m.t === t).map(m => `<div class="ms ${d.claimed.includes(m.id) ? 'got' : ''}" ${m.info ? `data-info="${m.info}" data-act="info" data-v="${m.info}"` : ''}><small>Wave ${m.w}</small><span>${reward(m)}</span><span>${d.claimed.includes(m.id) ? '✓' : ''}</span></div>`).join('');
   },
 };
 function cardHtml(id, C) {
@@ -132,13 +132,17 @@ function hud() {
     return upgradeBtn(id, 'buy', run.lv[id], D.STATS[id].run, run.mana, 'supply', { lvl, now, scale: ['crit', 'multi'].includes(id) ? 1 : now / base || 1 });
   }).join('')}</div>`);
 }
+function evoBtn(b) { // on a chosen tower: evolve it, or say what is still missing
+  const F = D.EVOLVE[b.type]; if (!F || b.evo) return ''; const know = run.knows(b.type), up = b.lvl >= D.EVOLVE_LV;
+  return `<button class="btn evolve ${run.canEvolve(b) ? 'gold' : ''}" data-act="${run.canEvolve(b) ? 'evolve' : 'info'}" data-v="evo:${b.type}" data-info="evo:${b.type}"><img src="${icon(b.type, true)}" alt=""><span>${know ? (up ? 'Evolve into ' : `At level ${D.EVOLVE_LV}, evolves into `) + F.name : `Evolution: ${F.name}. ${lockName('evo-' + b.type).replace('open', 'Opens with')}`}</span>${know ? cur('supply', fmt(D.evolveCost(b.type))) : ''}</button>`;
+}
 function buildPanel() {
   const b = run.grid[view.sel];
   const auto = `<button class="chip ${run.auto ? 'on' : ''}" data-act="auto">Auto-rebuild ${run.auto ? 'on' : 'off'}</button>`;
   if (b && !view.placing) {
     const t = b.B.kind === 'tower', c = t && D.upgradeCost(b.type, b.lvl), max = b.lvl >= D.TOWER_MAX;
-    return `<div class="hint"><span>${b.B.desc}</span><button class="chip" data-act="deselect">Done</button></div><div class="item" data-info="spot:${b.c}"><img src="${icon(b.type)}" alt=""><div><b>${b.B.name}${t ? ` · Lv ${b.lvl}` : ''}</b><p>${b.prog < 1 ? 'Under construction' : b.max ? `Strength ${fmt(b.hp)} / ${fmt(b.max)}` : 'Cannot be destroyed'}</p></div></div>
-    <div class="grid">${t ? `<button class="btn gold" data-act="upTower" ${max || run.mana < c ? 'disabled' : ''}>${max ? 'Max level' : `Upgrade ${cur('supply', fmt(c))}`}</button>` : ''}<button class="btn red" data-act="remove">Remove ${cur('supply', '+' + fmt(run.refund(b.c)))}</button></div>`;
+    return `<div class="hint"><span>${b.B.desc}</span><button class="chip" data-act="deselect">Done</button></div><div class="item" data-info="spot:${b.c}"><img src="${icon(b.type, b.evo)}" alt=""><div><b>${b.B.name}${t ? ` · Lv ${b.lvl}` : ''}</b><p>${b.prog < 1 ? 'Under construction' : b.max ? `Strength ${fmt(b.hp)} / ${fmt(b.max)}` : 'Cannot be destroyed'}</p></div></div>
+    <div class="grid">${evoBtn(b)}${t ? `<button class="btn gold" data-act="upTower" ${max || run.mana < c ? 'disabled' : ''}>${max ? 'Max level' : `Upgrade ${cur('supply', fmt(c))}`}</button>` : ''}<button class="btn red" data-act="remove">Remove ${cur('supply', '+' + fmt(run.refund(b.c)))}</button></div>`;
   }
   const n = run.count(b => b.B.kind === 'tower'), P = view.placing && D.BUILD[view.placing];
   const hint = P ? `<b>${P.name}.</b> ${P.desc} ${P.kind === 'wall' ? 'Tap or drag a line.' : P.kind === 'tower' ? 'Tap to see its range, tap again to build.' : 'Tap to place.'}` : `Pick something to build, or tap a building. Hold anything for details. Towers ${n}/${run.cfg.permits}.`;
@@ -198,7 +202,7 @@ function finish() {
   modal(`<h2>${run.hp <= 0 ? 'The tower has fallen' : 'You retreat'}</h2>${fell ? `<div class="felled"><img src="assets/${fell.img}.png" alt=""><span>The final blow came from <b>${an(fell.name)}</b></span></div>` : ''}
     <div>Tier ${run.tier}, wave ${run.wave}${r ? ' · best yet' : ` · best ${before}`}</div><div class="won">${cur('gold', '+' + fmt(run.earn.gold))}${run.earn.gems ? cur('gem', '+' + run.earn.gems) : ''}${run.earn.runes ? cur('rune', '+' + run.earn.runes) : ''}</div>
     ${recap(fell ? 'What brought it down (last wave)' : 'Damage to your tower', shares(fell ? T.last : T.tower, k => D.ENEMIES[k].name, 3))}
-    ${recap('Your damage', shares(T.dealt, k => ({ bolt: "Wizard's bolts", bow: 'Your archers', thorns: 'Thorns' })[k] || (D.BUILD[k] || D.WEAPONS[k]).name, 5))}
+    ${recap('Your damage', shares(T.dealt, k => ({ bolt: "Wizard's bolts", bow: 'Your archers', thorns: 'Thorns' })[k] || D.sourceName(k), 5))}
     ${recap('Enemies slain', [['Total', fmt(run.kills)], ...Object.entries(T.slain).sort((a, b) => b[1] - a[1]).map(([k, n]) => [D.ENEMIES[k].name, fmt(n)])])}
     ${recap('Your side', [['People lost', run.lost + run.recruits + (T.back || 0)], ['Buildings destroyed', T.ruined], ['Supplies carried home', fmt(T.supplies)]])}
     <div class="ends"><button class="btn gold big" data-act="home" data-v="shop">Spend gold</button><button class="btn" data-act="again">Defend again</button></div>`);
@@ -233,7 +237,7 @@ const act = {
   place(v) { view.placing = view.placing === v ? null : v; view.sel = view.hover = -1; }, deselect() { view.sel = -1; },
   auto() { run.auto = !run.auto; }, inside(v) { run.inside[v] = !run.inside[v]; }, bell() { const v = !allIn(); for (const k in run.inside) run.inside[k] = v; sound('horn'); },
   recruit() { many(1, () => run.recruit()); }, job(v) { sound(run.assign(v) ? 'buy' : 'no'); },
-  buy(v) { many(bulk, () => run.buy(v)); }, upTower() { many(1, () => run.upgrade(view.sel)); }, remove() { run.remove(view.sel); view.sel = -1; sound('crumble'); },
+  buy(v) { many(bulk, () => run.buy(v)); }, upTower() { many(1, () => run.upgrade(view.sel)); }, evolve() { many(1, () => run.evolve(view.sel)); }, remove() { run.remove(view.sel); view.sel = -1; sound('crumble'); },
   speed() { meta.d.speed = meta.d.speed % D.MAX_SPEED + 1; meta.d.fast = 0; },
   pause() { paused = true; modal(`<h2>Paused</h2><button class="btn gold big" data-act="unpause">Keep fighting</button><button class="btn" data-act="mute">Sound on or off</button><button class="btn red" data-act="retreat">Retreat and keep the gold</button><p class="ver">Version ${D.VERSION}</p>`); },
   unpause() { paused = false; closeModal(); }, retreat() { paused = false; run.over = true; finish(); }, home(v) { leave(v); }, again() { endShown = false; begin(); },

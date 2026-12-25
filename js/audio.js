@@ -24,6 +24,7 @@ const FX = {
   cast: [200, () => tone(200, 900, 0.3, 'sawtooth', 0.03)], wave: [500, () => { tone(196, 196, 0.35, 'sawtooth', 0.035); tone(147, 147, 0.35, 'sawtooth', 0.03, 0.05); }],
   horn: [500, () => { tone(147, 150, 0.6, 'sawtooth', 0.06); tone(220, 222, 0.9, 'sawtooth', 0.05, 0.5); }], over: [500, () => [330, 262, 220, 165].forEach((f, i) => tone(f, f * 0.97, 0.3, 'triangle', 0.08, i * 0.22))],
   ouch: [150, () => tone(420, 260, 0.08, 'triangle', 0.05)], slain: [200, () => tone(400, 90, 0.5, 'triangle', 0.09)],
+  roar: [600, () => { noise(0.7, 420, 0.2); tone(150, 60, 0.7, 'sawtooth', 0.05); }],
   no: [100, () => tone(160, 120, 0.1, 'square', 0.03)],
 };
 export function sound(k) {

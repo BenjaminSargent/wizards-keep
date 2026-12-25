@@ -29,7 +29,7 @@ export class Meta {
     return o;
   }
 
-  unlocks() { return new Set(D.MILESTONES.filter(m => m.unlock && this.d.claimed.includes(m.id)).map(m => m.unlock)); }
+  unlocks() { return new Set(D.MILESTONES.filter(m => m.unlock && this.d.claimed.includes(m.id)).flatMap(m => m.also ? [m.unlock, m.also] : [m.unlock])); }
   permits() { return 2 + D.MILESTONES.filter(m => m.unlock === 'slot' && this.d.claimed.includes(m.id)).length; }
   maxTier() { let t = 1; const u = this.unlocks(); while (u.has('tier' + (t + 1))) t++; return t; }
 

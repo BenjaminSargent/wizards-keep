@@ -30,7 +30,7 @@ h2 { font-size:18px; margin:4px 0 2px; } p { margin:2px 0 10px; color:var(--dim)
 .up:active { transform:translateY(1px); }
 .up { position:relative; }
 .i { display:inline-grid; place-items:center; width:20px; height:20px; border-radius:50%; background:#3b3252; border:1px solid #6f5da0; color:#fff; font:italic 800 13px/1 "Palatino",serif; vertical-align:middle; }
-.up .i { position:absolute; top:7px; right:7px; } .up:has(> .i) b { padding-right:24px; } .item .i { position:relative; margin-left:7px; } [data-act="info"]::after { content:""; position:absolute; inset:-11px; }
+.up .i { position:absolute; top:7px; right:7px; } .up:has(> .i) b { padding-right:24px; } .item .i { position:relative; margin-left:7px; } .i[data-act="info"]::after { content:""; position:absolute; inset:-11px; }
 .up b { font-size:13px; line-height:1.15; } .up small { color:var(--dim); font-weight:600; font-size:12px; }
 .up .row { display:flex; justify-content:space-between; align-items:center; gap:6px; }
 .up .cur { font-size:13px; } .up .cur img { width:15px; height:15px; }
@@ -100,3 +100,6 @@ h2 { font-size:18px; margin:4px 0 2px; } p { margin:2px 0 10px; color:var(--dim)
 .box section h3 { margin:4px 0; text-align:left; font-size:13px; color:var(--dim); } .box dd small { display:inline-block; min-width:34px; color:var(--dim); }
 .felled { display:flex; align-items:center; justify-content:center; gap:10px; text-align:left; } .felled img { width:48px; height:48px; object-fit:contain; image-rendering:pixelated; } .won { display:flex; justify-content:center; gap:16px; }
 .ends { position:sticky; bottom:-20px; margin:0 -20px -20px; padding:10px 20px 20px; background:#231f30; border-top:1px solid var(--edge); display:grid; gap:8px; }
+.evolve{grid-column:1/-1;display:flex;align-items:center;gap:10px;justify-content:center}.evolve img{width:40px;height:40px;object-fit:contain;image-rendering:pixelated}
+.item p.evo{display:flex;align-items:center;gap:6px;margin-top:4px}.item p.evo img{width:28px;height:28px;object-fit:contain}
+.ms .head{display:block;color:#ffd36c}

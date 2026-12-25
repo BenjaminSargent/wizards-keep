@@ -9,7 +9,7 @@ const hitsOnFolk = (r, type) => Math.ceil(r.S.grit / (blow(r, type) * D.PEOPLE_H
 const critAvg = S => 1 + Math.min(1, S.crit) * (S.critMult - 1);
 const shopLv = (r, id) => r.cfg.towers[id] || 0;
 const open = (r, kind) => Object.keys(D.BUILD).filter(id => D.BUILD[id].kind === kind && r.unlocked(id));
-const lockText = l => { const m = D.MILESTONES.find(m => m.unlock === l); return m ? `Tier ${m.t}, wave ${m.w}` : ''; };
+const { lockText } = D;
 
 // What each upgrade changes in practice.
 const EFFECTS = {
@@ -52,8 +52,30 @@ function stat(r, id, home) {
   return { title: T.name, desc: T.desc, rows, more: r.available(id) ? EFFECTS[id]?.(r) : null, note: r.available(id) ? NOTES[id] : 'Unlock: ' + lockText(T.lock) };
 }
 
+// What a tower does in a fight, in either form.
+function fights(r, id, B, lvl, shop) {
+  const d = r.S.damage * B.mult * D.towerPower(lvl, shop), o = [];
+  if (id === 'banner') return [['Attack speed nearby', '+' + pct(D.bannerHaste(lvl, shop))], ['Range', rings(B.range)]];
+  if (id === 'shrine') o.push(['Extra gold and supplies', '+' + pct(D.shrineBonus(lvl, shop) * (B.income || 1))]);
+  if (!B.mult) return o;
+  o.push([id === 'cauldron' ? 'Poison per second, for 4s' : id === 'obelisk' ? `Damage per leap, up to ${B.leaps || 4}` : id === 'shrine' ? 'Dragon fire, each breath' : 'Damage per hit', fmt(d)], [id === 'shrine' ? 'Dragon flies every' : 'Fires every', secs(B.cd)], ['Range', rings(B.range)]);
+  if (id === 'frost') o.push(['Slows by', pct(D.frostSlow(lvl, shop))]);
+  if (id === 'cauldron') o.push(['Enemies hit at once', B.targets || 4], ['Poisoned enemies take', '+' + pct(B.weak || D.WEAKEN) + ' damage']);
+  if (B.giant) o.push(['Trolls, rams, warlords', fmt(d * B.giant)]);
+  if (B.freeze) o.push(['Freezes for', `${secs(B.freeze)}, every ${B.every}s`], ['Shatter damage', fmt(d * B.shatter)]);
+  if (B.fire) o.push(['Burning ground', `${fmt(d * B.fire)} a second for ${B.fireT}s`]);
+  if (B.stacks) o.push(['Poison builds up to', fmt(d * B.stacks) + ' a second']);
+  if (B.stun) o.push(['Stuns for', secs(B.stun)], ['With a second obelisk', '+' + pct(B.pair) + ' damage']);
+  return o;
+}
+function evo(r, id) { // a look ahead at the evolved form
+  const F = D.EVOLVE[id], b = r.grid.find(b => b?.type === id), lvl = Math.max(D.EVOLVE_LV, b?.lvl || 0);
+  return { title: F.name, img: F.img, desc: F.desc, rows: [['Evolves from', D.BUILD[id].name], ['Needs', `level ${D.EVOLVE_LV}`], ['Cost', fmt(D.evolveCost(id)) + ' supplies'], ['Strength', fmt(r.maxHp(id, true))]],
+    more: fights(r, id, F, lvl, shopLv(r, id)).map(([k, v], i) => i ? [k, v] : [`${k} (Lv ${lvl})`, v]), note: r.knows(id) ? `Raise the tower to level ${D.EVOLVE_LV}, tap it, then evolve it. It lasts until the siege ends.` : 'Unlock: ' + lockText('evo-' + id) };
+}
+
 function build(r, id, b) { // b: the one standing on the map, if any
-  const B = D.BUILD[id], shop = shopLv(r, id), lvl = b ? b.lvl : 1, rows = [], more = [], dmg = r.S.damage * B.mult * D.towerPower(lvl, shop);
+  const B = b ? b.B : D.BUILD[id], shop = shopLv(r, id), lvl = b ? b.lvl : 1, rows = [], more = [], dmg = r.S.damage * B.mult * D.towerPower(lvl, shop);
   const max = r.maxHp(id);
   if (b) {
     rows.push(['State', b.prog < 1 ? `Being built, ${Math.floor(b.prog * 100)}%` : b.max && b.hp < b.max ? 'Damaged' : 'Good']);
@@ -66,16 +88,13 @@ function build(r, id, b) { // b: the one standing on the map, if any
   }
   if (B.kind === 'wall') { for (const t of ['goblin', 'orc', 'troll', 'ram']) more.push([D.ENEMIES[t].name + ' hits to break', hitsOnWall(r, b ? b.hp : max, t)]); if (B.burn) more.push(['Burns attackers for', fmt(r.S.damage * B.burn * D.shopPower(shop))]); }
   if (B.kind === 'trap') more.push(['Damage per second', fmt(r.S.damage * B.mult * D.shopPower(shop))], ['Slows by', pct(B.slow)]);
-  if (id === 'shrine') more.push(['Extra gold and supplies', '+' + pct(D.shrineBonus(lvl, shop))]);
-  else if (B.kind === 'tower') {
-    more.push([id === 'cauldron' ? 'Poison per second, for 4s' : id === 'obelisk' ? 'Damage per leap, up to 4' : 'Damage per hit', fmt(dmg)], ['Fires every', secs(B.cd)], ['Range', rings(B.range)]);
-    if (id === 'frost') more.push(['Slows by', pct(D.frostSlow(lvl, shop))]);
-  }
-  if (b && B.kind === 'tower' && b.lvl < D.TOWER_MAX) more.push(['Next level', id === 'shrine' ? '+' + pct(D.shrineBonus(lvl + 1, shop)) : fmt(r.S.damage * B.mult * D.towerPower(lvl + 1, shop)) + (id === 'cauldron' ? ' poison' : ' damage')], ['Upgrade cost', fmt(D.upgradeCost(id, lvl)) + ' supplies']);
+  if (B.kind === 'tower') more.push(...fights(r, id, B, lvl, shop));
+  if (b && B.kind === 'tower' && b.lvl < D.TOWER_MAX) more.push(['Next level', id === 'shrine' ? '+' + pct(D.shrineBonus(lvl + 1, shop) * (B.income || 1)) + ' income' : id === 'banner' ? '+' + pct(D.bannerHaste(lvl + 1, shop)) + ' speed' : fmt(r.S.damage * B.mult * D.towerPower(lvl + 1, shop)) + (id === 'cauldron' ? ' poison' : ' damage')], ['Upgrade cost', fmt(D.upgradeCost(id, lvl)) + ' supplies']);
+  if (D.EVOLVE[id] && !b?.evo) more.push(['Evolves into', D.EVOLVE[id].name], ['Needs', (r.knows(id) ? '' : lockText('evo-' + id) + ', then ') + `level ${D.EVOLVE_LV} and ${fmt(D.evolveCost(id))} supplies`]);
   more.push(['Workshop bonus', `+${pct(D.shopPower(shop) - 1)}, next +${pct(D.shopPower(shop + 1) - 1)}`]);
   const note = !r.unlocked(id) ? 'Unlock: ' + lockText(B.lock) : B.kind === 'wall' ? 'Trolls, rams and warlords break straight through walls. The rest look for a gap first. A stronger wall can be built right over a weaker one.'
     : B.kind === 'trap' ? 'Enemies cannot damage it.' : `Uses a tower permit. ${B.one ? 'You can have one' : 'You can have two'} of these.`;
-  return { title: B.name, img: id, desc: B.desc, rows, more, note };
+  return { title: B.name, img: b?.evo ? B.img : id, desc: B.desc, rows, more, note };
 }
 
 function spec(r, id, home) {
@@ -119,4 +138,4 @@ function castle(r) {
     more: [['Bolt damage', fmt(S.damage)], ['Bolts per second', S.speed.toFixed(2)], ['Critical', `${pct(S.crit)} for ×${S.critMult.toFixed(2)}`], ['Damage per second', fmt(S.damage * S.speed * critAvg(S))], ['Range', rings(S.range)]] };
 }
 
-export const info = { stat, build, spec, card, job, enemy, castle };
+export const info = { stat, build, evo, spec, card, job, enemy, castle };

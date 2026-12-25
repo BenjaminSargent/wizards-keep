@@ -26,11 +26,13 @@ Plain JavaScript on a canvas: no build step, no libraries.
 - Attacks come from the north, then east (wave 8), west (16) and south (26).
 - Land (Utility) sets how far out you can build; the camera pulls back with it. Ranges do not grow with land.
 - Walls: palisade, reinforced (wave 12), stone (32), rune (Tier 2). A stronger wall builds over a weaker one.
+- Every tier from 3 up opens with a headline (`HEAD` in `js/data.js`): an evolution (`EVOLVE`) or a new tower. A tower of `EVOLVE_LV` can evolve for supplies until the siege ends.
 - The layout is remembered. With Auto-rebuild on, villagers put it up again as supplies allow.
 
 ## Balance
     node tools/balance.mjs 10 2 gap          # 10 hours, 2 players, layout gap|full|far|none
     ARENA=25 node tools/balance.mjs 1 16 full # same upgrades for each layout, 16 sieges
+    TOWERS=frost,frost NOEVO=1 ARENA=25 node tools/balance.mjs 1 16 full  # chosen towers, never evolved
 
 Things learned: keep walls worth building (compare with `none`), and make sure nothing can attack from beyond every defender's reach, or waves never end.
 

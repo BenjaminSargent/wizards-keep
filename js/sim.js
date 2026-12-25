@@ -19,7 +19,7 @@ export class Run {
     this.plan = (cfg.plan || []).map(p => ({ ...p })); // the layout, in build order; villagers rebuild it when auto is on
     this.auto = cfg.auto !== false; this.autoT = 0;
     this.earn = { gold: 0, gems: 0, runes: 0 };
-    this.enemies = []; this.shots = []; this.fx = []; this.timers = {}; this.vortex = null; this.goldenT = 0;
+    this.enemies = []; this.shots = []; this.fx = []; this.timers = {}; this.vortex = null; this.goldenT = 0; this.fires = []; this.banners = [];
     this.atkT = 0; this.pending = []; this.newWave = false; this.drops = []; this.calm = true; this.calmT = 0; this.autoHorn = !!cfg.autoHorn; this.started = !!cfg.snap; this.folk = []; this.dirty = true;
     this.tally = { dealt: {}, slain: {}, tower: {}, last: {}, ruined: 0, supplies: 0 }; // for the recap: damage by source, kills, and what hit the tower (whole siege, latest wave)
     this.jobs = { ...cfg.jobs }; this.lost = 0; this.recruits = 0; this.fell = { builder: 0, bowman: 0, gatherer: 0 }; this.inside = { builder: false, bowman: false, gatherer: false };
@@ -33,7 +33,7 @@ export class Run {
     }
     this.autoCast = !!cfg.autoCast; this.autoRecruit = !!cfg.autoRecruit; this.wardT = 0; Object.assign(this.timers, s?.timers);
     this.recalc();
-    if (s) for (const b of s.grid) { const o = this.make(b.c, b.type); o.lvl = b.lvl; o.prog = b.prog; o.hp = o.max * b.hp; this.grid[b.c] = o; }
+    if (s) for (const b of s.grid) { const o = this.make(b.c, b.type, b.evo); o.lvl = b.lvl; o.prog = b.prog; o.hp = o.max * b.hp; this.grid[b.c] = o; }
     this.recalc();
     this.hp = s ? Math.min(s.hp, this.S.health) : this.S.health;
   }
@@ -41,7 +41,7 @@ export class Run {
   snapshot() {
     return { tally: structuredClone(this.tally), tier: this.tier, wave: this.wave, mana: this.mana, hp: this.hp, kills: this.kills, usedPhoenix: this.usedPhoenix, auto: this.auto,
       lv: { ...this.lv }, earn: { ...this.earn }, jobs: { ...this.jobs }, lost: this.lost, timers: { ...this.timers }, recruits: this.recruits, fell: { ...this.fell }, inside: { ...this.inside }, folk: this.folk.map(f => ({ job: f.job, wound: 1 - f.hp / this.S.grit })), plan: this.plan.map(p => ({ ...p })), drops: [...this.drops, ...this.folk.filter(f => f.load).map(f => ({ x: f.x, y: f.y, v: f.load }))].map(({ x, y, v }) => ({ x, y, v })),
-      grid: this.grid.filter(Boolean).map(b => ({ c: b.c, type: b.type, lvl: b.lvl, prog: b.prog, hp: b.max ? b.hp / b.max : 1 })) };
+      grid: this.grid.filter(Boolean).map(b => ({ c: b.c, type: b.type, evo: b.evo, lvl: b.lvl, prog: b.prog, hp: b.max ? b.hp / b.max : 1 })) };
   }
 
   emit(e) { if (!this.cfg.quiet) this.fx.push(e); }
@@ -61,12 +61,13 @@ export class Run {
     S.range *= 1 + this.card('glass');
     S.multi += this.card('volley');
     let shrine = 0;
-    for (const b of this.grid) if (b?.type === 'shrine' && b.prog >= 1) shrine += D.shrineBonus(b.lvl, this.cfg.towers.shrine || 0);
+    for (const b of this.grid) if (b?.type === 'shrine' && b.prog >= 1) shrine += D.shrineBonus(b.lvl, this.cfg.towers.shrine || 0) * (b.B.income || 1);
+    this.banners = this.grid.filter(b => b?.type === 'banner' && b.prog >= 1);
     S.manaMult = S.manaKill * (1 + this.card('tome')) * (1 + shrine);
     S.goldMult = S.goldKill * (1 + this.card('sack')) * (1 + shrine) * D.tierGold(this.tier);
     this.S = S;
     if (old && S.health > old) this.hp += S.health - old; // buying health also heals by the amount gained
-    for (const b of this.grid) if (b?.max) { const m = this.maxHp(b.type); b.hp *= m / b.max; b.max = m; }
+    for (const b of this.grid) if (b?.max) { const m = this.maxHp(b.type, b.evo); b.hp *= m / b.max; b.max = m; }
     this.staff();
   }
 
@@ -79,8 +80,8 @@ export class Run {
   }
 
   // --- building -------------------------------------------------------------
-  maxHp(type) { return (D.BUILD[type].hp || 0) * this.S.masonry * D.shopPower(this.cfg.towers[type] || 0); }
-  make(c, type) { const B = D.BUILD[type], max = this.maxHp(type); return { c, type, B, ...D.cellPos(c), lvl: 1, prog: 0, max, hp: max * 0.3, t: 0, tick: 0 }; }
+  maxHp(type, evo) { return (D.BUILD[type].hp || 0) * (evo ? D.EVOLVE_HP : 1) * this.S.masonry * D.shopPower(this.cfg.towers[type] || 0); }
+  make(c, type, evo = false) { const B = D.formOf(type, evo), max = this.maxHp(type, evo); return { c, type, evo, B, ...D.cellPos(c), lvl: 1, prog: 0, max, hp: max * 0.3, t: 0, tick: 0 }; }
   count(f) { return this.grid.filter(b => b && f(b)).length; }
   solid(c) { return this.grid[c] && this.grid[c].B.kind !== 'trap'; }
   unlocked(type) { const l = D.BUILD[type].lock; return !l || this.cfg.unlocks.has(l); }
@@ -111,7 +112,15 @@ export class Run {
     if (!b || b.B.kind !== 'tower' || b.lvl >= D.TOWER_MAX || this.mana < D.upgradeCost(b.type, b.lvl)) return false;
     this.mana -= D.upgradeCost(b.type, b.lvl); b.lvl++; this.recalc(); this.emit({ k: 'build', x: b.x, y: b.y }); return true;
   }
-  refund(c) { const b = this.grid[c]; let v = b.B.build; for (let l = 1; l < b.lvl; l++) v += D.upgradeCost(b.type, l); return Math.floor(v * 0.5); }
+  knows(type) { return !!D.EVOLVE[type] && this.cfg.unlocks.has('evo-' + type); }
+  canEvolve(b) { return !!b && b.prog >= 1 && !b.evo && this.knows(b.type) && b.lvl >= D.EVOLVE_LV && this.mana >= D.evolveCost(b.type); }
+  evolve(c) {
+    const b = this.grid[c]; if (!this.canEvolve(b)) return false;
+    this.mana -= D.evolveCost(b.type); Object.assign(b, { evo: true, B: D.EVOLVE[b.type], t: 0, tick: 0 }); this.recalc();
+    this.emit({ k: 'evolve', x: b.x, y: b.y, name: b.B.name }); return true;
+  }
+  haste(p) { let h = 0; for (const b of this.banners) if (b !== p && dist(b, p) < b.B.range) h = Math.max(h, D.bannerHaste(b.lvl, this.cfg.towers.banner || 0)); return 1 + h; } // two banners do not add up
+  refund(c) { const b = this.grid[c]; let v = b.B.build; for (let l = 1; l < b.lvl; l++) v += D.upgradeCost(b.type, l); if (b.evo) v += D.evolveCost(b.type); return Math.floor(v * 0.5); }
   remove(c) {
     this.plan = this.plan.filter(p => p.c !== c);
     if (this.grid[c]) { this.mana += this.refund(c); this.grid[c] = null; this.dirty = true; this.recalc(); }
@@ -230,7 +239,7 @@ export class Run {
           for (let i = 0; i < 12; i++) { const e = this.nearest(posts[i], 260)[0], q = (e ? dist(e, posts[i]) : 300 + i) + (used.has(i) ? 45 : 0) + dist(f, posts[i]) * 0.3; if (q < bs) { bs = q; f.post = i; } }
         }
         const p = posts[f.post], there = this.walk(f, p.x + (f.n % 3 - 1) * 3, p.y, dt);
-        f.t -= dt;
+        f.t -= dt * this.haste(f);
         if (f.t <= 0 && there) {
           const e = this.nearest(f, D.BOW_RANGE)[0];
           f.aim = !!e; if (e) { f.t = 1; turn(f, e.x - f.x, e.y - f.y); this.shots.push({ k: 'bow', x: f.x, y: f.y - 8, e, spd: 260, dmg: this.S.damage * this.S.drill }); }
@@ -267,7 +276,7 @@ export class Run {
   settled() { return !this.drops.length && !this.folk.some(f => f.load) && !this.grid.some(b => b && (b.prog < 1 || b.hp < b.max * 0.97)); }
   endWave() {
     const S = this.S;
-    this.wave++; this.calm = true; this.calmT = 0; this.newWave = true; this.vortex = null;
+    this.wave++; this.calm = true; this.calmT = 0; this.newWave = true; this.vortex = null; this.fires = [];
     this.mana += S.manaWave * (1 + this.card('tome')) + Math.min(this.mana * S.interest, 500 * this.tier);
     this.gold(S.goldWave);
     for (let i = 0; i < D.FREE_RETURN && this.lost; i++) { this.bringBack(); this.tally.back = (this.tally.back || 0) + 1; this.emit({ k: 'back' }); } // so losing everyone is never the end
@@ -323,7 +332,7 @@ export class Run {
   note(k, id, v) { const t = this.tally[k]; t[id] = (t[id] || 0) + v; }
   hit(e, dmg, by, crit) { // by: what dealt it, for the recap
     if (e.dead) return;
-    if (e.poisonT > 0) dmg *= 1.15;
+    if (e.poisonT > 0) dmg *= 1 + (e.weak || D.WEAKEN);
     this.note('dealt', by, Math.min(dmg, e.hp));
     e.hp -= dmg; e.flash = 0.1;
     this.emit({ k: 'dmg', x: e.x, y: e.y - e.E.r, v: dmg, crit });
@@ -331,6 +340,8 @@ export class Run {
   }
   kill(e) {
     e.dead = true; this.kills++; this.note('slain', e.type, 1);
+    if (e.frozen > 0 && e.shatter) { this.emit({ k: 'shatter', x: e.x, y: e.y }); this.splash(e.x, e.y, 40, e.shatter, 'winterheart'); }
+    if (e.poisonT > 0 && e.plague) for (const o of this.nearest(e, 70, 3)) { this.infect(o, Math.max(o.poisonT > 0 ? o.poison : 0, e.poison * e.plague.spread), e.plague); this.emit({ k: 'splat', x0: e.x, y0: e.y, x: o.x, y: o.y }); }
     const v = e.E.mana * D.waveMana(e.wave) * this.S.manaMult, near = this.drops.find(d => !d.by && Math.abs(d.x - e.x) < 22 && Math.abs(d.y - e.y) < 22);
     if (near) near.v += v; else this.drops.push({ x: e.x, y: e.y + 6, v });
     const gold = this.gold(e.E.gold * (1 + e.wave * 0.02));
@@ -340,6 +351,11 @@ export class Run {
       this.emit({ k: 'loot', x: e.x, y: e.y - 14, img: 'gem' });
     }
     this.emit({ k: 'die', x: e.x, y: e.y, type: e.type, gold, flip: e.flip, dir: e.dir });
+  }
+  infect(o, v, F) { o.poison = v; o.poisonT = 4; if (F) { o.plague = F; o.weak = F.weak; } }
+  shove(e, from, far) { // thrown back, but never through a wall
+    const d = dist(e, from) || 1, k = (e.E.boss ? 0.25 : 1) * far, x = e.x + (e.x - from.x) / d * k, y = e.y + (e.y - from.y) / d * k, c = D.cellAt(x, y);
+    if (c < 0 || !this.solid(c)) { e.x = x; e.y = y; }
   }
   gold(v) {
     v *= this.S.goldMult * (this.goldenT > 0 ? this.weapon('golden', 'power') : 1);
@@ -377,11 +393,11 @@ export class Run {
     return best;
   }
   splash(x, y, r, dmg, by) { for (const e of this.enemies) if (!e.dead && dist(e, { x, y }) < r + e.E.r * 0.5) this.hit(e, dmg, by); }
-  chain(from, first, n, dmg, by) {
+  chain(from, first, n, dmg, by, leap = 60, stun = 0) {
     const seen = new Set(), pts = [{ x: from.x, y: from.y }]; let e = first;
     while (e && n-- > 0) {
-      seen.add(e); pts.push({ x: e.x, y: e.y }); this.hit(e, dmg, by);
-      e = this.nearest(e, 60, 1, seen)[0];
+      seen.add(e); pts.push({ x: e.x, y: e.y }); this.hit(e, dmg, by); if (stun) e.stun = stun;
+      e = this.nearest(e, leap, 1, seen)[0];
     }
     this.emit({ k: 'zap', pts });
   }
@@ -444,11 +460,16 @@ export class Run {
         if (n) p.e = n; else p.done = true;
       } else if (p.k === 'spear') {
         p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt;
-        for (const e of this.enemies) if (!e.dead && !p.seen.has(e) && dist(e, p) < e.E.r + 4) { p.seen.add(e); this.hit(e, p.dmg, 'ballista'); }
+        for (const e of this.enemies) if (!e.dead && !p.seen.has(e) && dist(e, p) < e.E.r + 4) { p.seen.add(e); this.hit(e, p.dmg * (p.giant && e.E.smash ? p.giant : 1), p.by); if (p.push && !e.dead) this.shove(e, WIZ, p.push); }
         if (p.life <= 0) p.done = true;
       } else if (p.k === 'shell' || p.k === 'meteor') {
         p.t += dt;
-        if (p.t >= p.dur) { p.done = true; this.splash(p.tx, p.ty, p.r, p.dmg, p.k === 'meteor' ? 'meteor' : p.fire ? 'fireball' : 'bombard'); this.emit({ k: 'boom', x: p.tx, y: p.ty, r: p.r }); }
+        if (p.t >= p.dur) { p.done = true; this.splash(p.tx, p.ty, p.r, p.dmg, p.k === 'meteor' ? 'meteor' : p.fire ? 'fireball' : p.by); if (p.burn) this.fires.push({ x: p.tx, y: p.ty, r: p.r * 0.85, t: p.burnT, tick: 0.5, dmg: p.burn, by: p.by }); this.emit({ k: 'boom', x: p.tx, y: p.ty, r: p.r }); }
+      } else if (p.k === 'dragon') { // out over the crowd in a loop and home again
+        p.t += dt; const u = Math.min(1, p.t / p.dur), o = Math.sin(u * Math.PI), q = Math.sin(u * Math.PI * 2) * 34, x = p.x0 + p.dx * o - p.dy / p.d * q, y = p.y0 + p.dy * o + p.dx / p.d * q;
+        if (Math.abs(x - p.x) > 0.3) p.flip = x < p.x; p.x = x; p.y = y; p.hot = u > 0.22 && u < 0.78;
+        if (p.hot && (p.tick -= dt) <= 0) { p.tick = 0.16; this.splash(x, y + 14, 38, p.dmg, 'roost'); }
+        if (u >= 1) p.done = true;
       } else if (p.k === 'arrow') {
         const d = dist(p, p.to), m = 170 * dt;
         p.a = Math.atan2(p.to.y - p.y, p.to.x - p.x);
@@ -473,7 +494,9 @@ export class Run {
   march(e, dt) {
     const E = e.E;
     e.flash -= dt; if (e.lunge > 0) e.lunge -= dt;
-    if (e.poisonT > 0) { e.poisonT -= dt; this.note('dealt', 'cauldron', Math.min(e.poison * dt, e.hp)); e.hp -= e.poison * dt; if (e.hp <= 0) { this.kill(e); return; } }
+    if (e.poisonT > 0) { e.poisonT -= dt; this.note('dealt', e.plague ? 'plague' : 'cauldron', Math.min(e.poison * dt, e.hp)); e.hp -= e.poison * dt; if (e.hp <= 0) { this.kill(e); return; } }
+    if (e.poisonT <= 0) e.plague = e.weak = null;
+    if (e.stun > 0) { e.stun -= dt; if (!E.boss) return; }
     if (e.frozen > 0) { e.frozen -= dt; if (!E.boss) return; e.slow = Math.max(e.slow, 0.5); }
     const v = this.vortex;
     if (v && dist(e, v) < v.r + E.r) {
@@ -528,30 +551,38 @@ export class Run {
 
   tower(b, dt) {
     const B = b.B, shop = this.cfg.towers[b.type] || 0;
-    if (B.kind === 'wall' || b.type === 'shrine') return;
+    if (B.kind === 'wall' || B.kind === 'tower' && !B.mult) return;
     if (B.kind === 'trap') {
       if ((b.tick -= dt) > 0) return;
       b.tick = 0.5; const d = this.S.damage * B.mult * 0.5 * D.shopPower(shop);
       for (const e of this.enemies) if (!e.dead && D.cellAt(e.x, e.y) === b.c) this.hit(e, d, b.type);
       return;
     }
-    const dmg = this.S.damage * B.mult * D.towerPower(b.lvl, shop);
-    if (b.type === 'frost') { const sl = D.frostSlow(b.lvl, shop); for (const e of this.enemies) if (dist(e, b) < B.range) e.slow = Math.max(e.slow, sl); }
+    const dmg = this.S.damage * B.mult * D.towerPower(b.lvl, shop), by = b.evo ? B.img : b.type; dt *= this.haste(b);
+    if (b.type === 'frost') { const sl = D.frostSlow(b.lvl, shop); for (const e of this.enemies) if (dist(e, b) < B.range) e.slow = Math.max(e.slow, sl);
+      if (B.freeze && (b.tick -= dt) <= 0 && this.nearest(b, B.range)[0]) { b.tick = B.every; for (const e of this.enemies) if (!e.dead && dist(e, b) < B.range) { e.frozen = Math.max(e.frozen || 0, B.freeze); e.shatter = dmg * B.shatter; } this.emit({ k: 'freeze', x: b.x, y: b.y, r: B.range }); } }
     if ((b.t -= dt) > 0) return;
     const e = this.nearest(b, B.range)[0];
     if (!e) { b.t = 0; return; }
     b.t = B.cd; b.kick = 0.15;
     if (b.type === 'ballista') {
       const a = Math.atan2(e.y - b.y + 10, e.x - b.x);
-      this.shots.push({ k: 'spear', x: b.x, y: b.y - 10, vx: Math.cos(a) * 300, vy: Math.sin(a) * 300, a, life: 0.6, dmg, seen: new Set() });
+      this.shots.push({ k: 'spear', x: b.x, y: b.y - 10, vx: Math.cos(a) * 300, vy: Math.sin(a) * 300, a, life: b.evo ? 0.75 : 0.6, dmg, by, giant: B.giant, push: B.push, seen: new Set() });
     } else if (b.type === 'frost') {
-      this.splash(b.x, b.y, B.range, dmg, 'frost'); this.emit({ k: 'frost', x: b.x, y: b.y, r: B.range });
+      this.splash(b.x, b.y, B.range, dmg, by); this.emit({ k: 'frost', x: b.x, y: b.y, r: B.range });
     } else if (b.type === 'bombard') {
       const c = this.crowd(b, B.range) || e;
-      this.shots.push({ k: 'shell', x: b.x, y: b.y - 12, tx: c.x, ty: c.y, t: 0, dur: 0.6, r: 36, dmg });
+      this.shots.push({ k: 'shell', x: b.x, y: b.y - 12, tx: c.x, ty: c.y, t: 0, dur: 0.6, r: B.blast || 36, dmg, by, burn: dmg * (B.fire || 0), burnT: B.fireT });
     } else if (b.type === 'cauldron') {
-      for (const o of this.nearest(b, B.range, 4)) { o.poison = dmg; o.poisonT = 4; this.emit({ k: 'splat', x0: b.x, y0: b.y - 12, x: o.x, y: o.y }); }
-    } else if (b.type === 'obelisk') this.chain({ x: b.x, y: b.y - 18 }, e, 4, dmg, 'obelisk');
+      for (const o of this.nearest(b, B.range, B.targets || 4)) { const v = o.poisonT > 0 ? o.poison : 0; this.infect(o, B.stacks ? Math.max(v, Math.min(v + dmg, dmg * B.stacks)) : Math.max(v, dmg), b.evo && B); this.emit({ k: 'splat', x0: b.x, y0: b.y - 12, x: o.x, y: o.y }); }
+    } else if (b.type === 'obelisk') this.chain({ x: b.x, y: b.y - (b.evo ? 38 : 18) }, e, B.leaps || 4, dmg * (B.pair && this.count(o => o.type === 'obelisk' && o.prog >= 1) > 1 ? 1 + B.pair : 1), by, B.leap, B.stun);
+    else if (b.type === 'shrine') {
+      const c = this.crowd(b, B.range) || e, dx = (c.x - b.x) * 1.15, dy = (c.y - b.y) * 1.15;
+      this.shots.push({ k: 'dragon', c: b.c, x: b.x, y: b.y - 24, x0: b.x, y0: b.y - 24, dx, dy, d: Math.hypot(dx, dy) || 1, t: 0, dur: 3, tick: 0, dmg }); this.emit({ k: 'roar' });
+    } else if (b.type === 'colossus') {
+      b.slam = 0.45; this.emit({ k: 'slam', x: b.x, y: b.y + 10, r: B.range });
+      for (const o of this.enemies) if (!o.dead && dist(o, b) < B.range + o.E.r) { this.hit(o, dmg, by); if (!o.dead) { o.stun = 0.5; this.shove(o, WIZ, 14); } }
+    }
   }
 
   // --- the wizard's specials ---
@@ -582,6 +613,8 @@ export class Run {
   weapons(dt) {
     if (this.goldenT > 0) this.goldenT -= dt;
     if (this.wardT > 0) this.wardT -= dt;
+    for (const f of this.fires) { f.t -= dt; if ((f.tick -= dt) <= 0) { f.tick = 0.5; this.splash(f.x, f.y, f.r, f.dmg * 0.5, f.by); } }
+    if (this.fires.length) this.fires = this.fires.filter(f => f.t > 0);
     const v = this.vortex;
     if (v) {
       v.t -= dt; v.tick -= dt;

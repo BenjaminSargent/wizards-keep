@@ -2,14 +2,14 @@
 import * as D from './data.js';
 import { ANIMS } from './anims.js';
 
-const names = [...D.KEEPS.map(k => k.img), 'pine', 'rock', 'ballista', 'fireball', 'frost', 'bombard', 'cauldron', 'shrine', 'obelisk', 'spikes', 'wizard',
+const names = [...D.KEEPS.map(k => k.img), 'pine', 'rock', 'ballista', 'fireball', 'frost', 'bombard', 'cauldron', 'shrine', 'obelisk', 'spikes', 'wizard', 'banner', 'colossus', 'colossus2', 'dragon', 'dragon2', ...Object.values(D.EVOLVE).map(f => f.img),
   'meteor', 'gold', 'gem', 'rune', 'supply'];
 export const img = {};
 const sheets = {}; // the characters' walk and attack frames, built by tools/build_anims.py
 const load = (into, n, src) => new Promise(ok => { const i = into[n] = new Image(); i.onload = i.onerror = ok; i.src = src; });
 export const loadArt = () => Promise.all([...names.map(n => load(img, n, `assets/${n}.png`)), ...Object.keys(ANIMS).map(n => load(sheets, n, `assets/anim/${n}.png`))]);
 // Coloured copies for frozen, hit, poisoned and slowed. Made once each: Safari has no canvas filters.
-const TINTS = { ice: '#a6e2ff90', hit: '#ffffff90', poison: '#6fdc3c48', slow: '#7fb4e048' }, tinted = {};
+const TINTS = { ice: '#a6e2ff90', hit: '#ffffff90', poison: '#6fdc3c48', shock: '#ffe66a80', slow: '#7fb4e048' }, tinted = {};
 function sheet(n, tint) {
   if (!tint) return sheets[n];
   return tinted[n + tint] ||= (() => {
@@ -52,7 +52,7 @@ function wallArt(kind) {
 }
 export const walls = {};
 for (const k of ['palisade', 'timber', 'stone', 'runewall']) walls[k] = wallArt(k);
-export const icon = t => walls[t] ? walls[t].toDataURL() : `assets/${D.BUILD[t].img}.png`;
+export const icon = (t, evo) => walls[t] ? walls[t].toDataURL() : `assets/${D.formOf(t, evo).img}.png`;
 
 // A wall is drawn as separate logs or stones standing along its curve, so rings look round from every side.
 const CUTS = { palisade: [[0, 6], [6, 7], [13, 6], [19, 7], [26, 6]], stone: [[0, 11], [11, 11], [22, 10]] };
@@ -91,7 +91,8 @@ const scenery = (() => {
   return out;
 })();
 
-const GLOW = { fireball: '#ff8a2b', nova: '#8fdcff', ward: '#ffe08a', meteor: '#ff5a3c', vortex: '#b57bff', golden: '#ffd13c' }; // each special's colour at the crystal
+const GLOW = { fireball: '#ff8a2b', nova: '#8fdcff', ward: '#ffe08a', meteor: '#ff5a3c', vortex: '#b57bff', golden: '#ffd13c' };
+const AURA = { frost: '#8fdcff', obelisk: '#7fb0ff', cauldron: '#8fe04a', bombard: '#ff8a2b', ballista: '#ffd36c', shrine: '#ffd13c' }; // the glow around an evolved tower's foot // each special's colour at the crystal
 export class View {
   constructor(canvas) {
     this.cv = canvas; this.g = canvas.getContext('2d'); this.fx = []; this.shake = 0; this.t = 0; this.ground = groundArt();
@@ -116,6 +117,10 @@ export class View {
       else if (e.k === 'nova') this.fx.push({ ...e, t: 0, d: 0.8, spin: Math.random() * 6 });
       else if (e.k === 'zap') { this.fx.push({ ...e, t: 0, d: 0.18 }); sound('zap'); }
       else if (e.k === 'frost') this.fx.push({ ...e, t: 0, d: 0.5 });
+      else if (e.k === 'freeze') { this.fx.push({ ...e, t: 0, d: 0.6 }); sound('zap'); }
+      else if (e.k === 'shatter') { this.burst(e.x, e.y, 9, '#c9f1ff'); sound('crumble'); }
+      else if (e.k === 'slam') { this.fx.push({ ...e, t: 0, d: 0.4 }); this.burst(e.x, e.y, 10, '#c9b48a'); this.shake = Math.max(this.shake, 3); sound('boom'); }
+      else if (e.k === 'evolve') { for (const c of ['#ffd36c', '#fff', '#c79bff']) this.burst(e.x, e.y - 8, 14, c); this.fx.push({ k: 'bloom', x: e.x, y: e.y - 8, t: 0, d: 1 }); this.fx.push({ k: 'num', x: e.x, y: e.y - 34, t: 0, d: 2, s: e.name + '!', crit: true }); this.shake = 4; sound('loot'); sound('cast'); }
       else if (e.k === 'splat') this.fx.push({ ...e, t: 0, d: 0.35 });
       else if (e.k === 'slain') { this.fx.push({ ...e, t: 0, d: 0.9 }); this.burst(e.x, e.y, 10, '#b3261e'); this.fx.push({ k: 'num', x: e.x, y: e.y - 16, t: 0, d: 1.6, s: 'Slain!', crit: true }); sound('slain'); }
       else if (e.k === 'ouch') { this.burst(e.x, e.y - 4, 2, '#b3261e'); sound('ouch'); }
@@ -167,18 +172,22 @@ export class View {
   }
   building(b, run) {
     const x = b.x + (b.shake > 0 ? Math.sin(this.t * 90) * 1.5 : 0), foot = b.y + 16, done = b.prog >= 1, g = this.g;
-    const im = img[b.B.img];
-    if (b.B.kind === 'tower' && done) this.shadow(x, foot - 2, 15);
+    const im = img[b.type === 'colossus' && b.slam > 0 ? 'colossus2' : b.B.img];
+    if (b.B.kind === 'tower' && done) this.shadow(x, foot - 2, b.evo || b.type === 'colossus' ? 21 : 15);
+    if (b.evo) this.glow(x, foot - 8, 26 + Math.sin(this.t * 3 + b.c) * 2, AURA[b.type], 0.28);
     if (!done) {
       const h = im.height * b.prog;
       this.sprite(im, x, foot, { a: 0.25 });
-      g.save(); g.beginPath(); g.rect(x - 20, foot - h, 40, h); g.clip(); this.sprite(im, x, foot); g.restore();
+      g.save(); g.beginPath(); g.rect(x - im.width / 2, foot - h, im.width, h); g.clip(); this.sprite(im, x, foot); g.restore();
       this.bar(b.x, foot - 2, 24, b.prog, '#f2c14e'); return;
     }
     this.sprite(im, x, foot, { sy: b.kick > 0 ? 0.88 : 1, sx: b.kick > 0 ? 1.08 : 1 });
+    if (b.type === 'shrine' && b.evo && !run.shots.some(p => p.k === 'dragon' && p.c === b.c)) this.dragon(x, foot - 32, 34, false, 0); // home on its nest
+    if (run.canEvolve(b)) { const y = foot - im.height - 6 + Math.sin(this.t * 5) * 2; g.fillStyle = '#000'; g.beginPath(); g.moveTo(b.x, y - 9); g.lineTo(b.x + 8, y + 1); g.lineTo(b.x - 8, y + 1); g.fill(); g.fillStyle = '#ffd36c'; g.beginPath(); g.moveTo(b.x, y - 7); g.lineTo(b.x + 5.5, y); g.lineTo(b.x - 5.5, y); g.fill(); }
     if (b.max && b.hp < b.max * 0.99) this.bar(b.x, foot - 3, 24, b.hp / b.max, b.hp > b.max * 0.4 ? '#74b85a' : '#d8504a');
     if (b.B.kind === 'tower' && b.lvl > 1) this.text('Lv' + b.lvl, b.x, foot + 4, 7, '#ffe9a8');
   }
+  dragon(x, y, w, flip, flap) { const g = this.g, im = img[flap ? 'dragon2' : 'dragon']; g.save(); g.translate(x, y); if (flip) g.scale(-1, 1); g.drawImage(im, -w / 2, -w / 2, w, w * im.height / im.width); g.restore(); }
   text(s, x, y, size, col, a = 1) { const g = this.g; g.globalAlpha = a; g.font = `800 ${size}px "Avenir Next",system-ui`; g.textAlign = 'center'; g.lineWidth = 2; g.strokeStyle = '#000'; g.strokeText(s, x, y); g.fillStyle = col; g.fillText(s, x, y); g.globalAlpha = 1; }
 
   draw(run, dt) {
@@ -215,9 +224,13 @@ export class View {
 
     if (run.vortex) { const v = run.vortex, a = Math.min(1, (this.t - (v.born ??= this.t)) * 3); for (let i = 0; i < 4; i++) { g.strokeStyle = ['#8c62c9', '#c79bff', '#5a35a0', '#e9d5ff'][i]; g.lineWidth = 3 - i * 0.5; g.globalAlpha = 0.7 * a; g.beginPath(); g.ellipse(v.x, v.y, v.r * a * (1 - i * 0.22), v.r * a * 0.7 * (1 - i * 0.22), 0, this.t * (4 + i) + i, this.t * (4 + i) + i + 4.5); g.stroke(); } g.globalAlpha = 1; }
 
+    for (const f of run.fires) { // burning ground
+      const a = Math.min(1, f.t), R = i => { const v = Math.sin(i * 127.1 + f.x) * 43758.5; return v - Math.floor(v); }; g.globalAlpha = 0.35 * a; g.fillStyle = '#3a1a0c'; g.beginPath(); g.ellipse(f.x, f.y, f.r, f.r * 0.8, 0, 0, 7); g.fill();
+      for (let i = 0; i < 12; i++) { const q = R(i) * 6.3, d = Math.sqrt(R(i + 40)) * f.r * 0.9, h = (6 + R(i + 80) * 7) * (0.7 + 0.3 * Math.sin(this.t * 14 + i * 2)), x = f.x + Math.cos(q) * d, y = f.y + Math.sin(q) * d * 0.8; g.globalAlpha = 0.85 * a; for (const [k, c] of [[1, '#d8501e'], [0.55, '#ffc24a']]) { g.fillStyle = c; g.beginPath(); g.moveTo(x - 3.5 * k, y); g.lineTo(x, y - h * k); g.lineTo(x + 3.5 * k, y); g.fill(); } } g.globalAlpha = 1;
+    }
     // everything that stands on the ground, back to front
     const items = [];
-    for (const b of run.grid) if (b) { if (b.kick > 0) b.kick -= dt; 
+    for (const b of run.grid) if (b) { if (b.kick > 0) b.kick -= dt; if (b.slam > 0) b.slam -= dt;
       if (b.B.kind !== 'wall') { items.push([b.B.kind === 'trap' ? b.y - 20 : b.y + 15, () => this.building(b, run)]); continue; }
       const dx = b.shake > 0 ? Math.sin(this.t * 90) * 1.5 : 0, ps = wallPosts(b.type, b.c); if (b.prog < 1) this.wall(b.type, b.c, 0.25);
       for (const p of ps) items.push([p.y + 8, () => this.post(b.type, p, Math.max(0.05, b.prog), dx)]);
@@ -249,7 +262,7 @@ export class View {
     const col = hitting ? swing(e.busy ? e.t : 9, e.lunge) : walkCol(n, e.ph);
     const push = hitting && e.lunge > 0 ? Math.sin(e.lunge / D.FOLLOW * Math.PI) * (n === 'wolf' || n === 'ram' ? 5 : 2) : 0; // lean into the blow
     this.shadow(e.x, foot, e.E.r);
-    this.actor(n, e.dir, hitting, col, e.x + (e.dir === 1 ? (e.flip ? -push : push) : 0), foot + (e.dir === 0 ? push : e.dir === 2 ? -push : 0), { flip: e.flip, tint: e.frozen > 0 ? 'ice' : e.flash > 0 ? 'hit' : e.poisonT > 0 ? 'poison' : e.slow > 0.1 ? 'slow' : null });
+    this.actor(n, e.dir, hitting, col, e.x + (e.dir === 1 ? (e.flip ? -push : push) : 0), foot + (e.dir === 0 ? push : e.dir === 2 ? -push : 0), { flip: e.flip, tint: e.frozen > 0 ? 'ice' : e.stun > 0 ? 'shock' : e.flash > 0 ? 'hit' : e.poisonT > 0 ? 'poison' : e.slow > 0.1 ? 'slow' : null });
     if (e.hp < e.max) this.bar(e.x, foot - ANIMS[n].tall - 5, e.E.boss ? 44 : e.E.r * 1.7, e.hp / e.max, '#d8504a');
   }
   person(f) {
@@ -284,14 +297,19 @@ export class View {
     if (p.k === 'bolt') { g.translate(p.x, p.y); g.rotate(p.a || -1.5); g.fillStyle = p.crit ? '#ffd36c' : '#6cc4f5'; g.fillRect(-9, -1.5, 9, 3); g.fillStyle = '#fff'; g.fillRect(-2, -2, 5, 4); }
     else if (p.k === 'bow') { g.translate(p.x, p.y); g.rotate(p.a || 0); g.fillStyle = '#e8dcc0'; g.fillRect(-5, -0.5, 9, 1); }
     else if (p.k === 'arrow') { g.translate(p.x, p.y); g.rotate(p.a || 0); g.fillStyle = '#c03a2b'; g.fillRect(-5, -0.5, 9, 1.4); }
-    else if (p.k === 'spear') { g.translate(p.x, p.y); g.rotate(p.a); g.fillStyle = '#2a1a10'; g.fillRect(-10, -1.5, 18, 3); g.fillStyle = '#dfe6ee'; g.fillRect(6, -2, 5, 4); }
+    else if (p.k === 'spear') { g.translate(p.x, p.y); g.rotate(p.a); if (p.giant) { g.scale(1.8, 1.8); g.fillStyle = '#ffd36c66'; g.fillRect(-26, -1, 18, 2); } g.fillStyle = '#2a1a10'; g.fillRect(-10, -1.5, 18, 3); g.fillStyle = '#dfe6ee'; g.fillRect(6, -2, 5, 4); }
     else if (p.k === 'shell' && p.fire || p.k === 'meteor' && p.t > 0) { // both leave the crystal: a fireball straight at its target, meteors up and over
       const fire = p.fire, at = u => { const v = 1 - u, cx = p.x + (p.tx - p.x) * 0.45, cy = Math.min(p.y, p.ty) - 190; return fire ? [p.x + (p.tx - p.x) * u, p.y + (p.ty - p.y) * u - Math.sin(u * Math.PI) * 14] : [v * v * p.x + 2 * v * u * cx + u * u * p.tx, v * v * p.y + 2 * v * u * cy + u * u * p.ty]; };
       const f = p.t / p.dur, [x, y] = at(f), z = (fire ? 34 : 36) * Math.min(1, 0.45 + f * 1.4);
       if (!fire) { g.fillStyle = '#0005'; g.beginPath(); g.ellipse(p.tx, p.ty, p.r * 0.5 * f, p.r * 0.25 * f, 0, 0, 7); g.fill(); }
       for (let i = 9; i > 0; i--) { const u = f - i * 0.028; if (u < 0) continue; const [a, b] = at(u); g.globalAlpha = 0.75 - i * 0.07; g.fillStyle = i < 3 ? '#fff0a8' : i < 6 ? '#ff9a3c' : '#c8402a'; g.beginPath(); g.arc(a + Math.sin(i * 9 + this.t * 30) * 1.5, b, z * 0.32 * (1 - i / 12), 0, 7); g.fill(); } g.globalAlpha = 1;
       g.drawImage(fire ? img.fireball : img.meteor, x - z / 2, y - z / 2, z, z); }
-    else if (p.k === 'shell') { const f = p.t / p.dur; g.fillStyle = '#17151f'; g.beginPath(); g.arc(p.x + (p.tx - p.x) * f, p.y + (p.ty - p.y) * f - Math.sin(f * Math.PI) * 40, 3.5, 0, 7); g.fill(); }
+    else if (p.k === 'dragon') {
+      const s = p.flip ? -1 : 1; g.fillStyle = '#0004'; g.beginPath(); g.ellipse(p.x, p.y + 34, 16, 6, 0, 0, 7); g.fill();
+      if (p.hot) for (let i = 0; i < 12; i++) { const u = (this.t * 3 + i / 12) % 1; g.globalAlpha = (1 - u) * 0.85; g.fillStyle = u < 0.3 ? '#fff0a8' : u < 0.65 ? '#ff9a3c' : '#c8402a'; g.beginPath(); g.arc(p.x + s * (18 + u * 16) + Math.sin(i * 7) * u * 9, p.y - 4 + u * 26, 2.5 + u * 7, 0, 7); g.fill(); } g.globalAlpha = 1;
+      this.dragon(p.x, p.y, 54, p.flip, Math.floor(this.t * 7) % 2);
+    }
+    else if (p.k === 'shell') { const f = p.t / p.dur; if (p.burn) { g.fillStyle = '#ff8a2b99'; g.beginPath(); g.arc(p.x + (p.tx - p.x) * f, p.y + (p.ty - p.y) * f - Math.sin(f * Math.PI) * 40, 7, 0, 7); g.fill(); } g.fillStyle = '#17151f'; g.beginPath(); g.arc(p.x + (p.tx - p.x) * f, p.y + (p.ty - p.y) * f - Math.sin(f * Math.PI) * 40, 3.5, 0, 7); g.fill(); }
     g.restore();
   }
   effects(dt) {
@@ -304,6 +322,9 @@ export class View {
       else if (f.k === 'slain') this.actor(D.JOBS[f.job].img, f.dir || 0, true, 0, f.x, f.y + 7, { flip: f.flip, rot: -Math.min(1, u * 4) * 1.5, a: 1 - u * u });
       else if (f.k === 'boom') { g.globalAlpha = (1 - u) * 0.75; g.fillStyle = u < 0.3 ? '#fff3c4' : '#ff8a2b'; g.beginPath(); g.arc(f.x, f.y, f.r * (0.4 + u * 0.6), 0, 7); g.fill(); g.globalAlpha = 1; }
       else if (f.k === 'frost') { g.globalAlpha = (1 - u) * 0.45; g.strokeStyle = '#a8e6ff'; g.lineWidth = 3; g.beginPath(); g.arc(f.x, f.y, f.r * u, 0, 7); g.stroke(); g.globalAlpha = 1; }
+      else if (f.k === 'freeze') { g.globalAlpha = (1 - u) * 0.4; g.fillStyle = '#c9f1ff'; g.beginPath(); g.arc(f.x, f.y, f.r * Math.sqrt(u), 0, 7); g.fill(); g.globalAlpha = 1 - u; g.strokeStyle = '#fff'; g.lineWidth = 2; g.stroke(); g.globalAlpha = 1; }
+      else if (f.k === 'slam') { g.globalAlpha = (1 - u) * 0.8; g.strokeStyle = '#b98cff'; g.lineWidth = 5 * (1 - u) + 1; g.beginPath(); g.ellipse(f.x, f.y, f.r * u, f.r * u * 0.8, 0, 0, 7); g.stroke(); g.globalAlpha = 1; }
+      else if (f.k === 'bloom') { this.glow(f.x, f.y, 20 + 50 * u, '#ffd36c', 1 - u); this.rays(f.x, f.y, 30 + u * 60, 10, u * 2, '#ffe9a8', (1 - u) * 0.6); }
       else if (f.k === 'flare') { const p = this.tip; this.glow(p.x, p.y, 14 + 46 * Math.sin(Math.min(1, u * 1.6) * Math.PI / 2), f.col, 1 - u); this.rays(p.x, p.y, 20 + u * 60, 8, 0.4, f.col, (1 - u) * 0.55); }
       else if (f.k === 'nova') { // frost pours down the tower, then sweeps outward as a ring of ice
         const p = this.tip, w = Math.max(0, (u - 0.12) / 0.88), R = f.r * (1 - (1 - w) ** 2); if (u < 0.45) { g.globalAlpha = 1 - u / 0.45; g.fillStyle = '#c9f1ff'; g.beginPath(); g.moveTo(p.x - 3, p.y); g.lineTo(p.x + 3, p.y); g.lineTo(26, 34); g.lineTo(-26, 34); g.fill(); }

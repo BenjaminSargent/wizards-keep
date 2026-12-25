@@ -1,5 +1,5 @@
 // All tunable game numbers live here. No drawing, no saving.
-export const VERSION = 10; // shown in the game; tools/publish.sh raises it
+export const VERSION = 11; // shown in the game; tools/publish.sh raises it
 
 // The world is a set of rings around the wizard's tower at (0, 0). Each ring is cut into slots about CS wide.
 // Slot 0 of a ring points north and they run clockwise. Cell 0 is the castle itself; buildable rings start at 2.
@@ -107,8 +107,27 @@ export const BUILD = {
   cauldron: { kind: 'tower', name: 'Witch Cauldron', img: 'cauldron', desc: 'Poisons enemies, who also take 15% more damage.', build: 110, shop: [300, 1.35], range: 105, cd: 2, mult: 0.7, lock: 'cauldron' },
   shrine:   { kind: 'tower', name: 'Dragon Shrine', img: 'shrine', desc: 'Never attacks. Raises all gold and supplies earned.', build: 100, shop: [500, 1.35], range: 0, cd: 0, mult: 0, lock: 'shrine', one: true },
   obelisk:  { kind: 'tower', name: 'Storm Obelisk', img: 'obelisk', desc: 'Lightning that leaps between enemies.', build: 160, shop: [600, 1.35], range: 130, cd: 1.9, mult: 1.3, lock: 'obelisk' },
+  banner:   { kind: 'tower', name: 'War Banner', img: 'banner', desc: 'Never attacks. Towers and archers near it attack faster.', build: 120, shop: [900, 1.35], range: 140, cd: 0, mult: 0, lock: 'banner' },
+  colossus: { kind: 'tower', name: 'Arcane Colossus', img: 'colossus', desc: 'A stone guardian as tough as a wall. Its fists smash, stun and throw back everything close by. Place it where the fighting is.', build: 260, shop: [2500, 1.35], range: 66, cd: 2, mult: 7, hp: 1200, work: 10, lock: 'colossus', one: true },
 };
-for (const id in BUILD) if (BUILD[id].kind === 'tower') Object.assign(BUILD[id], { hp: 60, path: 6, work: 5 });
+for (const id in BUILD) if (BUILD[id].kind === 'tower') BUILD[id] = { hp: 60, path: 6, work: 5, ...BUILD[id] };
+// What a tower can turn into, once a tier has taught it: a one-time payment on a tower of EVOLVE_LV, lasting until the siege ends.
+// Anything not listed here stays as it was in BUILD. by: its name in the recap.
+export const EVOLVE_LV = 5, EVOLVE_HP = 3;
+export const EVOLVE = {
+  ballista: { name: 'Giantslayer', img: 'giantslayer', desc: 'Huge bolts that do triple damage to trolls, rams and warlords, and throw enemies back.', range: 160, mult: 2.4, giant: 3, push: 26 },
+  frost:    { name: 'Winter Heart', img: 'winterheart', desc: 'Freezes everything near it every few seconds. Enemies killed while frozen shatter and hurt those around them.', range: 100, mult: 0.6, freeze: 1.3, every: 5, shatter: 4 },
+  bombard:  { name: 'Dragonfire Mortar', img: 'dragonfire', desc: 'Far bigger blasts that leave the ground burning.', range: 165, mult: 2.8, blast: 52, fire: 0.3, fireT: 4 },
+  cauldron: { name: 'Plague Cauldron', img: 'plague', desc: 'Its poison builds up with every hit, weakens enemies more, and jumps to others when a victim dies.', range: 125, mult: 0.8, targets: 7, stacks: 5, weak: 0.3, spread: 0.6 },
+  obelisk:  { name: 'Tempest Spire', img: 'tempest', desc: 'Lightning that leaps farther, stuns, and grows stronger with a second obelisk standing.', range: 150, mult: 2, leaps: 7, leap: 90, stun: 0.6, pair: 0.4 },
+  shrine:   { name: 'Dragon Roost', img: 'roost', desc: 'A dragon flies out to breathe fire on the thickest crowd. Raises gold and supplies even more.', range: 230, cd: 7, mult: 2, income: 1.5 },
+};
+for (const id in EVOLVE) EVOLVE[id] = { ...BUILD[id], ...EVOLVE[id] };
+export const formOf = (type, evo) => evo ? EVOLVE[type] : BUILD[type];
+export const evolveCost = t => BUILD[t].build * 5;
+export const bannerHaste = (lvl, shop) => Math.min(1.5, 0.5 + 0.03 * (lvl - 1) + 0.01 * shop);
+export const WEAKEN = 0.15; // extra damage poisoned enemies take
+export const sourceName = k => (BUILD[k] || WEAPONS[k] || Object.values(EVOLVE).find(f => f.img === k)).name;
 export const shopPower = shop => 1 + 0.12 * shop;
 export const towerPower = (lvl, shop) => (1 + 0.3 * (lvl - 1)) * shopPower(shop);
 export const upgradeCost = (t, lvl) => Math.ceil(BUILD[t].build * 0.6 * Math.pow(1.32, lvl));
@@ -241,10 +260,15 @@ export const MILESTONES = (() => {
     { t: 3, w: 80, gems: 50, runes: 20 }, { t: 3, w: 100, gems: 80, runes: 25 },
     { t: 4, w: 25, unlock: 'slot', name: 'Sixth tower permit', runes: 15 },
   ];
+  // The headline of each tier from 3 up, handed out the moment it opens.
+  const HEAD = { 3: 'ballista', 4: 'frost', 5: 'banner', 6: 'bombard', 7: 'cauldron', 8: 'obelisk', 9: 'shrine', 10: 'colossus' };
   for (let t = 4; t <= TIERS; t++) {
     m.push({ t, w: 10, gems: 25 + t * 5 }, { t, w: 40, gems: 30 + t * 5, runes: 5 + t * 3 });
     m.push(t < TIERS ? { t, w: 60, unlock: 'tier' + (t + 1), name: 'Tier ' + (t + 1), gems: 50, runes: 15 + t * 3 } : { t, w: 60, gems: 300, runes: 100 });
     m.push({ t, w: 100, gems: 100, runes: 20 + t * 5 });
   }
+  for (const x of m) { const id = x.unlock?.startsWith('tier') && HEAD[x.unlock.slice(4)]; if (id) Object.assign(x, EVOLVE[id] ? { also: 'evo-' + id, alsoName: `${BUILD[id].name} evolves: ${EVOLVE[id].name}`, info: 'evo:' + id } : { also: id, alsoName: BUILD[id].name + ' tower', info: 'build:' + id }); }
   return m.sort((a, b) => a.t - b.t || a.w - b.w).map(x => ({ ...x, id: x.t + ':' + x.w }));
 })();
+// Where something is unlocked, in words.
+export const lockText = l => { const m = MILESTONES.find(m => m.unlock === l || m.also === l); return !m ? '' : m.also === l ? `open ${m.name}` : `Tier ${m.t}, wave ${m.w}`; };
