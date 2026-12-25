@@ -3,6 +3,7 @@ import * as D from './data.js';
 import { Run } from './sim.js';
 import { Meta } from './meta.js';
 import { View, loadArt, icon } from './render.js';
+import { Planner, planCost, samePlan } from './planner.js';
 import { info } from './info.js';
 import { sound, wake, setMuted } from './audio.js';
 
@@ -11,7 +12,7 @@ const load = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch
 const meta = new Meta(load()), save = () => { try { localStorage.setItem(KEY, JSON.stringify(meta.d)); } catch { /* storage full or blocked */ } };
 setMuted(meta.d.mute);
 
-let run = null, banked = null, paused = false, page = 'siege', shopTab = 'attack', msTier = 0, tab = 'build', bulk = 1, view, acc = 0, lastT = 0, uiT = 0;
+let run = null, banked = null, paused = false, page = 'siege', shopTab = 'attack', msTier = 0, tab = 'build', bulk = 1, view, acc = 0, lastT = 0, uiT = 0, erasing = false, cleared = null;
 
 const cur = (k, v) => `<span class="cur"><img src="assets/${k}.png" alt="${{ gold: 'Gold', gem: 'Gems', rune: 'Runes', supply: 'Supplies' }[k]}">${v}</span>`;
 const reward = m => [m.name && `<b>${m.name}</b>`, m.also && `<b class="head">${m.alsoName}</b>`, m.gems && cur('gem', m.gems), m.runes && cur('rune', m.runes)].filter(Boolean).join(' ');
@@ -58,6 +59,7 @@ const pages = {
     return `<div class="hero"><h1>Wizard's Keep</h1><img class="keep" src="assets/${D.keepFor(D.STATS.land.val(meta.d.shop.land || 0)).img}.png" alt=""><img class="foe" style="left:5%" src="assets/orc.png" alt=""><img class="foe" style="left:17%;height:22%" src="assets/troll.png" alt=""><img class="foe" style="right:6%;transform:scaleX(-1)" src="assets/goblin.png" alt=""><img class="foe" style="right:18%;transform:scaleX(-1)" src="assets/wolf.png" alt=""></div>
     <div class="tier"><button class="btn" data-act="tier" data-v="-1" aria-label="Lower tier" ${t <= 1 ? 'disabled' : ''}>‹</button><div><strong>Tier ${t}</strong><small>Best wave ${best || '–'} · Gold ×${D.tierGold(t)}</small></div><button class="btn" data-act="tier" data-v="1" aria-label="Higher tier" ${t >= meta.maxTier() ? 'disabled' : ''}>›</button></div>
     ${s ? `<button class="btn gold big" data-act="resume">Continue siege · wave ${s.wave}</button><div style="height:8px"></div><button class="btn big" data-act="start">Start a new siege</button>` : `<button class="btn gold big" data-act="start">Defend the castle</button>`}
+    <button class="btn big" style="margin-top:8px;font-size:15px" data-act="plan">Plan your defenses${d.plan.length ? ` · ${d.plan.length} piece${d.plan.length > 1 ? 's' : ''}` : ''}</button>
     ${next ? `<div style="margin-top:14px"><small>Next reward at wave ${next.w}: ${reward(next)}</small><div class="meter"><i style="width:${Math.min(100, best / next.w * 100)}%"></i></div></div>` : ''}
     ${t === meta.maxTier() && t < D.TIERS ? `<p style="margin-top:10px">Reach wave ${D.TIER_WAVE} here to open Tier ${t + 1}.</p>` : ''}<p class="ver">Version ${D.VERSION}</p>`;
   },
@@ -112,6 +114,7 @@ function home() {
 // --- battle screen --------------------------------------------------------------
 const TABS = { build: 'Build', folk: 'People', attack: 'Attack', defense: 'Defense', utility: 'Utility' };
 function hud() {
+  if (run.planner) return planHud();
   const d = meta.d, left = run.enemies.length + run.pending.length;
   paint($('#hud'), `<div class="wv">Wave ${run.wave}<br><small>Tier ${run.tier} · ${run.calm ? 'build and gather' : left + ' left'}</small></div>${cur('supply', fmt(run.mana))}${cur('gold', fmt(run.earn.gold))}<span class="sp"></span><button class="sq" data-act="speed">×${d.speed}</button><button class="sq" data-act="pause" aria-label="Pause">❚❚</button>`);
   $('#hp i').style.transform = `scaleX(${Math.max(0, run.hp / run.S.health)})`;
@@ -136,17 +139,41 @@ function evoBtn(b) { // on a chosen tower: evolve it, or say what is still missi
   const F = D.EVOLVE[b.type]; if (!F || b.evo) return ''; const know = run.knows(b.type), up = b.lvl >= D.EVOLVE_LV;
   return `<button class="btn evolve ${run.canEvolve(b) ? 'gold' : ''}" data-act="${run.canEvolve(b) ? 'evolve' : 'info'}" data-v="evo:${b.type}" data-info="evo:${b.type}"><img src="${icon(b.type, true)}" alt=""><span>${know ? (up ? 'Evolve into ' : `At level ${D.EVOLVE_LV}, evolves into `) + F.name : `Evolution: ${F.name}. ${lockName('evo-' + b.type).replace('open', 'Opens with')}`}</span>${know ? cur('supply', fmt(D.evolveCost(b.type))) : ''}</button>`;
 }
+// The plan editor's controls, in the places the battle's normally sit.
+function planHud() {
+  const n = run.plan.length, last = meta.d.last;
+  paint($('#hud'), `<div class="wv">Your plan<br><small>${n} piece${n === 1 ? '' : 's'}</small></div>${cur('supply', fmt(planCost(run.plan)))}<span class="sp"></span><button class="btn gold" data-act="planDone">Done</button>`);
+  $('#horn').hidden = false; $('#bell').hidden = $('#spells').hidden = $('#aimhint').hidden = true;
+  paint($('#horn'), `<button class="sq" data-act="planView" data-v="-1" aria-label="Show less land" ${run.view <= 3 ? 'disabled' : ''}>−</button><small>${run.view - 1} rings</small><button class="sq" data-act="planView" data-v="1" aria-label="Show more land" ${run.view >= D.MAXLAND ? 'disabled' : ''}>+</button><button class="chip ${erasing ? 'on' : ''}" data-act="erase">Eraser</button>${cleared ? '<button class="chip" data-act="undoClear">Undo clear</button>' : `<button class="chip" data-act="clearPlan" ${n ? '' : 'disabled'}>Clear all</button>`}`);
+  $('#foes').hidden = run.view <= run.startLand; $('#foes').textContent = 'Outside the green circle waits until you buy that land';
+  const b = run.grid[view.sel], P = view.placing && D.BUILD[view.placing], towers = run.count(b => b.B.kind === 'tower');
+  if (b && !view.placing && !erasing) return paint($('#panel'), `<div class="hint"><span>${b.B.desc}</span><button class="chip" data-act="deselect">Back</button></div><div class="item" data-info="build:${b.type}"><img src="${icon(b.type)}" alt=""><div><b>${b.B.name}</b><p>Number ${run.plan.findIndex(p => p.c === b.c) + 1} of ${n} to be built</p></div></div><div class="grid"><button class="btn" data-act="order" data-v="1">Build first</button><button class="btn" data-act="order" data-v="">Build last</button><button class="btn red wide" data-act="remove">Take out of the plan</button></div>`);
+  const hint = erasing ? 'Tap or drag over pieces to take them out.' : P ? `<b>${P.name}.</b> ${P.kind === 'wall' ? 'Tap or drag a line. Works over other walls too.' : P.kind === 'tower' ? 'Tap to see its range, tap again to place.' : 'Tap to place.'}` : `Planning is free. In a siege your people build this in number order as supplies allow. Tap a piece to change its turn. Towers ${towers}/${run.cfg.permits}.`;
+  paint($('#panel'), `<div class="hint"><span>${hint}</span></div><div class="pal">${Object.entries(D.BUILD).filter(([id]) => run.unlocked(id)).map(([id, B]) => `<button data-act="place" data-v="${id}" data-info="build:${id}" aria-label="${B.name}" class="${view.placing === id ? 'sel' : ''} ${B.kind === 'tower' && towers >= run.cfg.permits ? 'no' : ''}"><img src="${icon(id)}" alt="">${cur('supply', fmt(run.buildCost(id)))}</button>`).join('')}</div>${last.length && !samePlan(last, run.plan) ? `<button class="btn" style="width:100%;margin-top:8px" data-act="useLast">Use last siege's layout (${last.length} pieces)</button>` : ''}`);
+}
+function openPlan() {
+  run = new Planner(meta.config(), meta.d.plan); paused = false; erasing = false; cleared = null; view.fx = []; view.sel = view.hover = -1; view.placing = view.aiming = null; view.showGrid = true; view.user = { z: 1, x: 0, y: 0 };
+  $('#battle').classList.add('planning'); $('#home').hidden = true; $('#battle').hidden = false; $('#banner').classList.remove('show'); closeModal(); layout(); hud(); $('#panel').scrollTop = 0;
+}
+function keepPlan() { if (run?.planner) { meta.d.plan = run.plan.map(p => ({ ...p })); save(); } } // every change is saved at once
 function buildPanel() {
   const b = run.grid[view.sel];
-  const auto = `<button class="chip ${run.auto ? 'on' : ''}" data-act="auto">Auto-rebuild ${run.auto ? 'on' : 'off'}</button>`;
+  const auto = `<button class="chip ${run.auto ? 'on' : ''}" data-act="auto">Auto-build ${run.auto ? 'on' : 'off'}</button>`;
   if (b && !view.placing) {
     const t = b.B.kind === 'tower', c = t && D.upgradeCost(b.type, b.lvl), max = b.lvl >= D.TOWER_MAX;
     return `<div class="hint"><span>${b.B.desc}</span><button class="chip" data-act="deselect">Done</button></div><div class="item" data-info="spot:${b.c}"><img src="${icon(b.type, b.evo)}" alt=""><div><b>${b.B.name}${t ? ` · Lv ${b.lvl}` : ''}</b><p>${b.prog < 1 ? 'Under construction' : b.max ? `Strength ${fmt(b.hp)} / ${fmt(b.max)}` : 'Cannot be destroyed'}</p></div></div>
     <div class="grid">${evoBtn(b)}${t ? `<button class="btn gold" data-act="upTower" ${max || run.mana < c ? 'disabled' : ''}>${max ? 'Max level' : `Upgrade ${cur('supply', fmt(c))}`}</button>` : ''}<button class="btn red" data-act="remove">Remove ${cur('supply', '+' + fmt(run.refund(b.c)))}</button></div>`;
   }
-  const n = run.count(b => b.B.kind === 'tower'), P = view.placing && D.BUILD[view.placing];
+  const q = !b && !view.placing && run.planned(view.sel);
+  if (q) { // a faint piece: planned, not built yet
+    const B = D.BUILD[q.type], why = run.why(q.c, q.type), c = run.buildCost(q.type);
+    return `<div class="hint"><span>Planned here, not built yet. Changes here last for this siege only.</span><button class="chip" data-act="deselect">Done</button></div><div class="item" data-info="build:${q.type}"><img src="${icon(q.type)}" alt=""><div><b>${B.name}</b><p>${why || (run.auto ? 'Your people will build it when its turn comes' : 'Auto-build is off')}</p></div></div>
+    <div class="grid"><button class="btn gold" data-act="buildNow" ${why ? 'disabled' : ''}>Build now ${cur('supply', fmt(c))}</button><button class="btn" data-act="order" data-v="1">Build first</button><button class="btn red wide" data-act="remove">Skip it this siege</button></div>`;
+  }
+  const n = run.count(b => b.B.kind === 'tower'), P = view.placing && D.BUILD[view.placing], left = run.left();
+  const rest = left.length && !P ? `<div class="hint"><span><b>Your plan:</b> ${left.length} left to build, shown faintly. Tap one to change it.</span><button class="chip" data-act="dropRest">Skip the rest</button></div>` : '';
   const hint = P ? `<b>${P.name}.</b> ${P.desc} ${P.kind === 'wall' ? 'Tap or drag a line.' : P.kind === 'tower' ? 'Tap to see its range, tap again to build.' : 'Tap to place.'}` : `Pick something to build, or tap a building. Hold anything for details. Towers ${n}/${run.cfg.permits}.`;
-  return `<div class="hint"><span>${hint}</span>${auto}</div><div class="pal">${Object.entries(D.BUILD).filter(([id]) => run.unlocked(id)).map(([id, B]) => { const c = run.buildCost(id); return `<button data-act="place" data-v="${id}" data-info="build:${id}" aria-label="${B.name}" class="${view.placing === id ? 'sel' : ''} ${run.mana < c || B.kind === 'tower' && n >= run.cfg.permits ? 'no' : ''}"><img src="${icon(id)}" alt="">${cur('supply', fmt(c))}</button>`; }).join('')}</div>`;
+  return `<div class="hint"><span>${hint}</span>${auto}</div>${rest}<div class="pal">${Object.entries(D.BUILD).filter(([id]) => run.unlocked(id)).map(([id, B]) => { const c = run.buildCost(id); return `<button data-act="place" data-v="${id}" data-info="build:${id}" aria-label="${B.name}" class="${view.placing === id ? 'sel' : ''} ${run.mana < c || B.kind === 'tower' && n >= run.cfg.permits ? 'no' : ''}"><img src="${icon(id)}" alt="">${cur('supply', fmt(c))}</button>`; }).join('')}</div>`;
 }
 function folkPanel() {
   const c = run.recruitCost();
@@ -154,7 +181,7 @@ function folkPanel() {
     const extra = k === 'bowman' ? ` · ${fmt(run.S.damage * run.S.drill)} damage each` : '';
     const pips = run.folk.filter(f => f.job === k).map(f => { const h = Math.max(0, Math.min(1, f.hp / run.S.grit)); return `<i class="${h < D.BADLY_HURT ? 'bad' : ''}"><u style="width:${Math.round(h * 100)}%"></u></i>`; }).join('');
     return `<div class="item" data-info="job:${k}"><img src="assets/${J.img}.png" alt=""><div><b>${J.name}: ${run.jobs[k]}</b><div class="pips">${pips}</div><p>${J.desc}${extra}</p></div><div class="two"><button class="btn gold" data-act="job" data-v="${k}" aria-label="One more to ${J.name}" ${run.jobs[k] >= run.folk.length ? 'disabled' : ''}>+1</button><button class="chip ${run.inside[k] ? 'on' : ''}" data-act="inside" data-v="${k}">${run.inside[k] ? 'Stay inside' : 'Go out'}</button></div></div>`;
-  }).join('') + (run.lost ? `<button class="btn" style="width:100%" data-act="recruit" ${run.mana < c ? 'disabled' : ''}>Replace a fallen villager (${run.lost} lost) ${cur('supply', fmt(c))}</button>` : '') + '<p style="margin-top:8px;font-size:12.5px">Auto-replace pays for the rest of the fallen between waves whenever you can afford it, before anything is rebuilt. Each one costs more than the last. Orders apply during battle. +1 moves the healthiest person from the busiest other job. Train more people under Utility, and toughen them under Defense.</p>';
+  }).join('') + (run.lost ? `<button class="btn" style="width:100%" data-act="recruit" ${run.mana < c ? 'disabled' : ''}>Replace a fallen villager (${run.lost} lost) ${cur('supply', fmt(c))}</button>` : '') + '<p style="margin-top:8px;font-size:12.5px">Auto-replace pays for the rest of the fallen between waves whenever you can afford it, before anything is built. Each one costs more than the last. Orders apply during battle. +1 moves the healthiest person from the busiest other job. Train more people under Utility, and toughen them under Defense.</p>';
 }
 const allIn = () => Object.values(run.inside).every(Boolean);
 function banner(t) { const b = $('#banner'); b.textContent = t; b.classList.remove('show'); void b.offsetWidth; b.classList.add('show'); }
@@ -169,16 +196,16 @@ function easeOff(best) {
   if (meta.d.speed > D.EASE_TO) { meta.d.fast = meta.d.speed; meta.d.speed = D.EASE_TO; toast(`<b>Wave ${run.wave} is new to you.</b> Slowed to ×${D.EASE_TO}.`); }
 }
 function begin(snap) {
-  if (!snap) { meta.d.snap = null; meta.d.runs++; if (meta.d.fast) { meta.d.speed = meta.d.fast; meta.d.fast = 0; } } // back to the grinding speed
-  run = new Run(meta.config(snap)); banked = { ...run.earn }; paused = false; view.fx = []; run.eased = !!snap && !!meta.d.fast; view.sel = -1; view.placing = view.aiming = null; tab = 'build'; view.showGrid = true; view.user = { z: 1, x: 0, y: 0 };
-  $('#home').hidden = true; $('#battle').hidden = false; $('#banner').classList.remove('show'); closeModal(); layout(); easeOff(meta.d.best[run.tier] || 0); hud(); save();
+  if (!snap) { if (meta.d.snap) meta.d.last = meta.d.snap.plan; meta.d.snap = null; meta.d.runs++; if (meta.d.fast) { meta.d.speed = meta.d.fast; meta.d.fast = 0; } } // back to the grinding speed
+  run = new Run(meta.config(snap)); banked = { ...run.earn }; paused = erasing = false; view.fx = []; run.eased = !!snap && !!meta.d.fast; view.sel = -1; view.placing = view.aiming = null; tab = 'build'; view.showGrid = true; view.user = { z: 1, x: 0, y: 0 };
+  $('#battle').classList.remove('planning'); $('#home').hidden = true; $('#battle').hidden = false; $('#banner').classList.remove('show'); closeModal(); layout(); easeOff(meta.d.best[run.tier] || 0); hud(); save();
   navigator.wakeLock?.request('screen').catch(() => {});
 }
 // Move earnings into the purse, then record where we are. Both go in one save, so nothing is lost or paid twice.
 function bank(ended) {
   const d = meta.d;
   d.gold += run.earn.gold - banked.gold; d.gems += run.earn.gems - banked.gems; d.runes += run.earn.runes - banked.runes; banked = { ...run.earn };
-  d.plan = run.plan.map(p => ({ ...p })); d.jobs = Object.fromEntries(Object.keys(run.jobs).map(k => [k, run.jobs[k] + run.fell[k]])); d.auto = run.auto;
+  if (ended) d.last = run.plan.map(p => ({ ...p })); d.jobs = Object.fromEntries(Object.keys(run.jobs).map(k => [k, run.jobs[k] + run.fell[k]])); d.auto = run.auto;
   const got = meta.reach(run.tier, run.wave);
   if (got.length) {
     run.cfg.unlocks = meta.unlocks(); run.cfg.permits = meta.permits(); run.cfg.weapons = meta.specials(); run.recalc();
@@ -205,6 +232,7 @@ function finish() {
     ${recap('Your damage', shares(T.dealt, k => ({ bolt: "Wizard's bolts", bow: 'Your archers', thorns: 'Thorns' })[k] || D.sourceName(k), 5))}
     ${recap('Enemies slain', [['Total', fmt(run.kills)], ...Object.entries(T.slain).sort((a, b) => b[1] - a[1]).map(([k, n]) => [D.ENEMIES[k].name, fmt(n)])])}
     ${recap('Your side', [['People lost', run.lost + run.recruits + (T.back || 0)], ['Buildings destroyed', T.ruined], ['Supplies carried home', fmt(T.supplies)]])}
+    ${run.plan.length && !samePlan(run.plan, meta.d.plan) ? `<button class="btn" data-act="keepLayout">${meta.d.plan.length ? 'Replace my plan with this layout' : 'Save this layout as my plan'}</button>` : ''}
     <div class="ends"><button class="btn gold big" data-act="home" data-v="shop">Spend gold</button><button class="btn" data-act="again">Defend again</button></div>`);
   $('#modal .box').scrollTop = 0;
 }
@@ -223,6 +251,15 @@ const act = {
   cardSlot() { many(1, () => meta.buyCardSlot()); }, equip(v) { if (!meta.toggleCard(v)) toast('All card slots are full. Tap an equipped card to free one.'); else sound('buy'); },
   track(v, e) { many(1, () => meta.upgradeWeapon(v, e.dataset.k)); },
   close() { closeModal(); }, closeInfo() { hideInfo(); }, info(v) { showInfo(...v.split(':')); },
+  // the plan
+  plan() { openPlan(); }, planDone() { keepPlan(); leave('siege'); }, planView(v) { run.setView(run.view + +v); },
+  erase() { erasing = !erasing; view.placing = null; view.sel = view.hover = -1; },
+  clearPlan() { cleared = run.plan; run.load([]); view.sel = view.hover = -1; erasing = false; keepPlan(); sound('crumble'); },
+  undoClear() { run.load(cleared); cleared = null; keepPlan(); sound('build'); },
+  useLast() { cleared = null; run.load(meta.d.last); run.setView(Math.max(run.view, ...run.plan.map(p => D.ring(p.c)))); keepPlan(); sound('build'); },
+  order(v) { run.reorder(view.sel, !!v); keepPlan(); sound('buy'); },
+  buildNow() { many(1, () => run.build(view.sel, run.planned(view.sel).type, true)); }, dropRest() { run.dropRest(); toast('Skipped for this siege. Your saved plan is unchanged.'); },
+  keepLayout(v, b) { meta.d.plan = run.plan.map(p => ({ ...p })); save(); b.disabled = true; b.textContent = 'Saved as your plan'; sound('buy'); },
   // battle
   horn() { bank(false); run.horn(); },
   cast(v) {
@@ -234,10 +271,10 @@ const act = {
   autoRecruit() { run.autoRecruit = meta.d.autoRecruit = !run.autoRecruit; save(); },
   autoHorn() { run.autoHorn = meta.d.autoHorn = !run.autoHorn; },
   tab(v) { tab = v; view.showGrid = v === 'build'; if (v !== 'build') { view.placing = null; view.sel = -1; } $('#panel').scrollTop = 0; },
-  place(v) { view.placing = view.placing === v ? null : v; view.sel = view.hover = -1; }, deselect() { view.sel = -1; },
+  place(v) { erasing = false; view.placing = view.placing === v ? null : v; view.sel = view.hover = -1; }, deselect() { view.sel = -1; },
   auto() { run.auto = !run.auto; }, inside(v) { run.inside[v] = !run.inside[v]; }, bell() { const v = !allIn(); for (const k in run.inside) run.inside[k] = v; sound('horn'); },
   recruit() { many(1, () => run.recruit()); }, job(v) { sound(run.assign(v) ? 'buy' : 'no'); },
-  buy(v) { many(bulk, () => run.buy(v)); }, upTower() { many(1, () => run.upgrade(view.sel)); }, evolve() { many(1, () => run.evolve(view.sel)); }, remove() { run.remove(view.sel); view.sel = -1; sound('crumble'); },
+  buy(v) { many(bulk, () => run.buy(v)); }, upTower() { many(1, () => run.upgrade(view.sel)); }, evolve() { many(1, () => run.evolve(view.sel)); }, remove() { run.remove(view.sel); view.sel = -1; cleared = null; keepPlan(); sound('crumble'); },
   speed() { meta.d.speed = meta.d.speed % D.MAX_SPEED + 1; meta.d.fast = 0; },
   pause() { paused = true; modal(`<h2>Paused</h2><button class="btn gold big" data-act="unpause">Keep fighting</button><button class="btn" data-act="mute">Sound on or off</button><button class="btn red" data-act="retreat">Retreat and keep the gold</button><p class="ver">Version ${D.VERSION}</p>`); },
   unpause() { paused = false; closeModal(); }, retreat() { paused = false; run.over = true; finish(); }, home(v) { leave(v); }, again() { endShown = false; begin(); },
@@ -246,7 +283,7 @@ const act = {
 // Press and hold: details for whatever is under the finger. The battle waits while they are open.
 let hold = null, swallow = false, infoOpen = false, wasPaused = false;
 function showInfo(kind, v) {
-  const r = run || new Run({ ...meta.config(), quiet: true }), home = !run;
+  const r = run || new Run({ ...meta.config(), quiet: true }), home = !run || run.planner;
   const i = kind === 'spot' ? r.grid[v] && info.build(r, r.grid[v].type, r.grid[v]) : kind === 'build' ? info.build(r, v) : info[kind](r, v, home, meta.d.cards[v] || 0); if (!i) return;
   const table = rows => rows?.length ? `<dl>${rows.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>` : '';
   wasPaused = paused; paused = true; infoOpen = true; sound('buy');
@@ -263,7 +300,7 @@ function mapTarget(ev) { // decided when the finger lands, since things move
   const w = view.toWorld(ev), c = D.cellAt(w.x, w.y), b = run.grid[c], near = e => Math.hypot(e.x - w.x, e.y - w.y);
   const e = !view.placing && run.enemies.filter(e => near(e) < e.E.r + 8).sort((p, q) => near(p) - near(q))[0];
   const f = !view.placing && !e && run.folk.filter(f => !f.in && near(f) < 12).sort((p, q) => near(p) - near(q))[0];
-  return () => !run ? null : e && !e.dead ? ['enemy', e] : f ? ['job', f.job] : b && run.grid[c] === b ? ['spot', c] : c === 0 ? ['castle'] : null;
+  return () => !run ? null : e && !e.dead ? ['enemy', e] : f ? ['job', f.job] : b && run.grid[c] === b ? (run.planner ? ['build', b.type] : ['spot', c]) : c === 0 ? ['castle'] : null;
 }
 document.addEventListener('pointerdown', ev => {
   swallow = false; if (ev.target.id === 'cv') return startHold(ev, mapTarget(ev));
@@ -286,13 +323,14 @@ function press(ev, first) {
   if (!run || run.over) return;
   const w = view.toWorld(ev), c = D.cellAt(w.x, w.y), P = view.placing && D.BUILD[view.placing];
   if (view.aiming) { if (!first) return; if (run.cast(view.aiming, w.x, w.y)) view.aiming = null; else { sound('no'); toast('Out of the wizard\'s reach'); } hud(); return; }
+  if (erasing && run.planner) { if (c >= 0 && run.grid[c]) { run.remove(c); cleared = null; keepPlan(); sound('crumble'); } hud(); return; }
   if (P) {
     if (c === lastCell && !first) return; lastCell = c;
     if (first && c >= 0 && run.grid[c] && run.why(c, view.placing) === 'Already built here') { view.placing = null; view.sel = c; hud(); return; }
     if (P.kind === 'tower') { if (!first || view.hover !== c) { view.hover = c; hud(); return; } } // first tap shows the range, second builds
     const why = run.why(c, view.placing);
-    if (!why) { run.build(c, view.placing); if (P.kind === 'tower') { view.placing = null; view.hover = -1; } } else if (first) { sound('no'); toast(why); }
-  } else if (first) { view.sel = c >= 0 && run.grid[c] ? c : -1; if (view.sel >= 0) { tab = 'build'; view.showGrid = true; } }
+    if (!why) { run.build(c, view.placing); cleared = null; keepPlan(); if (P.kind === 'tower') { view.placing = null; view.hover = -1; } } else if (first) { sound('no'); toast(why); }
+  } else if (first) { view.sel = c >= 0 && (run.grid[c] || run.planned(c)) ? c : -1; if (view.sel >= 0) { tab = 'build'; view.showGrid = true; } }
   hud();
 }
 function wireCanvas(cv) {
@@ -305,7 +343,7 @@ function wireCanvas(cv) {
   cv.addEventListener('pointermove', ev => {
     const f = fingers.get(ev.pointerId); if (!f || !run) return; const dx = ev.clientX - f.x, dy = ev.clientY - f.y; f.x = ev.clientX; f.y = ev.clientY;
     if (fingers.size === 2) { const m = mid(); view.user.z *= m.d / pan.d; slide(m.x - pan.x, m.y - pan.y); pan = m; }
-    else if (view.placing && !view.gesture) press(ev, false);
+    else if ((view.placing || erasing) && !view.gesture) press(ev, false);
     else if (view.user.z > 1.02) slide(dx, dy);
   });
   for (const e of ['pointerup', 'pointercancel']) cv.addEventListener(e, ev => { fingers.delete(ev.pointerId); if (!fingers.size) view.gesture = false; });
@@ -318,7 +356,7 @@ function frame(t) {
   requestAnimationFrame(frame);
   const el = Math.min(0.1, (t - lastT) / 1000); lastT = t;
   if (!run) return;
-  if (!paused && !run.over) {
+  if (!paused && !run.over && !run.planner) {
     acc += el * meta.d.speed;
     while (acc >= DT && !run.over) {
       acc -= DT; run.step(DT);
@@ -332,7 +370,7 @@ function frame(t) {
   if (run.over && !endShown) { if (run.hp <= 0) { endShown = true; const r = run; setTimeout(() => { if (run === r) { endShown = false; finish(); } }, 900); } else finish(); }
 }
 addEventListener('resize', layout);
-document.addEventListener('visibilitychange', () => { if (!document.hidden || !run || run.over) return; if (run.calm) bank(false); if ($('#modal').hidden) act.pause(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden || !run || run.over || run.planner) return; if (run.calm) bank(false); if ($('#modal').hidden) act.pause(); });
 
 view = new View($('#cv')); wireCanvas($('#cv'));
 if (location.hostname === 'localhost') window.game = { meta, get run() { return run; }, view, save, home };

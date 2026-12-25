@@ -27,7 +27,7 @@ Plain JavaScript on a canvas: no build step, no libraries.
 - Land (Utility) sets how far out you can build; the camera pulls back with it. Ranges do not grow with land.
 - Walls: palisade, reinforced (wave 12), stone (32), rune (Tier 2). A stronger wall builds over a weaker one.
 - Every tier from 3 up opens with a headline (`HEAD` in `js/data.js`): an evolution (`EVOLVE`) or a new tower. A tower of `EVOLVE_LV` can evolve for supplies until the siege ends.
-- The layout is remembered. With Auto-rebuild on, villagers put it up again as supplies allow.
+- The plan (`js/planner.js`) is edited from the Siege page and saved in `meta.d.plan`. A siege starts with a copy; with Auto-build on, villagers put it up in order as supplies allow. Changes during a siege never touch the saved plan; the recap and the editor can copy the last layout (`meta.d.last`) into it.
 
 ## Balance
     node tools/balance.mjs 10 2 gap          # 10 hours, 2 players, layout gap|full|far|none

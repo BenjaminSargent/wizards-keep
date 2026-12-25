@@ -72,6 +72,7 @@ h2 { font-size:18px; margin:4px 0 2px; } p { margin:2px 0 10px; color:var(--dim)
 /* buttons sit under the map, never over it, so every spot can be built on */
 #actions { flex:none; height:60px; display:grid; align-items:center; padding:0 6px; background:#1b1826; border-top:2px solid #000; }
 #horn { display:flex; justify-content:center; align-items:center; gap:8px; line-height:1.2; }
+#battle.planning #hp, #battle.planning #tabs { display:none; } #battle.planning #panel { background:var(--bg); } #hud .btn { padding:7px 16px; } .sq[disabled],.chip[disabled] { opacity:.4; }
 #foes { position:absolute; left:0; right:0; top:8px; font-size:12.5px; line-height:1.2; text-shadow:0 1px 2px #000,0 0 4px #000; pointer-events:none; }
 #hp { position:relative; height:20px; flex:none; background:#2b1214; border:2px solid #000; } #hp i { position:absolute; inset:0; width:100%; background:linear-gradient(#d95a50,#a5302c); transform-origin:left; } #hp span { position:relative; display:block; text-align:center; font-size:12px; line-height:16px; text-shadow:0 1px 1px #000; }
 #tabs { display:grid; grid-template-columns:repeat(5,1fr); flex:none; background:#1b1826; } #tabs button { padding:10px 0; font-size:12.5px; color:var(--dim); position:relative; } #tabs .on { color:#fff; background:#352c50; box-shadow:inset 0 -3px var(--gold); }

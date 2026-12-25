@@ -16,7 +16,7 @@ export class Run {
     Object.assign(this, { cfg, tier: cfg.tier, time: 0, wave: 1, waveT: 0, mana: D.START_SUPPLIES, kills: 0, over: false, usedPhoenix: false });
     this.lv = Object.fromEntries(Object.keys(D.STATS).map(k => [k, 0]));
     this.grid = Array(N).fill(null);
-    this.plan = (cfg.plan || []).map(p => ({ ...p })); // the layout, in build order; villagers rebuild it when auto is on
+    this.plan = (cfg.plan || []).map(p => ({ ...p })); // the layout, in build order; villagers put it up when auto is on
     this.auto = cfg.auto !== false; this.autoT = 0;
     this.earn = { gold: 0, gems: 0, runes: 0 };
     this.enemies = []; this.shots = []; this.fx = []; this.timers = {}; this.vortex = null; this.goldenT = 0; this.fires = []; this.banners = [];
@@ -125,6 +125,10 @@ export class Run {
     this.plan = this.plan.filter(p => p.c !== c);
     if (this.grid[c]) { this.mana += this.refund(c); this.grid[c] = null; this.dirty = true; this.recalc(); }
   }
+  left() { return this.plan.filter(p => this.grid[p.c]?.type !== p.type); } // planned pieces not standing yet
+  planned(c) { return this.plan.find(p => p.c === c); }
+  reorder(c, first) { const p = this.planned(c); if (!p) return; this.plan = this.plan.filter(q => q !== p); first ? this.plan.unshift(p) : this.plan.push(p); }
+  dropRest() { const l = new Set(this.left()); this.plan = this.plan.filter(p => !l.has(p)); }
   damageBuilding(b, dmg, e) {
     dmg *= 1 - this.S.armor; if (this.wardT > 0) dmg *= 1 - this.weapon('ward', 'power'); b.hp -= dmg; b.shake = 0.15;
     if (e && !e.dead) {

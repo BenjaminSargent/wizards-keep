@@ -200,6 +200,7 @@ export class View {
     g.drawImage(this.ground, -GS / 2, -GS / 2);
 
     const L = (S.land + 0.5) * D.CS;
+    if (run.planner && run.startLand < S.land) { g.strokeStyle = '#74b85a'; g.lineWidth = 2; g.beginPath(); g.arc(0, 0, (run.startLand + 0.5) * D.CS, 0, 7); g.stroke(); } // the land you start with
     g.fillStyle = '#e8d9a012'; g.beginPath(); g.arc(0, 0, L, 0, 7); g.fill(); g.strokeStyle = '#e8d9a066'; g.lineWidth = 1.5; g.setLineDash([8, 6]); g.stroke(); g.setLineDash([]);
     if (this.showGrid) { // faint rings, with a dot on every free spot
       g.strokeStyle = '#ffffff14'; g.lineWidth = 1; for (let k = 2; k <= S.land; k++) { g.beginPath(); g.arc(0, 0, k * D.CS, 0, 7); g.stroke(); }
@@ -221,6 +222,8 @@ export class View {
 
     const sel = run.grid[this.sel];
     if (sel) { g.strokeStyle = '#f2c14e'; g.lineWidth = 1.5; this.slotPath(sel.c); g.stroke(); if (sel.B.range) circle(sel.x, sel.y, sel.B.range, '#f2c14e'); }
+
+    else if (this.sel > 0 && run.planned(this.sel)) { const p = D.cellPos(this.sel), B = D.BUILD[run.planned(this.sel).type]; g.strokeStyle = '#6cc4f5'; g.lineWidth = 1.5; this.slotPath(this.sel); g.stroke(); if (B.range) circle(p.x, p.y, B.range, '#6cc4f5'); }
 
     if (run.vortex) { const v = run.vortex, a = Math.min(1, (this.t - (v.born ??= this.t)) * 3); for (let i = 0; i < 4; i++) { g.strokeStyle = ['#8c62c9', '#c79bff', '#5a35a0', '#e9d5ff'][i]; g.lineWidth = 3 - i * 0.5; g.globalAlpha = 0.7 * a; g.beginPath(); g.ellipse(v.x, v.y, v.r * a * (1 - i * 0.22), v.r * a * 0.7 * (1 - i * 0.22), 0, this.t * (4 + i) + i, this.t * (4 + i) + i + 4.5); g.stroke(); } g.globalAlpha = 1; }
 
@@ -245,9 +248,10 @@ export class View {
     const edge = L + 14; for (const o of scenery) if (Math.hypot(o.x, o.y) > edge) items.push([o.y, () => { this.shadow(o.x, o.y, 12); this.sprite(img[o.im], o.x, o.y + 3, { flip: o.flip }); }]);
     items.sort((a, b) => a[0] - b[0]); for (const i of items) i[1]();
 
+    if (run.planner) run.plan.forEach((p, i) => { const q = D.cellPos(p.c); this.text(i + 1, q.x, q.y + 6, 10, '#ffe9a8'); }); // building order
     this.crystal(run);
     for (const p of run.shots) this.shot(p);
-    if (run.calm) for (const f of D.fronts(run.wave)) { // where the next wave comes from
+    if (run.calm && !run.planner) for (const f of D.fronts(run.wave)) { // where the next wave comes from
       const d = L + 6 + Math.sin(this.t * 5) * 4, fresh = f.w === run.wave && run.wave > 1; g.save(); g.translate(f.x * d, f.y * d); g.rotate(Math.atan2(-f.y, -f.x));
       g.fillStyle = '#000'; g.beginPath(); g.moveTo(16, 0); g.lineTo(-10, -14); g.lineTo(-10, 14); g.fill(); g.fillStyle = fresh ? '#ffd36c' : '#d8504a'; g.beginPath(); g.moveTo(13, 0); g.lineTo(-8, -11); g.lineTo(-8, 11); g.fill(); g.restore();
     }
