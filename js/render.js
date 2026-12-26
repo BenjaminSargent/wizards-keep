@@ -1,12 +1,13 @@
 // Draws a Run onto the canvas. Reads the battle, never changes it.
 import * as D from './data.js';
 import { landFor, GS } from './land.js';
+import { drawTower, flicker, wind } from './alive.js';
 import { ANIMS } from './anims.js';
 
 const names = [...D.KEEPS.map(k => k.img), 'crystal', 'crystal2', 'pine', 'rock', 'deadtree', 'burnt', 'wreck', 'spears', 'bones', 'vent', 'corrupt', 'rise', 'rise2', 'fireball', 'wizard', 'colossus2', 'dragon', 'dragon2', ...Object.values(D.BUILD).map(f => f.img).filter(Boolean), ...Object.values(D.EVOLVE).map(f => f.img),
   'meteor', 'gold', 'gem', 'rune', 'supply'];
 export const img = {};
-const sheets = {}; // the characters' walk and attack frames, built by tools/build_anims.py
+export const sheets = {}; // the characters' walk and attack frames, built by tools/build_anims.py
 const load = (into, n, src) => new Promise(ok => { const i = into[n] = new Image(); i.onload = i.onerror = ok; i.src = src; });
 export const loadArt = () => Promise.all([...names.map(n => load(img, n, `assets/${n}.png`)), ...Object.keys(ANIMS).map(n => load(sheets, n, `assets/anim/${n}.png`))]);
 // Coloured copies for frozen, hit, stunned and slowed. Made once each: Safari has no canvas filters.
@@ -19,7 +20,7 @@ function sheet(n, tint) {
   })();
 }
 // Pixels travelled per full walk cycle, and how much to scale each drawing.
-const STRIDE = { goblin: 20, wolf: 44, orc: 21, troll: 26, gobarcher: 18, ram: 24, boss: 26, builder: 38, bowman: 38, gatherer: 38, guard: 38, apprentice: 38, healer: 38, bomber: 38 }, SCALE = { gatherer: 0.7, guard: 0.72, apprentice: 0.68, healer: 0.7, bomber: 0.7, mage: 0.75 }, headOf = (n, k = 1) => ANIMS[n].tall * (SCALE[n] || 1) * k, FEET = 8, HIT = 5;
+export const STRIDE = { goblin: 20, wolf: 44, orc: 21, troll: 26, gobarcher: 18, ram: 24, boss: 26, builder: 38, bowman: 38, gatherer: 38, guard: 38, apprentice: 38, healer: 38, bomber: 38 }, SCALE = { gatherer: 0.7, guard: 0.72, apprentice: 0.68, healer: 0.7, bomber: 0.7, mage: 0.75 }, headOf = (n, k = 1) => ANIMS[n].tall * (SCALE[n] || 1) * k, FEET = 8, HIT = 5;
 const walkCol = (n, ph) => Math.floor(ph / STRIDE[n] * 8) % 8;
 // Which attack frame to show: the blow lands on HIT just as the simulation deals its damage.
 const swing = (wait, since) => since > 0 ? Math.min(8, HIT + Math.floor((1 - since / D.FOLLOW) * 4)) : wait < D.WINDUP ? Math.max(0, Math.min(HIT - 1, Math.floor((1 - wait / D.WINDUP) * HIT))) : 0;
@@ -222,7 +223,7 @@ export class View {
     const jx = (Math.random() - 0.5) * this.shake, jy = (Math.random() - 0.5) * this.shake, k = this.s * this.d;
     g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = land.dark; g.fillRect(0, 0, this.cv.width, this.cv.height);
     g.setTransform(k, 0, 0, k, (this.w / 2 - (this.user.x - jx) * this.s) * this.d, (this.h / 2 - (this.user.y - 12 - jy) * this.s) * this.d); g.imageSmoothingEnabled = false;
-    g.drawImage(land.ground, -GS / 2, -GS / 2);
+    g.drawImage(land.ground, -GS / 2, -GS / 2); this.weather(land);
 
     const L = (S.land + 0.5) * D.CS;
     if (run.planner && run.startLand < S.land) { g.strokeStyle = '#74b85a'; g.lineWidth = 2; g.beginPath(); g.arc(0, 0, (run.startLand + 0.5) * D.CS, 0, 7); g.stroke(); } // the land you start with
@@ -268,13 +269,13 @@ export class View {
     this.run = run; for (const f of run.folk) items.push([f.y + 6, () => this.person(f)]);
     const K = D.keepFor(run.tier); this.tip = K.tip;
     this.keep = K; const pop = K.size;
-    items.push([32, () => { this.shadow(0, 34, 40); this.sprite(img[K.img], 0, 42, { sx: pop, sy: pop });
+    items.push([32, () => { this.shadow(0, 34, 40); g.save(); g.translate(0, 42); drawTower(g, img[K.img], this.t, pop, D.KEEPS.indexOf(K) > 3); g.restore();
       const c = img[K.crystal], cy = K.tip.y + Math.sin(this.t * 1.7) * 1.3; this.glow(0, cy, 13, '#6cc4f5', 0.3 + 0.1 * Math.sin(this.t * 1.7)); g.drawImage(c, -c.width * pop / 2, cy - c.height * pop / 2, c.width * pop, c.height * pop); }]);
-    const edge = L + 14; for (const o of land.stands) if (Math.hypot(o.x, o.y) > edge) items.push([o.y, () => { this.shadow(o.x, o.y, 12); this.sprite(img[o.im], o.x, o.y + 3, { flip: o.flip }); }]);
+    const edge = L + 14; for (const o of land.stands) if (Math.hypot(o.x, o.y) > edge) items.push([o.y, () => { this.stand(o, land); }]);
     items.sort((a, b) => a[0] - b[0]); for (const i of items) i[1]();
 
     if (run.planner) run.plan.forEach((p, i) => { const q = D.cellPos(p.c); this.text(i + 1, q.x, q.y + 6, 10, '#ffe9a8'); }); // building order
-    if (land.embers) this.embers(land); this.crystal(run);
+    if (land.embers) this.embers(land); else this.leaves(land); this.crystal(run);
     for (const p of run.shots) this.shot(p);
     if (run.calm && !run.planner) for (const f of D.fronts(run.wave)) { // where the next wave comes from
       const d = L + 6 + Math.sin(this.t * 5) * 4, fresh = f.w === run.wave && run.wave > 1; g.save(); g.translate(f.x * d, f.y * d); g.rotate(Math.atan2(-f.y, -f.x));
@@ -354,6 +355,24 @@ export class View {
       this.dragon(p.x, p.y, 54, p.flip, Math.floor(this.t * 7) % 2);
     }
     g.restore();
+  }
+  weather(land) { // under everything: lava breathing in the cracks, grass bending in the wind, shadows of clouds
+    const g = this.g, t = this.t;
+    if (land.lines) { g.strokeStyle = land.glow; g.lineCap = 'round'; g.globalCompositeOperation = 'lighter'; land.lines.forEach((p, i) => { const a = 0.5 + 0.5 * Math.sin(t * 1.6 + i * 1.57); g.globalAlpha = 0.05 + a * 0.07; g.lineWidth = 9; g.stroke(p); g.globalAlpha = 0.06 + a * 0.26; g.lineWidth = 2.4; g.stroke(p); }); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; }
+    if (land.tier > 3) return;
+    const W = this.w / this.s, H = this.h / this.s, x0 = this.user.x - W / 2, y0 = this.user.y - 12 - H / 2;
+    for (let i = 0; i < 2; i++) { const u = (t * 0.012 + i * 0.5) % 1, x = x0 - 160 + u * (W + 320), y = y0 + H * (0.25 + i * 0.45); g.globalAlpha = 0.1; g.fillStyle = '#0b1420'; g.beginPath(); g.ellipse(x, y, 120, 46, 0, 0, 7); g.ellipse(x + 62, y + 24, 86, 34, 0, 0, 7); g.fill(); } g.globalAlpha = 1;
+    for (const c of [0, 1]) { g.fillStyle = land.T.grass[c]; g.beginPath(); for (let i = c; i < 220; i += 2) { const x = ((i * 0.618) % 1 - 0.5) * 760, y = ((i * 0.377) % 1 - 0.5) * 760; if (x < x0 || x > x0 + W || y < y0 || y > y0 + H || x * x + y * y < 3600) continue; const b = wind(t, x) * 2; g.rect(x, y, 1.2, 2); g.rect(x + b * 0.5, y - 2, 1.2, 2); g.rect(x + b, y - 4, 1.2, 2); } g.fill(); }
+  }
+  stand(o, land) { // trees sway; embers, vents and crystals glow
+    const g = this.g, im = img[o.im], hot = o.im === 'vent' || o.im === 'burnt' ? '#ff8a2a' : o.im === 'corrupt' ? '#c45bff' : null; this.shadow(o.x, o.y, 12);
+    const k = o.im === 'pine' || o.im === 'deadtree' ? wind(this.t, o.x) * 0.05 : o.im === 'spears' ? wind(this.t, o.x) * 0.02 : 0;
+    g.save(); g.translate(o.x, o.y + 3); g.transform(o.flip ? -1 : 1, 0, -k, 1, 0, 0); g.drawImage(im, -im.width / 2, -im.height); g.restore();
+    if (hot) this.glow(o.x, o.y - im.height * 0.5, 20, hot, 0.3 * Math.max(0, flicker(this.t, o.x)));
+  }
+  leaves(land) { // blown across the greener lands
+    const g = this.g, W = this.w / this.s, H = this.h / this.s, z = 2.6, c = [['#fff6b8', '#a8c860'], ['#8aa04a', '#b98a3a'], ['#d9a04a', '#a8622a'], ['#b8a48c', '#8a7460']][land.tier - 1];
+    for (let i = 0; i < 12; i++) { const v = 0.7 + (i * 0.73) % 1 * 0.6, x = ((i * 0.618 + this.t * 0.05 * v) % 1 - 0.5) * W, y = ((i * 0.377 + this.t * 0.022 * v) % 1 - 0.5) * H + Math.sin(this.t * 1.4 + i * 2) * 9; g.globalAlpha = 0.7; g.fillStyle = c[i % 2]; g.fillRect(this.user.x + x, this.user.y - 12 + y, z, z * (0.4 + 0.6 * Math.abs(Math.sin(this.t * 3 + i)))); } g.globalAlpha = 1;
   }
   embers(land) { // sparks drifting up over the worst of the battlefields
     const g = this.g, W = this.w / this.s, H = this.h / this.s, z = 1.6 / this.s; g.fillStyle = land.glow;

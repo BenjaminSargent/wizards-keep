@@ -48,11 +48,13 @@ h2 { font-size:18px; margin:4px 0 2px; } p { margin:2px 0 10px; color:var(--dim)
 .btn .cur img { width:16px; height:16px; }
 .big { width:100%; padding:15px; font-size:18px; }
 
-.hero { position:relative; height:42dvh; min-height:230px; margin:-12px -12px 12px; background:url(assets/field.png) center 78%/cover; image-rendering:pixelated; overflow:hidden; display:grid; place-items:end center; }
+.hero { position:relative; height:42dvh; min-height:230px; margin:-12px -12px 12px; background:#14121c; overflow:hidden; display:grid; place-items:end center; }
 .hero::after { content:""; position:absolute; inset:0; background:linear-gradient(#14121c 0,transparent 40%,transparent 75%,#14121c); }
-.hero img.keep { height:74%; margin-bottom:8px; }
+.hero canvas { position:absolute; inset:0; width:100%; height:100%; }
 .hero h1 { position:absolute; z-index:1; top:12px; left:0; right:0; margin:0; text-align:center; font:800 34px/1 "Palatino","Book Antiqua",serif; letter-spacing:.5px; text-shadow:0 3px 0 #000,0 0 18px #7d4fd0; }
-.hero .foe { position:absolute; bottom:18%; height:15%; }
+.hero .foe { position:absolute; bottom:18%; height:15%; image-rendering:pixelated; transform-origin:50% 100%; animation:breathe 1.7s ease-in-out infinite alternate; }
+.hero .foe:nth-of-type(2) { animation-duration:2.6s; } .hero .foe:nth-of-type(3) { animation-duration:1.2s; } .hero .foe:nth-of-type(4) { animation-duration:1.4s; animation-delay:-.6s; }
+@keyframes breathe { to { scale:1.02 1.05; } }
 .tier { display:grid; grid-template-columns:48px 1fr 48px; align-items:center; text-align:center; gap:8px; margin-bottom:10px; }
 .tier strong { font-size:21px; display:block; } .tier .btn { padding:10px 0; font-size:18px; }
 .meter { height:9px; background:#000; border-radius:5px; overflow:hidden; margin-top:6px; } .meter i { display:block; height:100%; background:var(--gold); }
@@ -89,7 +91,7 @@ h2 { font-size:18px; margin:4px 0 2px; } p { margin:2px 0 10px; color:var(--dim)
 #modal { position:absolute; inset:0; z-index:10; background:#08070dd9; display:grid; place-items:center; padding:20px; }
 .box { width:100%; max-width:340px; background:#231f30; border:2px solid var(--edge); border-radius:12px; padding:20px; text-align:center; display:grid; gap:10px; max-height:calc(var(--h) * .86); overflow-y:auto; } .box h2 { font:800 26px/1.1 "Palatino",serif; } .box .cur { justify-content:center; font-size:18px; } .box .cur img { width:22px; height:22px; }
 .box .card { border-width:3px; padding:16px; } .box .card img { width:96px; height:96px; } .box .card b { font-size:18px; } .box .card small { font-size:14px; }
-@media (prefers-reduced-motion:reduce) { .toast,#banner.show { animation-timing-function:steps(1); } }
+@media (prefers-reduced-motion:reduce) { .hero .foe { animation:none; } .toast,#banner.show { animation-timing-function:steps(1); } }
 #bell { position:absolute; left:8px; top:8px; display:flex; align-items:center; gap:8px; line-height:1.2; pointer-events:none; } #bell button { pointer-events:auto; } #bell .chip { padding:9px 12px; background:#2d2543ee; } #bell .chip.on { background:#39602f; } #bell small { text-shadow:0 1px 2px #000,0 0 4px #000; }
 .pips { display:flex; flex-wrap:wrap; gap:3px; margin:3px 0; } .pips i { width:22px; height:6px; background:#000; border-radius:2px; overflow:hidden; } .pips u { display:block; height:100%; background:var(--green); } .pips .bad u { background:var(--red); } .pips .r1 { box-shadow:0 0 0 1px #d99a5b; } .pips .r2 { box-shadow:0 0 0 1px #e6ecf5; } .pips .r3 { box-shadow:0 0 0 1px #ffd36c; }
 .two { display:grid; gap:5px; }
