@@ -1,6 +1,6 @@
 // All tunable game numbers live here. No drawing, no saving.
 export const SAVE_EVERY = 3; // seconds between saves during a siege
-export const VERSION = 26; // shown in the game; tools/publish.sh raises it
+export const VERSION = 27; // shown in the game; tools/publish.sh raises it
 
 // The world is a set of rings around the wizard's tower at (0, 0). Each ring is cut into slots about CS wide.
 // Slot 0 of a ring points north and they run clockwise. Cell 0 is the castle itself; buildable rings start at 2.
@@ -50,7 +50,8 @@ export const KEEPS = [[125, 48, 11, 0.85, 'crystal'], [161, 55, 15, 0.8], [160, 
 });
 const LOOK = [0, 1, 2, 3, 3, 4, 4, 5, 5, 5]; // which tower each tier gets
 export const keepFor = tier => KEEPS[LOOK[Math.max(1, Math.min(LOOK.length, tier)) - 1]];
-export const REBORN = 5; // seconds nothing can hurt the tower after the phoenix brings it back
+// The Phoenix card, by level: seconds nothing can hurt the tower once it is back, then extra damage from everything for the rest of the siege.
+export const PHOENIX = { safe: l => 4 + l, might: l => +(0.3 + 0.2 * l).toFixed(2) };
 export const spawnDist = land => (land + 5) * CS;
 
 const pct = v => (v * 100).toFixed(v < 0.1 ? 1 : 0) + '%';
@@ -227,7 +228,7 @@ export const CARDS = {
   volley:  { name: 'Volley', img: 'arrows', rar: 1, v: l => 0.06 + 0.03 * l, d: v => `+${pct(v)} multishot chance` },
   chill:   { name: 'Frost Aura', img: 'snow', rar: 1, v: l => 0.08 + 0.04 * l, d: v => `Enemies in range move ${pct(v)} slower` },
   fury:    { name: 'Last Stand', img: 'bolt', rar: 2, v: l => 0.5 + 0.35 * l, d: v => `Up to +${pct(v)} damage as health falls` },
-  phoenix: { name: 'Phoenix', img: 'phoenix', rar: 2, v: l => 0.2 + 0.1 * l, d: v => `Once per siege, when the tower falls: rise again with ${pct(v)} health, and nothing can hurt it for ${REBORN} seconds` },
+  phoenix: { name: 'Phoenix', img: 'phoenix', rar: 2, v: l => l, d: l => `The first time the tower falls: back at full health, safe for ${PHOENIX.safe(l)}s, then +${pct(PHOENIX.might(l))} damage all siege` },
 };
 export const RARITY = ['Common', 'Rare', 'Epic'];
 export const RARITY_ODDS = [0.72, 0.23, 0.05];

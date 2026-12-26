@@ -58,6 +58,7 @@ export class Run {
   }
 
   emit(e) { if (!this.cfg.quiet) this.fx.push(e); }
+  fervor() { const l = this.card('phoenix'); return l && this.usedPhoenix ? D.PHOENIX.might(l) : 0; } // what the phoenix leaves behind
   card(id) { const l = this.cfg.cards[id]; return l ? D.CARDS[id].v(l) : 0; }
   weapon(id, track) { const w = this.cfg.weapons[id]; return w ? D.WEAPONS[id].tracks[track].val(w[track] || 0) : 0; }
   level(id) { return Math.min(D.STATS[id].max, (this.cfg.shop[id] || 0) + this.lv[id]); }
@@ -66,7 +67,7 @@ export class Run {
   recalc() {
     const old = this.S?.health, S = {};
     for (const id in D.STATS) S[id] = this.available(id) ? D.STATS[id].val(this.level(id)) : 0;
-    S.damage *= 1 + this.card('blades');
+    S.damage *= (1 + this.card('blades')) * (1 + this.fervor());
     S.speed *= 1 + this.card('haste');
     S.health *= 1 + this.card('heart');
     S.regen *= 1 + this.card('draught');
@@ -535,7 +536,7 @@ export class Run {
     if (this.hp > 0 || this.over) return;
     const p = this.card('phoenix');
     if (p && !this.usedPhoenix) {
-      this.usedPhoenix = true; this.hp = this.S.health * p; this.rebornT = D.REBORN; this.tally.phoenix = { wave: this.wave, kills: this.kills, by: e.type };
+      this.usedPhoenix = true; this.hp = this.S.health; this.rebornT = D.PHOENIX.safe(p); this.recalc(); this.tally.phoenix = { wave: this.wave, kills: this.kills, by: e.type };
       this.emit({ k: 'phoenix' });
     } else { this.hp = 0; this.over = true; this.killer = e.type; this.emit({ k: 'over' }); }
   }
@@ -596,7 +597,7 @@ export class Run {
     }
     this.waveT += dt;
     if (this.rebornT > 0) { // the blast carries everything outward for the first half second, warlords too
-      this.rebornT -= dt; if (this.rebornT > D.REBORN - 0.5) for (const o of this.enemies) { const d = dist(o, WIZ) || 1; o.x += o.x / d * 160 * dt; o.y += o.y / d * 160 * dt; }
+      this.rebornT -= dt; if (this.rebornT > D.PHOENIX.safe(this.card('phoenix')) - 0.5) for (const o of this.enemies) { const d = dist(o, WIZ) || 1; o.x += o.x / d * 160 * dt; o.y += o.y / d * 160 * dt; }
     }
     this.hp = Math.min(S.health, this.hp + S.regen * dt);
     while (this.pending.length && this.pending[0].at <= this.waveT) this.spawn(this.pending.shift().type);

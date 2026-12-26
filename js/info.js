@@ -168,9 +168,9 @@ function castle(r) {
 }
 
 function phoenix(r) {
-  const p = r.tally.phoenix;
-  return { title: 'Phoenix', img: 'phoenix', desc: r.usedPhoenix ? 'The phoenix has already brought your tower back this siege. It returns for the next one.' : 'Ready. The first time your tower falls, the phoenix brings it back and throws every enemy outward.',
-    rows: [['Comes back with', pct(r.card('phoenix')) + ' health'], ['Nothing can hurt it for', D.REBORN + 's'], ...(p ? [['Used at', 'wave ' + p.wave]] : [])] };
+  const p = r.tally.phoenix, l = r.card('phoenix'), used = r.usedPhoenix;
+  return { title: 'Phoenix', img: 'phoenix', desc: used ? 'The phoenix brought your tower back, and its fire still burns: everything you have hits harder until this siege ends.' : 'Ready. The first time your tower falls, the phoenix brings it back at full health and throws every enemy outward.',
+    rows: [[used ? 'Damage now' : 'Damage after that, all siege', '+' + pct(D.PHOENIX.might(l))], ['Nothing can hurt the tower for', D.PHOENIX.safe(l) + 's'], ...(p ? [['Rose at', 'wave ' + p.wave]] : [])], note: 'Works once per siege. Higher card levels make both stronger.' };
 }
 
 export const info = { stat, build, evo, spec, card, job, enemy, castle, phoenix };

@@ -330,6 +330,10 @@ export class View {
       const g = this.g, a = Math.min(1, run.rebornT), y = -14; this.glow(0, y, 74 + pulse * 3, '#ff9a2a', 0.4 * a); g.strokeStyle = '#ffd36c'; g.lineWidth = 2; g.globalAlpha = 0.7 * a; g.beginPath(); g.ellipse(0, y, 52 + pulse, 74 + pulse, 0, 0, 7); g.stroke();
       for (let i = 0; i < 30; i++) { const u = (this.t * 0.9 + i * 0.37) % 1, b = i * 2.4 + this.t * 0.8, s = 5 * (1 - u); g.globalAlpha = a * (1 - u); g.fillStyle = i % 2 ? '#ff7a1c' : '#ffc24a'; g.fillRect(Math.cos(b) * 50 - s / 2, y + Math.sin(b) * 70 - u * 22, s, s); } g.globalAlpha = 1;
     }
+    else if (run.usedPhoenix) { // its fire stays with the tower for the rest of the siege
+      const g = this.g, y = this.keep.circle; this.glow(p.x, p.y, 19 + pulse, '#ff9a2a', 0.45);
+      for (let i = 0; i < 16; i++) { const u = (this.t * (0.7 + i % 3 * 0.15) + i * 0.37) % 1, b = i * 0.393, s = 4.5 * (1 - u); g.globalAlpha = 0.9 * (1 - u); g.fillStyle = i % 2 ? '#ff7a1c' : '#ffc24a'; g.fillRect(Math.cos(b) * 27 - s / 2, y + Math.sin(b) * 10 - u * 17, s, s); } g.globalAlpha = 1;
+    }
     if (run.wardT > 0) { this.glow(p.x, p.y, 20 + pulse * 2, GLOW.ward, 0.75); }
     if (run.goldenT > 0) { this.rays(p.x, p.y, 120, 14, this.t * 0.5, GLOW.golden, 0.16); this.glow(p.x, p.y, 24 + pulse * 3, GLOW.golden, 0.9); }
   }
