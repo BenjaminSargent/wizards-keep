@@ -13,12 +13,49 @@
 <link rel="icon" href="assets/icon.png">
 <link rel="apple-touch-icon" href="assets/icon.png">
 <!-- versions: tools/publish.sh keeps this block up to date, so a phone never mixes files from two versions -->
-<link rel="stylesheet" href="style.css?v=45">
-<script type="importmap">{"imports": {"./js/alive.js": "./js/alive.js?v=45", "./js/anims.js": "./js/anims.js?v=45", "./js/audio.js": "./js/audio.js?v=45", "./js/cloud.js": "./js/cloud.js?v=45", "./js/coach.js": "./js/coach.js?v=45", "./js/data.js": "./js/data.js?v=45", "./js/info.js": "./js/info.js?v=45", "./js/land.js": "./js/land.js?v=45", "./js/main.js": "./js/main.js?v=45", "./js/meta.js": "./js/meta.js?v=45", "./js/offline.js": "./js/offline.js?v=45", "./js/planner.js": "./js/planner.js?v=45", "./js/render.js": "./js/render.js?v=45", "./js/scene.js": "./js/scene.js?v=45", "./js/sim.js": "./js/sim.js?v=45"}}</script>
+<link rel="stylesheet" href="style.css?v=46">
+<script type="importmap">{"imports": {"./js/alive.js": "./js/alive.js?v=46", "./js/anims.js": "./js/anims.js?v=46", "./js/audio.js": "./js/audio.js?v=46", "./js/cloud.js": "./js/cloud.js?v=46", "./js/coach.js": "./js/coach.js?v=46", "./js/data.js": "./js/data.js?v=46", "./js/info.js": "./js/info.js?v=46", "./js/land.js": "./js/land.js?v=46", "./js/main.js": "./js/main.js?v=46", "./js/meta.js": "./js/meta.js?v=46", "./js/offline.js": "./js/offline.js?v=46", "./js/planner.js": "./js/planner.js?v=46", "./js/render.js": "./js/render.js?v=46", "./js/scene.js": "./js/scene.js?v=46", "./js/sim.js": "./js/sim.js?v=46", "./js/stats.js": "./js/stats.js?v=46"}}</script>
 <script type="module">import './js/main.js';</script>
 <!-- /versions -->
 </head>
 <body>
+<!-- Pocket Change Games splash, set in this game's world: the wizard lifts the coin while a goblin eyes it. Then it is the loading screen until the game says 'keep-ready'.
+     Plays once per opening; a reload only shows the loading bar, and only if loading is slow. A tap skips it. Pictures: assets/brand/ and the game's own characters. -->
+<div id="splash" hidden><canvas width="320" height="224"></canvas><div class="load"><i></i></div><p>Raising the keep…</p></div>
+<script>
+(() => {
+  const el = document.getElementById('splash'), cv = el.firstChild, g = cv.getContext('2d'), bar = el.querySelector('i'), pic = src => { const i = new Image(); i.src = src; return i; };
+  let seen = null; try { seen = sessionStorage.getItem('splash'); sessionStorage.setItem('splash', '1'); } catch { /* private mode: just show it */ }
+  const COLS = 8, FRAMES = 48, FPS = 24, HOLD = 650, LAND = 30, still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let t = seen ? 1e6 : 0, last = 0, over = false, ready = false, skip = false;
+  const size = () => { const k = Math.min(innerWidth / 224, innerHeight / 270, 4); cv.style.width = 320 * k + 'px'; cv.style.height = 224 * k + 'px'; };
+  const end = () => { if (over) return; over = true; removeEventListener('resize', size); el.style.opacity = 0; el.style.pointerEvents = 'none'; setTimeout(() => el.remove(), 320); };
+  window.keepLoading = n => { bar.style.width = Math.round(n * 100) + '%'; };
+  addEventListener('keep-ready', () => { ready = true; window.keepLoading(1); if (el.hidden || skip) end(); });
+  setTimeout(end, 20000); // never stand in the way of the game for good
+  size(); addEventListener('resize', size); el.addEventListener('click', () => { skip = true; t = Math.max(t, 1e6); if (ready) end(); });
+  const sheet = pic('assets/brand/splash_sheet.png'), mage = pic('assets/anim/mage.png'), goblin = pic('assets/anim/goblin.png');
+  const who = (im, w, h, col, row, x, y, flip) => { if (!im.naturalWidth) return; g.save(); g.translate(Math.round(x), y); if (flip) g.scale(-1, 1); g.drawImage(im, col * w, row * h, w, h, -w / 2, -h, w, h); g.restore(); };
+  const STARS = [[58, 22], [74, 58], [92, 12], [104, 36], [212, 16], [226, 44], [244, 24], [262, 62], [268, 10], [52, 88]];
+  const draw = now => {
+    if (over) return;
+    t += Math.min(now - (last || now), 50); last = now; // a slow start must not swallow the first frames
+    const at = still ? FRAMES : t * FPS / 1000, f = Math.min(FRAMES - 1, Math.floor(at)), T = now / 1000;
+    if (sheet.naturalWidth) g.drawImage(sheet, f % COLS * 320, Math.floor(f / COLS) * 224, 320, 224, 0, 0, 320, 224); else { g.fillStyle = '#1b1826'; g.fillRect(0, 0, 320, 224); }
+    STARS.forEach(([x, y], i) => { g.fillStyle = `rgba(174,205,255,${still ? .5 : .35 + .3 * Math.sin(T * 2 + i * 1.9)})`; g.fillRect(x, y, 1 + i % 2, 1 + i % 2); });
+    g.fillStyle = '#0006'; g.fillRect(70, 138, 24, 2);
+    const cast = at >= 10 && at < LAND; // he holds the coin up with his staff
+    who(mage, 48, 46, cast ? 2 + Math.floor(at / 3) % 2 : at < 10 || at > LAND + 6 ? Math.floor(T * 4) % 8 : 5, cast ? 4 : at >= LAND && at <= LAND + 6 ? 4 : 7, 82, 145, false);
+    if (cast) for (let i = 0; i < 9; i++) { const q = (i / 9 + at / 14) % 1, y0 = 108, y1 = at < 14 ? 40 : 22, x = 94 + (160 - 94) * q, y = y0 + (y1 - y0) * q - Math.sin(q * Math.PI) * 14; g.fillStyle = i % 3 ? '#8fdcff' : '#fff'; g.fillRect(Math.round(x), Math.round(y), 2 - i % 2, 2 - i % 2); }
+    // the goblin creeps up on the coin, grabs at it, and slinks off when it drops back in the pocket
+    if (!still) { const inn = Math.min(1, at / 12), out = Math.max(0, at - LAND - 4), x = 290 - 52 * inn + out * 2.6; if (x < 310) { const hop = at > 14 && at < 28 ? Math.abs(Math.sin((at - 14) / 14 * Math.PI * 2)) * 9 : 0; if (!hop) { g.fillStyle = '#0006'; g.fillRect(x - 10, 138, 20, 2); } who(goblin, 48, 40, inn < 1 || out ? Math.floor(at / 1.5) % 8 : hop ? 4 : 0, inn < 1 || out ? 1 : hop ? 4 : 7, x, 145 - Math.round(hop), !out); } }
+    el.classList.toggle('wait', !ready && at > FRAMES);
+    if (at > FRAMES + HOLD * FPS / 1000 && ready) end(); else requestAnimationFrame(draw);
+  };
+  if (seen) setTimeout(() => { if (over || ready) return end(); el.hidden = false; requestAnimationFrame(draw); }, 350);
+  else { el.hidden = false; const go = () => requestAnimationFrame(draw); sheet.onload = go; sheet.onerror = go; }
+})();
+</script>
 <div id="app">
   <section id="home">
     <header class="bar" id="purse"></header>

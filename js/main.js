@@ -8,6 +8,7 @@ import { Planner, planCost, samePlan } from './planner.js';
 import { info } from './info.js';
 import { Coach } from './coach.js';
 import { sound, wake, setMuted } from './audio.js';
+import { Stats } from './stats.js';
 import { Cloud, tidy, pretty } from './cloud.js';
 import { offline, start as startOffline, lookForUpdate } from './offline.js';
 
@@ -27,6 +28,7 @@ function save() {
     localStorage.setItem(KEY, JSON.stringify(meta.d));
   } catch { if (!warned) { warned = true; toast('<b>Your progress is not being saved.</b> This browser is blocking storage, or it is full.'); } }
 }
+const stats = new Stats(meta);
 const cloud = new Cloud(() => JSON.stringify(meta.d)); cloud.tidied(localStorage.getItem(KEY));
 function retire() { stale = true; paused = true; modal('<h2>Open somewhere else</h2><p>The game was opened in another tab, and your newest progress is there.</p><button class="btn gold big" data-act="reload">Play here instead</button>'); }
 setMuted(meta.d.mute);
@@ -93,7 +95,7 @@ const pages = {
     ${s ? `<button class="btn gold big" data-act="resume">Continue siege · wave ${s.wave}</button><div style="height:8px"></div><button class="btn big" data-act="start">Start a new siege</button>` : `<button class="btn gold big" data-act="start">Defend the castle</button>`}
     ${meta.past(D.DAILY_AFTER) ? dailyBtn() : ''}${meta.past(10) ? `<button class="btn big" style="margin-top:8px;font-size:15px" data-act="plan">Plan your defenses${d.plan.length ? ` · ${d.plan.length} piece${d.plan.length > 1 ? 's' : ''}` : ''}</button>` : ''}
     ${next ? `<div style="margin-top:14px"><small>Next reward at wave ${next.w}: ${reward(next)}</small><div class="meter"><i style="width:${Math.min(100, best / next.w * 100)}%"></i></div></div>` : ''}
-    ${t === meta.maxTier() && t < D.TIERS ? `<p style="margin-top:10px">Hold out to wave ${D.tierWave(t)} here to travel on to ${D.landName(t + 1)}${D.keepFor(t + 1) !== D.keepFor(t) ? ', where your wizard and tower grow mightier' : ''}.</p>` : ''}${cloud.on || meta.past(10) ? `<button class="btn" style="margin:16px auto 0;display:block;font-size:13.5px" data-act="cloud">Cloud save: ${cloudState()}</button>` : ''}${offline.fresh ? `<button class="btn gold" style="margin:16px auto 0;display:block" data-act="update">A new version is ready: load it</button>` : ''}<p class="ver">Version ${D.VERSION}</p>`;
+    ${t === meta.maxTier() && t < D.TIERS ? `<p style="margin-top:10px">Hold out to wave ${D.tierWave(t)} here to travel on to ${D.landName(t + 1)}${D.keepFor(t + 1) !== D.keepFor(t) ? ', where your wizard and tower grow mightier' : ''}.</p>` : ''}${cloud.on || meta.past(10) ? `<button class="btn" style="margin:16px auto 0;display:block;font-size:13.5px" data-act="cloud">Cloud save: ${cloudState()}</button>` : ''}${offline.fresh ? `<button class="btn gold" style="margin:16px auto 0;display:block" data-act="update">A new version is ready: load it</button>` : ''}<p class="ver">Version ${D.VERSION} · Pocket Change Games</p>`;
   },
   shop() { return room ? roomPage() : keepPage(); },
   cards() {
@@ -352,6 +354,7 @@ function bank(ended) {
   if (got.length) {
     run.cfg.unlocks = meta.unlocks(); run.cfg.permits = meta.permits(); run.cfg.weapons = meta.specials(); run.recalc();
     for (const m of got) { meta.d.fresh.push(...[m.unlock, m.also].filter(Boolean)); toast(`Wave ${m.w}! ${reward(m)}${m.why && !meta.d.vet ? `<br><small>${m.why}</small>` : ''}`, !!m.why); } sound('loot');
+    stats.add('reach', { t: run.tier, w: run.wave });
     const up = got.find(m => m.unlock?.startsWith('tier')); if (up && !ended) tierOpen(+up.unlock.slice(4));
   }
   if (ended) d.kills += run.kills; d.tot.gold = Math.max(d.tot.gold || 0, run.earn.gold);
@@ -373,6 +376,7 @@ function shares(o, name, n) {
 const recap = (title, rows) => rows.length ? `<section><h3>${title}</h3><dl>${rows.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl></section>` : '';
 function finish() {
   if (endShown) return; endShown = true;
+  stats.add('end', { t: run.tier, w: run.wave, by: run.hp <= 0 ? run.killer : null, ...(run.daily ? { daily: run.cfg.twist } : {}) }); stats.send();
   const before = (run.daily ? meta.d.day.best : meta.d.best[run.tier]) || 0; bank(true); const top = run.daily ? meta.d.day.best : meta.d.best[run.tier];
   const r = run.wave > before || run.wave === top;
   const early = !meta.d.vet && meta.d.runs <= 3, nx = run.daily ? D.DAILY[meta.d.day.got] : D.MILESTONES.find(m => m.t === run.tier && !meta.d.claimed.includes(m.id));
@@ -392,7 +396,7 @@ function finish() {
 const cloudState = () => !cloud.on ? 'off' : clash ? 'needs you' : cloud.error ? 'waiting for a connection' : 'on';
 function settings() {
   const d = meta.d, row = (n, on, a) => `<button class="set" data-act="${a}"><span>${n}</span><b class="${on === true ? 'on' : ''}">${on === true ? 'On' : on === false ? 'Off' : on}</b></button>`;
-  modal(`<h2>Settings</h2><div class="sets">${row('Sound', !d.mute, 'muteSet')}${row('Hints', !d.hintsOff, 'hints')}${row('Cloud save', cloudState().replace(/^./, c => c.toUpperCase()), 'cloud')}${row('Plays offline', offline.ready ? 'Ready' : offline.failed || !navigator.serviceWorker ? 'Not here' : 'Not yet', 'offlineInfo')}${row('Screen fit', 'Check', 'fit')}</div><button class="btn gold" data-act="close">Done</button><button class="btn red" data-act="erase1">Start from the beginning</button><p class="ver">Wizard's Keep ${D.VERSION}</p>`);
+  modal(`<h2>Settings</h2><div class="sets">${row('Sound', !d.mute, 'muteSet')}${row('Hints', !d.hintsOff, 'hints')}${row('Cloud save', cloudState().replace(/^./, c => c.toUpperCase()), 'cloud')}${row('Plays offline', offline.ready ? 'Ready' : offline.failed || !navigator.serviceWorker ? 'Not here' : 'Not yet', 'offlineInfo')}${row('Screen fit', 'Check', 'fit')}${row('Share play stats', stats.on, 'statsInfo')}</div><button class="btn gold" data-act="close">Done</button><button class="btn red" data-act="erase1">Start from the beginning</button><button class="btn" data-act="credits">Credits</button><p class="ver">Wizard's Keep ${D.VERSION}</p>`);
 }
 function leave(p) { run = null; endShown = false; page = p; $('#battle').hidden = true; $('#home').hidden = false; closeModal(); home(); $('#page').scrollTop = 0; }
 
@@ -456,8 +460,9 @@ setInterval(() => { if (!document.hidden) sync(); }, 20000);
 const many = (n, f) => { let ok = false; for (let i = 0; i < n && f(); i++) ok = true; sound(ok ? 'buy' : 'no'); };
 const act = {
   hintOk() { coach.ok(meta.d); }, folkHelp() { wasPaused = paused; paused = infoOpen = true; modal(`<h2>Your people</h2>${[['Jobs', '+1 moves the healthiest person from the busiest other job. Between waves everyone helps collect drops.'], ['Orders', 'Go out or Stay inside applies during battle. Anyone inside the tower is safe.'], ['Wounds', 'Wounds last until a healer mends them. The badly hurt take shelter by themselves.'], ['The fallen', 'One comes back free after each wave. Auto-replace pays for the rest between waves, before anything is built. Each one costs more than the last.'], ['Ranks', 'People who last enough waves rise to Veteran, Elite and Champion: tougher, and better at their work.'], ['More people', 'Train them under Utility, and toughen them under Defense.']].map(([a, b]) => `<p style="text-align:left"><b>${a}.</b> ${b}</p>`).join('')}<button class="btn gold" data-act="closeInfo">Got it</button>`); },
-  settings() { settings(); },
+  settings() { settings(); }, credits() { modal(`<h2>Credits</h2><img class="studio" src="assets/brand/logo.png" alt="Pocket Change Games"><p><b>Wizard's Keep</b><br>A Pocket Change Games game</p><p><small>Pixel art made with PixelLab</small></p><a class="btn" href="privacy.html" target="_blank" rel="noopener">Privacy</a><button class="btn gold" data-act="settings">Back</button><p class="ver">Version ${D.VERSION}</p>`); },
   offlineInfo() { modal(`<h2>Playing offline</h2><p>${offline.ready ? 'The whole game is stored on this device. It opens and plays without a connection.' : 'The game is not stored on this device yet. Keep it open for a minute with a good connection, then look here again.'}</p><p>Your progress is always saved on this device first.${cloud.on ? ' Your cloud save catches up when you are back online.' : ''}</p><button class="btn gold" data-act="settings">Back</button>`); },
+  statsInfo() { modal(`<h2>Play stats</h2><p>To see where the game gets too hard or dull, it sends how far you got, how long you played and how sieges ended.</p><p>It uses a random number for this device. It never sends your name, your save code or anything else about you. Turning this off also deletes what this device sent.</p><button class="btn gold" data-act="statsSet">${stats.on ? 'Turn it off' : 'Turn it on'}</button><a class="btn" href="privacy.html" target="_blank" rel="noopener">Privacy</a><button class="btn" data-act="settings">Back</button>`); }, statsSet() { stats.toggle(); settings(); },
   update() { run ? keep() : save(); location.reload(); }, hints() { const d = meta.d; d.hintsOff = !d.hintsOff; if (!d.hintsOff) d.hints = {}; settings(); }, muteSet() { act.mute(); settings(); },
   erase1() { modal(`<h2>Start from the beginning?</h2><p>This erases your gold, upgrades, relics, specials and progress on the road on this device. It cannot be undone.</p>${cloud.on ? `<p>Your cloud save stays as it is. Keep its code to get it back:</p><div class="code">${pretty(cloud.link.code)}</div>` : ''}<button class="btn gold" data-act="close">Keep my progress</button><button class="btn red" data-act="erase2">Erase everything</button>`); },
   erase2() { if (cloud.on) cloud.off(); stale = true; try { localStorage.removeItem(KEY); localStorage.removeItem(BAK); } catch { /* nothing to erase */ } location.reload(); },
@@ -628,11 +633,11 @@ try { screen.orientation.lock('portrait').catch(() => {}); } catch { /* only som
 fit(); settle();
 const newer = () => { try { return !stale && localStorage.getItem(OWN) !== me; } catch { return false; } };
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) { if (newer() || offline.fresh && !run) return location.reload(); lookForUpdate(); look(); return; } // another copy was played meanwhile: pick up its progress
-  if (run) keep(); else save(); sync(true);
+  if (!document.hidden) { if (newer() || offline.fresh && !run) return location.reload(); lookForUpdate(); look(); stats.back(); return; } // another copy was played meanwhile: pick up its progress
+  if (run) keep(); else save(); sync(true); stats.leave();
   if (run && !run.over && !run.planner && $('#modal').hidden) act.pause();
 });
-addEventListener('pagehide', () => { if (!newer()) run ? keep() : save(); });
+addEventListener('pagehide', () => { if (!newer()) run ? keep() : save(); stats.leave(); });
 
 // A new version was stored while playing. Load it at once if the player has only just opened the game and touched nothing; otherwise offer it on the Siege page.
 let touched = false; addEventListener('pointerdown', () => { touched = true; }, { once: true, capture: true });
@@ -641,4 +646,4 @@ startOffline(() => { if (!touched && !run && !stale) return location.reload(); i
 view = new View($('#cv')); wireCanvas($('#cv'));
 if (location.hostname === 'localhost') window.game = { meta, get run() { return run; }, view, save, home };
 // Wait a moment for a newer cloud save, but never hold the game up for long.
-Promise.all([loadArt(), Promise.race([look(), new Promise(r => setTimeout(r, 2500))])]).then(() => { if (stale) return; home(); requestAnimationFrame(t => { lastT = t; frame(t); }); });
+Promise.all([loadArt(n => window.keepLoading?.(n)), Promise.race([look(), new Promise(r => setTimeout(r, 2500))])]).then(() => { if (stale) return; stats.open(!meta.d.runs, matchMedia('(display-mode: standalone)').matches || navigator.standalone ? 'icon' : 'browser'); home(); requestAnimationFrame(t => { lastT = t; frame(t); }); dispatchEvent(new Event('keep-ready')); });

@@ -1,7 +1,7 @@
 // Cloud saves, shared between devices by a private code. The device's own save always comes first; this keeps a copy online. No DOM here.
 import { RELEASE } from './data.js';
 
-const URL = 'https://orrrlulfgqysrwxqpzzp.supabase.co/rest/v1/rpc/', PUBLIC_KEY = 'sb_publishable_eeDfG0UzMEv-tHUZzTtBgA_mPHfySTB'; // made to be public: it can only call tools/supabase_saves.sql
+export const URL = 'https://orrrlulfgqysrwxqpzzp.supabase.co/rest/v1/rpc/', PUBLIC_KEY = 'sb_publishable_eeDfG0UzMEv-tHUZzTtBgA_mPHfySTB'; // made to be public: it can only call what tools/supabase_*.sql allow
 const KEY = 'wizards-keep-cloud', LETTERS = '23456789ABCDEFGHJKMNPQRSTUVWXYZ', LEN = 12;
 
 export const tidy = s => s.toUpperCase().replace(/[^0-9A-Z]/g, '');

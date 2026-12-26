@@ -9,7 +9,7 @@ const names = [...D.KEEPS.map(k => k.img), 'crystal', 'crystal2', 'pine', 'rock'
 export const img = {};
 export const sheets = {}; // the characters' walk and attack frames, built by tools/build_anims.py
 const load = (into, n, src) => new Promise(ok => { const i = into[n] = new Image(); i.onload = i.onerror = ok; i.src = src; });
-export const loadArt = () => Promise.all([...names.map(n => load(img, n, `assets/${n}.png`)), ...Object.keys(ANIMS).map(n => load(sheets, n, `assets/anim/${n}.png`))]);
+export const loadArt = tell => { const all = [...names.map(n => load(img, n, `assets/${n}.png`)), ...Object.keys(ANIMS).map(n => load(sheets, n, `assets/anim/${n}.png`))]; let n = 0; for (const p of all) p.then(() => tell?.(++n / all.length)); return Promise.all(all); };
 // Coloured copies for frozen, hit, stunned and slowed. Made once each: Safari has no canvas filters.
 const TINTS = { ice: '#a6e2ff90', hit: '#ffffff90', shock: '#ffe66a80', slow: '#7fb4e048', rim: '#fff0d8' }, tinted = {};
 function sheet(n, tint) {

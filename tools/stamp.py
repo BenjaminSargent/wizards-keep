@@ -16,7 +16,7 @@ s, n = re.subn(r'<!-- versions:.*?<!-- /versions -->', lambda m: block, p.read_t
 assert n == 1
 p.write_text(s)
 
-names = ['index.html', 'style.css', 'manifest.json'] + sorted(str(q.relative_to(root)) for q in [*(root / 'js').glob('*.js'), *(root / 'assets').rglob('*.png')])
+names = ['index.html', 'privacy.html', 'style.css', 'manifest.json'] + sorted(str(q.relative_to(root)) for q in [*(root / 'js').glob('*.js'), *(root / 'assets').rglob('*.png')])
 sums = {n: hashlib.sha256((root / n).read_bytes()).hexdigest()[:16] for n in names}
 w = root / 'sw.js'
 s, n = re.subn(r'/\* files \*/.*?/\* end \*/', lambda m: f'/* files */\nconst RELEASE = {v}, FILES = {json.dumps(sums)};\n/* end */', w.read_text(), flags=re.S)
