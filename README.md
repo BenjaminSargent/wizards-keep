@@ -87,3 +87,9 @@ The menus were redesigned in 1.42 to 1.45 so the game stands apart from other to
 | Lands on the Long Road | `tier`, names in `LANDS` |
 | Relics, places by the crystal | `CARDS`, `cardSlots`, page `cards` |
 | Stormcall, Hungry Rift, Harvest Moon | specials `chain`, `vortex`, `golden` |
+
+## Splash, credits, stats and events
+
+- **Pocket Change Games splash** (inline in `index.html`): the shared studio animation (`assets/brand/splash_sheet.png`) with this game's wizard and goblin around it. It doubles as the loading screen until `js/main.js` sends `keep-ready`. `assets/brand/logo.png` is its last frame, for Credits and `privacy.html`.
+- **Play stats** (`js/stats.js`): anonymous, off switch in Settings, only sent from the live site. `tools/supabase_stats.sql` sets up the table once; `node tools/report.mjs` prints the totals (needs the private report key in `~/.wizards-keep-report-key`). Until the script is run, events wait on the device.
+- **Lantern Festival** (`FEST` in `js/data.js`, `fest`/`addFlames`/`light` in `js/meta.js`): two weeks on, two weeks off, from 2026-12-26. A wave beaten is 1 flame, a lamp thief (every fifth wave) 5, at most 120 a day; 1,000 flames light all 14 lanterns, so about 9 days of play finish it.

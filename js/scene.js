@@ -1,7 +1,7 @@
 // The living picture at the top of the Siege page: the chosen tier's land, with its tower, wind, weather and lights.
 import * as D from './data.js';
 import { ANIMS } from './anims.js';
-import { img, sheets, SCALE, FEET } from './render.js';
+import { img, sheets, SCALE, FEET, lanternAt } from './render.js';
 import { aura, drawTower, waves, shine, wind, WAVES, LAVA_PX, VOID_PX } from './alive.js';
 // air: what drifts through it. grass: colours of the swaying blades. clouds: shadows passing over. light: which pixels glow. edge: what grows in front, swaying.
 const SCENES = [
@@ -70,13 +70,14 @@ export class Scene {
     const K = D.keepFor(tier), im = img[K.img], gem = img[K.crystal], m = sheets[K.who], A = ANIMS[K.who], pow = D.KEEPS.indexOf(K); if (!im?.width || !gem?.width || !m?.width) return;
     const z = h * 0.74 / (im.height + 6); g.setTransform(z * d, 0, 0, z * d, w / 2 * d, (h - 8) * d); g.imageSmoothingEnabled = false;
     g.fillStyle = '#0006'; g.beginPath(); g.ellipse(0, -5, im.width * 0.44, 9, 0, 0, 7); g.fill();
-    drawTower(g, im, t, 1, D.KEEPS.indexOf(K) > 3);
+    const hang = back => { if (this.lanterns && img.lantern?.width) for (let i = 0; i < 4; i++) { const p = lanternAt(i, t); if (p.back !== back) continue; const x = p.x * 1.15, y = p.y * 1.15 - 62, c = g.createRadialGradient(x, y, 0, x, y, 20); c.addColorStop(0, '#ffc04a'); c.addColorStop(1, '#ffc04a00'); g.globalAlpha = 0.45 + p.f; g.fillStyle = c; g.fillRect(x - 20, y - 20, 40, 40); g.globalAlpha = 1; g.drawImage(img.lantern, x - 8, y - 10, 16, 20); } };
+    hang(true); drawTower(g, im, t, 1, D.KEEPS.indexOf(K) > 3);
     const cy = K.gem - im.height + Math.sin(t * 1.7) * 1.6, r = 24 + Math.sin(t * 1.7) * 3, c = g.createRadialGradient(0, cy, 0, 0, cy, r); c.addColorStop(0, '#dff4ff'); c.addColorStop(0.3, '#6cc4f5'); c.addColorStop(1, '#6cc4f500'); g.globalAlpha = 0.42; g.fillStyle = c; g.fillRect(-r, cy - r, r * 2, r * 2); g.globalAlpha = 1;
     g.drawImage(gem, -gem.width / 2, cy - gem.height / 2);
     // He stands and breathes, and once in a while raises his staff to the crystal.
     const rest = CAST_EVERY - 1.8, q = t % CAST_EVERY, u = q - rest, cast = u > 0, col = !cast ? breathe(t, 4.8) : u < 0.3 ? 1 : u < 1.4 ? 2 + Math.floor(t * 8) % 2 : u < 1.65 ? 5 : 8, k = SCALE[K.who] / K.size, y = K.floor - im.height + 3 + 3 / K.size;
     aura(g, K.aura, pow, t, 0, y, k / 0.8, true);
     if (cast) { const a = Math.sin(u / 1.8 * Math.PI), sx = -7 / K.size, sy = y - 20 / K.size; g.strokeStyle = '#8fdcff'; g.lineCap = 'round'; for (const [lw, b] of [[3.5, 0.45], [1.2, 1]]) { g.lineWidth = lw; g.globalAlpha = a * b; g.beginPath(); g.moveTo(sx, sy); g.quadraticCurveTo(sx - 5 + Math.sin(t * 20) * 2, (sy + cy) / 2, 0, cy); g.stroke(); } g.globalAlpha = 1; }
-    g.drawImage(m, col * A.w, (cast ? 3 : 6) * A.h, A.w, A.h, -A.w * k / 2, y + (FEET - A.h) * k, A.w * k, A.h * k); aura(g, K.aura, pow, t, 0, y, k / 0.8, false);
+    g.drawImage(m, col * A.w, (cast ? 3 : 6) * A.h, A.w, A.h, -A.w * k / 2, y + (FEET - A.h) * k, A.w * k, A.h * k); aura(g, K.aura, pow, t, 0, y, k / 0.8, false); hang(false);
   }
 }

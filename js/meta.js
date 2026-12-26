@@ -1,7 +1,7 @@
 // Everything that lasts between runs: gold, gems, runes, and what they bought.
 import * as D from './data.js';
 
-export const fresh = () => ({ v: 6, vet: false, hints: {}, hintsOff: false, fresh: [], gold: 0, gems: 0, runes: 0, shop: {}, towers: {}, cards: {}, equip: [], cardSlots: 1, weapons: {}, best: {}, claimed: [], plan: [], last: [], auto: true, autoWall: true, autoHorn: false, autoCast: false, autoRecruit: false, jobs: { builder: 1, bowman: 1, gatherer: 1 }, tier: 1, runs: 0, kills: 0, speed: 1, fast: 0, mute: false, snap: null, tot: {}, deeds: {}, day: null, gifts: { chest: 0, days: [], week: '', month: '', owed: [] } });
+export const fresh = () => ({ v: 6, vet: false, hints: {}, hintsOff: false, fresh: [], gold: 0, gems: 0, runes: 0, shop: {}, towers: {}, cards: {}, equip: [], cardSlots: 1, weapons: {}, best: {}, claimed: [], plan: [], last: [], auto: true, autoWall: true, autoHorn: false, autoCast: false, autoRecruit: false, jobs: { builder: 1, bowman: 1, gatherer: 1 }, tier: 1, runs: 0, kills: 0, speed: 1, fast: 0, mute: false, snap: null, tot: {}, deeds: {}, day: null, gifts: { chest: 0, days: [], week: '', month: '', owed: [] }, fest: null, looks: {} });
 
 export class Meta {
   constructor(data) {
@@ -54,7 +54,7 @@ export class Meta {
   config(snap, daily) {
     const d = this.d;
     return { tier: snap ? snap.tier : daily ? d.day.tier : d.tier, shop: { ...d.shop }, unlocks: this.unlocks(), towers: { ...d.towers, ...Object.fromEntries(D.WALLS.map(k => [k, d.towers.palisade || 0])) }, permits: this.permits(), plan: d.plan, auto: d.auto, autoHorn: d.autoHorn, autoCast: d.autoCast, autoWall: d.autoWall, autoRecruit: d.autoRecruit, jobs: { ...d.jobs },
-      twist: daily ? d.day.twist : null, cards: Object.fromEntries(d.equip.map(id => [id, D.cardLevel(d.cards[id])])), weapons: this.specials(), snap };
+      fest: !!D.festOn() && this.past(5), twist: daily ? d.day.twist : null, cards: Object.fromEntries(d.equip.map(id => [id, D.cardLevel(d.cards[id])])), weapons: this.specials(), snap };
   }
 
   // Record the wave reached; hands out any milestones and returns them.
@@ -97,6 +97,20 @@ export class Meta {
     if (k === 'chest') { if (this.chestIn(now)) return null; p = { gold: this.chestGold(), gems: D.CHEST.gems }; g.chest = now; }
     else { const i = g.owed.indexOf(k); if (i < 0) return null; g.owed.splice(i, 1); p = D.VISITS[k]; }
     d.gold += p.gold || 0; d.gems += p.gems; d.runes += p.runes || 0; return { gold: p.gold, gems: p.gems, runes: p.runes };
+  }
+  // --- the festival --- (only playing changes it, so opening the game on two devices never makes two different saves)
+  fest(day) { const on = D.festOn(day), f = this.d.fest; return on ? f?.id === on.id ? f : { id: on.id, got: 0, lit: 0, day: '', n: 0 } : f && this.festReady(f) ? f : null; }
+  festReady(f = this.fest()) { if (!f) return 0; let sum = 0, n = 0; for (const s of D.FEST.steps) { sum += s; if (f.got >= sum) n++; } return n - f.lit; } // lanterns that can be lit now
+  addFlames(n, day = D.today()) { // up to so many a day; returns how many counted
+    if (!D.festOn(day) || !n) return 0;
+    let f = this.fest(day); if (f !== this.d.fest) { while (this.d.fest && this.light(this.d.fest)); this.d.fest = f; } // a new festival: whatever was earned in the last one is paid out first
+    if (f.day !== day) { f.day = day; f.n = 0; }
+    const add = Math.max(0, Math.min(n, D.FEST.cap - f.n)); f.n += add; f.got += add; return add;
+  }
+  festPay(i) { const p = D.FEST.pay[i]; return !p ? null : p.look && this.d.looks[p.look] ? D.FEST.again : p.chests ? { gold: p.chests * this.chestGold() } : p; }
+  light(f = this.fest()) { // light the next lantern and take its reward
+    if (!f || this.festReady(f) < 1) return null;
+    const d = this.d, p = this.festPay(f.lit++); if (p.look) d.looks[p.look] = true; d.gold += p.gold || 0; d.gems += p.gems || 0; d.runes += p.runes || 0; return p;
   }
   reachDaily(wave) { // hands out the day's rewards
     const y = this.d.day, got = []; y.best = Math.max(y.best, wave);

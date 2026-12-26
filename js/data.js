@@ -1,7 +1,7 @@
 // All tunable game numbers live here. No drawing, no saving.
 export const SAVE_EVERY = 3; // seconds between saves during a siege
-export const VERSION = '1.46'; // shown in the game; tools/publish.sh raises it
-export const RELEASE = 46; // counts every update ever: cloud saves and file addresses compare this one
+export const VERSION = '1.47'; // shown in the game; tools/publish.sh raises it
+export const RELEASE = 47; // counts every update ever: cloud saves and file addresses compare this one
 
 // The world is a set of rings around the wizard's tower at (0, 0). Each ring is cut into slots about CS wide.
 // Slot 0 of a ring points north and they run clockwise. Cell 0 is the castle itself; buildable rings start at 2.
@@ -413,3 +413,10 @@ export const STAT_IMG = { damage: 'up-damage', speed: 'boots', crit: 'target', c
 // Gifts for coming back: a chest that refills, and rewards for the days played in a week and in a month (no streak to lose).
 export const CHEST = { hours: 4, gems: 5, share: 0.1 }; // share: gold, as a part of your best siege's
 export const VISITS = { week: { days: 5, gems: 40, runes: 5, img: 'sack', name: 'Weekly reward' }, month: { days: 20, gems: 150, runes: 20, img: 'crystal2', name: 'Monthly reward' } };
+
+// --- the Lantern Festival: two weeks on, two weeks off, free for everyone ---
+// Goblins have carried off the castle's lights. Every wave beaten wins back a flame, and so do the lamp thieves; enough flames light the next of 14 lanterns.
+export const FEST = { name: 'Lantern Festival', from: '2026-12-26', days: 14, every: 28, cap: 120, thief: 5, steps: [20, 30, 40, 50, 60, 60, 70, 70, 80, 80, 90, 100, 120, 130],
+  pay: [{ gems: 10 }, { chests: 3 }, { runes: 3 }, { gems: 15 }, { chests: 3 }, { runes: 4 }, { gems: 25 }, { chests: 3 }, { runes: 5 }, { gems: 30 }, { chests: 3 }, { runes: 8 }, { gems: 40 }, { look: 'lanterns', gems: 0 }], again: { gems: 60 } }; // again: for someone who already has the lanterns
+const dayNo = day => Math.round(Date.parse(day + 'T00:00:00Z') / 864e5);
+export const festOn = (day = today()) => { const n = dayNo(day) - dayNo(FEST.from), k = n % FEST.every; return n < 0 || k >= FEST.days ? null : { id: 'lanterns-' + (Math.floor(n / FEST.every) + 1), left: FEST.days - k }; };

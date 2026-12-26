@@ -35,7 +35,7 @@ setMuted(meta.d.mute);
 
 let run = null, banked = null, paused = false, page = 'siege', mapOpen = false, room = null, picks = {}, msTier = 0, tab = 'build', goalTab = 'waves', bulk = 1, view, acc = 0, lastT = 0, uiT = 0, erasing = false, cleared = null;
 
-const cur = (k, v) => `<span class="cur"><img src="assets/${k}.png" alt="${{ gold: 'Gold', gem: 'Gems', rune: 'Runes', supply: 'Supplies' }[k]}">${v}</span>`;
+const cur = (k, v) => `<span class="cur"><img src="assets/${k}.png" alt="${{ gold: 'Gold', gem: 'Gems', rune: 'Runes', supply: 'Supplies', flame: 'Flames' }[k]}">${v}</span>`;
 const reward = m => [m.name && `<b>${m.name}</b>`, m.also && `<b class="head">${m.alsoName}</b>`, m.gems && cur('gem', m.gems), m.runes && cur('rune', m.runes)].filter(Boolean).join(' ');
 
 // Update only what changed, so a tap is never lost to a redraw and scrolling stays put.
@@ -93,7 +93,7 @@ const pages = {
     return `<div class="hero"><canvas id="scene" aria-label="Your tower in ${D.landName(t)}"></canvas><h1>Wizard's Keep</h1>${meta.past(5) ? giftBtn() : ''}</div>
     <button class="place" data-act="map"><span class="pic" style="background-image:url(assets/scene${t}.png)"></span><span><b>${D.landName(t)}</b><small>${best ? `Best wave ${best}` : 'Not defended yet'} · Gold ×${D.tierGold(t)}</small></span><em>Map</em></button>
     ${s ? `<button class="btn gold big" data-act="resume">Continue siege · wave ${s.wave}</button><div style="height:8px"></div><button class="btn big" data-act="start">Start a new siege</button>` : `<button class="btn gold big" data-act="start">Defend the castle</button>`}
-    ${meta.past(D.DAILY_AFTER) ? dailyBtn() : ''}${meta.past(10) ? `<button class="btn big" style="margin-top:8px;font-size:15px" data-act="plan">Plan your defenses${d.plan.length ? ` · ${d.plan.length} piece${d.plan.length > 1 ? 's' : ''}` : ''}</button>` : ''}
+    ${meta.past(5) ? festBtn() : ''}${meta.past(D.DAILY_AFTER) ? dailyBtn() : ''}${meta.past(10) ? `<button class="btn big" style="margin-top:8px;font-size:15px" data-act="plan">Plan your defenses${d.plan.length ? ` · ${d.plan.length} piece${d.plan.length > 1 ? 's' : ''}` : ''}</button>` : ''}
     ${next ? `<div style="margin-top:14px"><small>Next reward at wave ${next.w}: ${reward(next)}</small><div class="meter"><i style="width:${Math.min(100, best / next.w * 100)}%"></i></div></div>` : ''}
     ${t === meta.maxTier() && t < D.TIERS ? `<p style="margin-top:10px">Hold out to wave ${D.tierWave(t)} here to travel on to ${D.landName(t + 1)}${D.keepFor(t + 1) !== D.keepFor(t) ? ', where your wizard and tower grow mightier' : ''}.</p>` : ''}${cloud.on || meta.past(10) ? `<button class="btn" style="margin:16px auto 0;display:block;font-size:13.5px" data-act="cloud">Cloud save: ${cloudState()}</button>` : ''}${offline.fresh ? `<button class="btn gold" style="margin:16px auto 0;display:block" data-act="update">A new version is ready: load it</button>` : ''}<p class="ver">Version ${D.VERSION} · Pocket Change Games</p>`;
   },
@@ -167,6 +167,19 @@ function dailyBtn() {
   return `<button class="daily" data-act="daily"><img src="assets/${T.img}.png" alt=""><span><small>Daily siege</small><b>${T.name}</b></span><span class="steps">${D.DAILY.map((_, i) => `<i class="${i < y.got ? 'on' : ''}"></i>`).join('')}</span></button>`;
 }
 const wait4 = ms => { const m = Math.ceil(ms / 6e4); return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`; };
+const flames = f => { let had = f.got, i = 0; while (i < D.FEST.steps.length && had >= D.FEST.steps[i]) had -= D.FEST.steps[i++]; return { had, need: D.FEST.steps[i] || 0 }; }; // towards the next lantern
+const festPrize = p => p.look ? '<b>Lanterns for your tower</b>' : p.gold ? cur('gold', fmt(p.gold)) : reward(p);
+function festBtn() {
+  const f = meta.fest(), on = D.festOn(), n = meta.festReady(f); if (!f) return ''; const { had, need } = flames(f);
+  return `<button class="daily fest ${n ? 'on' : ''}" data-act="fest"><img src="assets/lantern.png" alt=""><span><small>${on ? `${D.FEST.name} · ${on.left} day${on.left > 1 ? 's' : ''} left` : `${D.FEST.name} · over`}</small><b>${n ? `${n} lantern${n > 1 ? 's' : ''} to light!` : need ? `${had} of ${need} flames` : 'Every lantern is lit'}</b></span><span class="lit">${f.lit}/${D.FEST.steps.length}</span></button>`;
+}
+function festCard() {
+  const f = meta.fest(), on = D.festOn(); if (!f) return closeModal(); const n = meta.festReady(f), all = D.FEST.steps.length, p = meta.festPay(f.lit), { had, need } = flames(f), today = f.day === D.today() ? f.n : 0;
+  modal(`<h2>${D.FEST.name}</h2><p>Goblins have carried off the castle's lights. Win back the flames and light all ${all} lanterns.</p>
+    <div class="lanterns" aria-label="${f.lit} of ${all} lit">${D.FEST.steps.map((_, i) => `<i class="${i < f.lit ? 'on' : i < f.lit + n ? 'ready' : ''}"><img src="assets/lantern.png" alt=""></i>`).join('')}</div>
+    ${f.lit >= all ? `<p><b>Every lantern is lit.</b> ${on ? 'The castle thanks you!' : ''}</p>` : `<div class="prize"><small>Lantern ${f.lit + 1}</small>${festPrize(p)}</div>${n ? '<button class="btn gold big" data-act="light">Light it</button>' : `<div class="meter"><i style="width:${had / need * 100}%"></i></div><small>${cur('flame', `${had} of ${need}`)}</small>`}`}
+    ${on ? `<p><small>Every wave you beat wins 1 flame. Lamp thieves carry ${D.FEST.thief}: one comes every fifth wave.<br>Today: ${today} of ${D.FEST.cap}${today >= D.FEST.cap ? ', all you can win today' : ''}. ${on.left} day${on.left > 1 ? 's' : ''} left.</small></p>` : '<p><small>The festival is over, but what you earned is still yours.</small></p>'}<button class="btn" data-act="close">Done</button>`);
+}
 const giftBtn = () => { const on = meta.giftReady(); return `<button class="gift ${on ? 'on' : ''}" data-act="gifts" aria-label="Gifts"><img src="assets/up-plunder.png" alt=""><span>${on ? 'Open!' : wait4(meta.chestIn())}</span></button>`; };
 function giftCard() {
   const left = meta.chestIn(), g = meta.d.gifts, row = (img, name, text, pay, btn, bar = '') => `<div class="item deed ${btn ? 'ready' : ''}"><img src="assets/${img}.png" alt=""><div><b>${name}</b><p>${text}</p>${bar}</div>${btn ? `<button class="btn gold" data-act="gift" data-v="${btn}">Collect<br>${pay}</button>` : `<span class="pay">${pay}</span>`}</div>`;
@@ -332,14 +345,14 @@ function easeOff(best) {
 }
 // What the achievements count, read from the siege so far.
 const sums = r => { const n = k => r.tally.slain[k] || 0; return { boss: Object.keys(D.ENEMIES).filter(k => D.ENEMIES[k].boss).reduce((a, k) => a + n(k), 0), dragon: n('dragon'), waves: r.wave - 1, casts: r.tally.casts || 0, supplies: r.tally.supplies, evolved: r.tally.evolved || 0, safe: r.lost + r.recruits + (r.tally.back || 0) ? 0 : r.wave }; };
-let waveFrom = { gold: 0, kills: 0 }, ending = null, counted = null, waiting = new Set();
+let flamed = 0, flamesWon = 0, waveFrom = { gold: 0, kills: 0 }, ending = null, counted = null, waiting = new Set();
 function beginDaily(snap) {
   if (!snap) { meta.d.runs++; meta.d.day.snap = null; }
   begin(snap, true); if (!snap) toast(`<img src="assets/${run.twist.img}.png"><span><b>${run.twist.name}</b><br>${run.twist.say}</span>`, true);
 }
 function begin(snap, daily) {
   if (!snap && !daily) { meta.d.kills += meta.d.snap?.kills || 0; if (meta.d.snap) meta.d.last = meta.d.snap.plan; meta.d.snap = null; meta.d.runs++; if (meta.d.fast) { meta.d.speed = meta.d.fast; meta.d.fast = 0; } } // back to the grinding speed
-  run = new Run(meta.config(snap, daily)); run.daily = daily ? meta.d.day.on : null; counted = sums(run); waiting = new Set(Object.keys(D.DEEDS).filter(id => meta.deedReady(id))); banked = { ...run.earn }; paused = erasing = false; view.fx = []; view.fallT = 0; waveFrom = { gold: run.earn.gold, kills: run.kills }; run.eased = !!snap && !!meta.d.fast; view.sel = -1; view.placing = view.aiming = null; tab = 'build'; view.showGrid = true; view.user = { z: 1, x: 0, y: 0 };
+  run = new Run(meta.config(snap, daily)); run.daily = daily ? meta.d.day.on : null; counted = sums(run); waiting = new Set(Object.keys(D.DEEDS).filter(id => meta.deedReady(id))); banked = { ...run.earn }; flamed = run.earn.flames; flamesWon = 0; paused = erasing = false; view.fx = []; view.fallT = 0; waveFrom = { gold: run.earn.gold, kills: run.kills }; run.eased = !!snap && !!meta.d.fast; view.sel = -1; view.placing = view.aiming = null; tab = 'build'; view.showGrid = true; view.user = { z: 1, x: 0, y: 0 };
   $('#battle').classList.remove('planning'); $('#home').hidden = true; $('#battle').hidden = false; $('#banner').classList.remove('show'); closeModal(); layout(); easeOff(meta.d.best[run.tier] || 0); hud(); save();
   navigator.wakeLock?.request('screen').catch(() => {});
 }
@@ -349,6 +362,7 @@ function bank(ended) {
   d.gold += run.earn.gold - banked.gold; d.gems += run.earn.gems - banked.gems; d.runes += run.earn.runes - banked.runes; banked = { ...run.earn };
   if (ended) d.last = run.plan.map(p => ({ ...p })); d.jobs = Object.fromEntries(Object.keys(run.jobs).map(k => [k, run.jobs[k] + run.fell[k]])); d.auto = run.auto;
   const c = sums(run); meta.addUp(c, counted); counted = c;
+  if (run.earn.flames > flamed) { const was = meta.festReady(); flamesWon += meta.addFlames(run.earn.flames - flamed); if (meta.festReady() > was) { toast('<img src="assets/lantern.png"><span><b>A lantern is ready to light!</b><br>Find it on the Siege page.</span>', true); sound('loot'); } } flamed = run.earn.flames;
   if (run.daily) for (const p of meta.reachDaily(run.wave)) { toast(`<b>Daily siege, wave ${p.w}!</b> ${reward(p)}`); sound('loot'); }
   const got = run.daily ? [] : meta.reach(run.tier, run.wave);
   if (got.length) {
@@ -382,7 +396,7 @@ function finish() {
   const early = !meta.d.vet && meta.d.runs <= 3, nx = run.daily ? D.DAILY[meta.d.day.got] : D.MILESTONES.find(m => m.t === run.tier && !meta.d.claimed.includes(m.id));
   const fell = run.hp <= 0 && D.ENEMIES[run.killer], T = run.tally, an = n => (/^[AEIOU]/.test(n) ? 'an ' : 'a ') + n;
   modal(`<h2>${run.hp <= 0 ? 'The tower has fallen' : 'You retreat'}</h2>${fell ? `<div class="felled"><img src="assets/${fell.img}.png" alt=""><span>The final blow came from <b>${an(fell.name)}</b></span></div>` : ''}
-    <div>${run.daily ? `${run.twist.name}, ` : ''}${D.landName(run.tier)}, wave ${run.wave}${r ? ' · best yet' : ` · best ${before}`}</div><div class="won">${cur('gold', '+' + fmt(Math.floor(run.earn.gold)))}${run.earn.gems ? cur('gem', '+' + run.earn.gems) : ''}${run.earn.runes ? cur('rune', '+' + run.earn.runes) : ''}</div>
+    <div>${run.daily ? `${run.twist.name}, ` : ''}${D.landName(run.tier)}, wave ${run.wave}${r ? ' · best yet' : ` · best ${before}`}</div><div class="won">${cur('gold', '+' + fmt(Math.floor(run.earn.gold)))}${run.earn.gems ? cur('gem', '+' + run.earn.gems) : ''}${run.earn.runes ? cur('rune', '+' + run.earn.runes) : ''}${flamesWon ? cur('flame', '+' + flamesWon) : ''}</div>
     ${early ? `<p>${fell ? 'Every tower falls in the end. ' : ''}Your gold is yours to keep: make your wizard stronger, then go farther.</p>` : ''}${nx ? `<p><small>Next reward at wave ${nx.w}: ${reward(nx)}</small></p>` : ''}
     ${recap(fell ? 'What brought it down (last wave)' : 'Damage to your tower', shares(fell ? T.last : T.tower, k => D.ENEMIES[k].name, 3))}
     ${run.card('phoenix') ? recap('Phoenix', !run.usedPhoenix ? [['Not needed', 'Still waiting']] : T.phoenix ? [['Brought your tower back', `Wave ${T.phoenix.wave}`], ['After a blow from', an(D.ENEMIES[T.phoenix.by].name)], ['Kept you going for', run.wave > T.phoenix.wave ? `${run.wave - T.phoenix.wave} more wave${run.wave - T.phoenix.wave > 1 ? 's' : ''}` : 'The same wave'], ['Extra damage it left you', `+${Math.round(run.fervor() * 100)}%`], ['Enemies slain since', fmt(run.kills - T.phoenix.kills)]] : [['Brought your tower back', 'Earlier this siege']]) : ''}
@@ -394,9 +408,10 @@ function finish() {
   $('#modal .box').scrollTop = 0;
 }
 const cloudState = () => !cloud.on ? 'off' : clash ? 'needs you' : cloud.error ? 'waiting for a connection' : 'on';
+function looks() { const l = meta.d.looks; view.lanterns = scene.lanterns = !!l.lanterns && !l.off; }
 function settings() {
   const d = meta.d, row = (n, on, a) => `<button class="set" data-act="${a}"><span>${n}</span><b class="${on === true ? 'on' : ''}">${on === true ? 'On' : on === false ? 'Off' : on}</b></button>`;
-  modal(`<h2>Settings</h2><div class="sets">${row('Sound', !d.mute, 'muteSet')}${row('Hints', !d.hintsOff, 'hints')}${row('Cloud save', cloudState().replace(/^./, c => c.toUpperCase()), 'cloud')}${row('Plays offline', offline.ready ? 'Ready' : offline.failed || !navigator.serviceWorker ? 'Not here' : 'Not yet', 'offlineInfo')}${row('Screen fit', 'Check', 'fit')}${row('Share play stats', stats.on, 'statsInfo')}</div><button class="btn gold" data-act="close">Done</button><button class="btn red" data-act="erase1">Start from the beginning</button><button class="btn" data-act="credits">Credits</button><p class="ver">Wizard's Keep ${D.VERSION}</p>`);
+  modal(`<h2>Settings</h2><div class="sets">${row('Sound', !d.mute, 'muteSet')}${row('Hints', !d.hintsOff, 'hints')}${row('Cloud save', cloudState().replace(/^./, c => c.toUpperCase()), 'cloud')}${row('Plays offline', offline.ready ? 'Ready' : offline.failed || !navigator.serviceWorker ? 'Not here' : 'Not yet', 'offlineInfo')}${row('Screen fit', 'Check', 'fit')}${d.looks.lanterns ? row('Tower lanterns', !d.looks.off, 'lanternSet') : ''}${row('Share play stats', stats.on, 'statsInfo')}</div><button class="btn gold" data-act="close">Done</button><button class="btn red" data-act="erase1">Start from the beginning</button><button class="btn" data-act="credits">Credits</button><p class="ver">Wizard's Keep ${D.VERSION}</p>`);
 }
 function leave(p) { run = null; endShown = false; page = p; $('#battle').hidden = true; $('#home').hidden = false; closeModal(); home(); $('#page').scrollTop = 0; }
 
@@ -472,6 +487,8 @@ const act = {
   mute() { meta.d.mute = !meta.d.mute; setMuted(meta.d.mute); },
   start() { if (meta.d.snap) modal(`<h2>Start over?</h2><p>Your siege at wave ${meta.d.snap.wave} will end. Gold earned so far is already yours.</p><button class="btn gold big" data-act="startNew">Start a new siege</button><button class="btn" data-act="close">Cancel</button>`); else begin(); },
   gifts() { meta.visit(); giftCard(); }, gift(k) { const p = meta.openGift(k); if (p) { toast(`${p.gold ? cur('gold', fmt(p.gold)) + ' ' : ''}${reward(p)}`); sound('loot'); } giftCard(); },
+  fest() { festCard(); }, light() { const f = meta.fest(), p = meta.light(); if (p) { toast(`<img src="assets/lantern.png"><span>${festPrize(p)}${p.look ? '<br>Four lanterns now drift around it.' : ''}</span>`); sound('loot'); stats.add('event', { id: f.id, lit: f.lit }); looks(); save(); } festCard(); },
+  lanternSet() { meta.d.looks.off = !meta.d.looks.off; looks(); settings(); },
   daily() { if (page === 'siege' && !run) dailyCard(); }, dailyGo() { meta.daily(); beginDaily(); }, dailyOn() { const y = meta.daily(); beginDaily(y.snap); if (!run.calm) act.pause(); },
   goals(v) { goalTab = v; $('#page').scrollTop = 0; }, collect(id) { const p = meta.collect(id); if (p) { toast(`${D.DEEDS[id].name}: ${reward(p)}`); sound('loot'); } },
   startNew() { begin(); }, resume() { begin(meta.d.snap); if (!run.calm) act.pause(); }, reload() { location.reload(); },
@@ -643,7 +660,7 @@ addEventListener('pagehide', () => { if (!newer()) run ? keep() : save(); stats.
 let touched = false; addEventListener('pointerdown', () => { touched = true; }, { once: true, capture: true });
 setInterval(() => { if (stale || document.hidden) return; if (run) meta.visit(); else if (page === 'siege' && !$('#home').hidden && $('#modal').hidden) home(); }, 15000); // the chest's clock, and a day that starts mid-game
 startOffline(() => { if (!touched && !run && !stale) return location.reload(); if (!run && page === 'siege' && $('#modal').hidden) home(); });
-view = new View($('#cv')); wireCanvas($('#cv'));
+view = new View($('#cv')); wireCanvas($('#cv')); looks();
 if (location.hostname === 'localhost') window.game = { meta, get run() { return run; }, view, save, home };
 // Wait a moment for a newer cloud save, but never hold the game up for long.
 Promise.all([loadArt(n => window.keepLoading?.(n)), Promise.race([look(), new Promise(r => setTimeout(r, 2500))])]).then(() => { if (stale) return; stats.open(!meta.d.runs, matchMedia('(display-mode: standalone)').matches || navigator.standalone ? 'icon' : 'browser'); home(); requestAnimationFrame(t => { lastT = t; frame(t); }); dispatchEvent(new Event('keep-ready')); });

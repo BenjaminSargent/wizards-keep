@@ -4,12 +4,14 @@ import { landFor, GS } from './land.js';
 import { aura, drawTower, flicker, wind } from './alive.js';
 import { ANIMS } from './anims.js';
 
-const names = [...D.KEEPS.map(k => k.img), 'crystal', 'crystal2', 'pine', 'rock', 'deadtree', 'burnt', 'wreck', 'spears', 'bones', 'vent', 'corrupt', 'rise', 'rise2', 'fireball', 'wizard', 'colossus2', 'dragon', 'dragon2', ...Object.values(D.BUILD).map(f => f.img).filter(Boolean), ...Object.values(D.EVOLVE).map(f => f.img),
+const names = [...D.KEEPS.map(k => k.img), 'crystal', 'crystal2', 'lantern', 'flame', 'pine', 'rock', 'deadtree', 'burnt', 'wreck', 'spears', 'bones', 'vent', 'corrupt', 'rise', 'rise2', 'fireball', 'wizard', 'colossus2', 'dragon', 'dragon2', ...Object.values(D.BUILD).map(f => f.img).filter(Boolean), ...Object.values(D.EVOLVE).map(f => f.img),
   'meteor', 'bigmoon', 'cloud', 'gold', 'gem', 'rune', 'supply'];
 export const img = {};
 export const sheets = {}; // the characters' walk and attack frames, built by tools/build_anims.py
 const load = (into, n, src) => new Promise(ok => { const i = into[n] = new Image(); i.onload = i.onerror = ok; i.src = src; });
 export const loadArt = tell => { const all = [...names.map(n => load(img, n, `assets/${n}.png`)), ...Object.keys(ANIMS).map(n => load(sheets, n, `assets/anim/${n}.png`))]; let n = 0; for (const p of all) p.then(() => tell?.(++n / all.length)); return Promise.all(all); };
+// The festival's lanterns: four of them, drifting slowly around the tower.
+export const lanternAt = (i, t) => { const a = t * 0.16 + i * Math.PI / 2; return { x: Math.cos(a) * 52, y: -6 + Math.sin(a) * 15 - (i % 2) * 24 + Math.sin(t * 1.3 + i * 2) * 3, back: Math.sin(a) < 0, f: 0.08 * Math.sin(t * 7 + i * 3) }; };
 // Coloured copies for frozen, hit, stunned and slowed. Made once each: Safari has no canvas filters.
 const TINTS = { ice: '#a6e2ff90', hit: '#ffffff90', shock: '#ffe66a80', slow: '#7fb4e048', rim: '#fff0d8' }, tinted = {};
 function sheet(n, tint) {
@@ -296,6 +298,7 @@ export class View {
     this.run = run; for (const f of run.folk) items.push([f.y + 6, () => this.person(f)]);
     const K = D.keepFor(run.tier); this.tip = K.tip;
     this.keep = K; const pop = K.size;
+    if (this.lanterns && !(this.fallT > 0)) for (let i = 0; i < 4; i++) { const p = lanternAt(i, this.t); items.push([p.back ? 30 : 34, () => { this.glow(p.x, p.y, 15, '#ffc04a', 0.4 + p.f); g.drawImage(img.lantern, p.x - 7, p.y - 9, 14, 17.5); }]); }
     if (this.fallT > 0) items.push([32, () => this.collapse(K, dt)]); else
     items.push([32, () => { this.shadow(0, 34, 40); g.save(); g.translate(0, 42); drawTower(g, img[K.img], this.t, pop, D.KEEPS.indexOf(K) > 3); g.restore();
       const c = img[K.crystal], cy = K.tip.y + Math.sin(this.t * 1.7) * 1.3; this.glow(0, cy, 13, '#6cc4f5', 0.3 + 0.1 * Math.sin(this.t * 1.7)); g.drawImage(c, -c.width * pop / 2, cy - c.height * pop / 2, c.width * pop, c.height * pop); }]);
@@ -328,8 +331,10 @@ export class View {
     }
     const up = n === 'drake' ? 20 + Math.sin(this.t * 3) * 3 : n === 'wraith' ? 4 + Math.sin(this.t * 2.4 + w.n) * 2 : 0; // how high it floats
     if (n === 'demon') this.glow(e.x, foot - 6, 34, '#ff6a1a', 0.35 + 0.1 * Math.sin(this.t * 5)); if (n === 'lich') this.glow(e.x, foot - 6, 32, '#4dff9a', 0.28 + 0.08 * Math.sin(this.t * 3));
+    if (e.lamp) this.glow(e.x, foot - 12, 24 + Math.sin(this.t * 6) * 2, '#ffc04a', 0.5);
     this.shadow(e.x, foot, e.E.r * (up > 10 ? 0.9 : 1));
     this.actor(n, e.dir, rest ? 'idle' : hitting, col, e.x + (e.dir === 1 ? (e.flip ? -push : push) : 0), foot - up + (e.dir === 0 ? push : e.dir === 2 ? -push : 0), { flip: e.flip, ...(n === 'wraith' ? { a: 0.82 } : {}), tint: e.frozen > 0 ? 'ice' : e.stun > 0 ? 'shock' : e.flash > 0 ? 'hit' : e.slow > 0.1 ? 'slow' : null });
+    if (e.lamp) { const g = this.g, l = img.lantern; g.save(); g.translate(e.x + (e.flip ? 9 : -9), foot - 22); g.rotate(Math.sin(this.t * 5 + w.n) * 0.22); g.drawImage(l, -6, 0, 12, 15); g.restore(); }
     if (e.hp < e.max) this.bar(e.x, foot - up - headOf(n) - 5, e.E.boss ? 44 : e.E.r * 1.7, e.hp / e.max, '#d8504a');
   }
   pose(f) { // [attacking?, frame]

@@ -18,7 +18,7 @@ export class Run {
     this.grid = Array(N).fill(null);
     this.plan = (cfg.plan || []).map(p => ({ ...p })); // the layout, in build order; villagers put it up when auto is on
     this.auto = cfg.auto !== false; this.autoT = 0;
-    this.earn = { gold: 0, gems: 0, runes: 0 };
+    this.earn = { gold: 0, gems: 0, runes: 0, flames: 0 };
     this.enemies = []; this.shots = []; this.fx = []; this.timers = {}; this.rifts = []; this.goldenT = 0; this.fires = []; this.towers = [];
     this.atkT = 0; this.pending = []; this.newWave = false; this.drops = []; this.calm = true; this.calmT = 0; this.autoHorn = !!cfg.autoHorn; this.started = !!cfg.snap; this.folk = []; this.dirty = true;
     this.tally = { dealt: {}, slain: {}, tower: {}, last: {}, ruined: 0, supplies: 0, casts: 0, evolved: 0 }; // for the recap: damage by source, kills, and what hit the tower (whole siege, latest wave)
@@ -42,7 +42,7 @@ export class Run {
   battle() {
     const pick = (o, ks) => Object.fromEntries(ks.filter(k => o[k]).map(k => [k, o[k]]));
     return { waveT: this.waveT, rebornT: this.rebornT, wardT: this.wardT, goldenT: this.goldenT, pending: this.pending.map(p => ({ ...p })), fires: this.fires.map(f => ({ ...f })), rifts: this.rifts.map(v => ({ ...v })),
-      enemies: this.enemies.filter(e => !e.dead).map(e => pick(e, ['type', 'x', 'y', 'ox', 'oy', 'hp', 'max', 'dmg', 't', 'wave', 'dir', 'flip', 'frozen', 'stun', 'shatter', 'under', 'deep', 'cool', 'called'])),
+      enemies: this.enemies.filter(e => !e.dead).map(e => pick(e, ['type', 'lamp', 'x', 'y', 'ox', 'oy', 'hp', 'max', 'dmg', 't', 'wave', 'dir', 'flip', 'frozen', 'stun', 'shatter', 'under', 'deep', 'cool', 'called'])),
       folk: this.folk.map(f => ({ ...(f.at || f.in ? { in: true } : { x: f.x, y: f.y }), salve: f.salve })) };
   }
   rejoin(b) {
@@ -444,7 +444,7 @@ export class Run {
   settled() { return !this.drops.length && !this.folk.some(f => f.mending) && !this.folk.some(f => f.load) && !this.grid.some(b => b && (b.prog < 1 || b.hp < b.max * 0.97)); }
   endWave() {
     const S = this.S;
-    this.wave++; this.calm = true; this.calmT = 0; this.newWave = true; this.rebornT = 0; this.rifts = []; this.fires = [];
+    if (this.cfg.fest) this.earn.flames++; this.wave++; this.calm = true; this.calmT = 0; this.newWave = true; this.rebornT = 0; this.rifts = []; this.fires = [];
     this.mana += S.manaWave * (1 + this.card('tome')) + Math.min(this.mana * S.interest, 500 * this.tier);
     this.promote();
     for (let i = 0; i < D.FREE_RETURN && this.lost; i++) { this.bringBack(); this.tally.back = (this.tally.back || 0) + 1; this.emit({ k: 'back' }); } // so losing everyone is never the end
@@ -467,6 +467,7 @@ export class Run {
     if (w >= 14 && w % 3 === 2) for (let i = 0; i < 1 + Math.floor(w / 40); i++) this.pending.push({ type: 'ram', at: 5 + i * 2 });
     if (w % 10 === 0 || w % this.twist.kings === 0) this.pending.push({ type: D.bossOf(this.tier), at: 3 });
     for (const k of D.NEWCOMERS) if (this.tier === D.ENEMIES[k].t && w === D.ENEMIES[k].w && !this.pending.some(p => p.type === k)) this.pending.push({ type: k, at: 2 }); // the first one always turns up
+    if (this.cfg.fest && w % 5 === 3) this.pending.push({ type: 'goblin', at: 4, lamp: true }); // a lamp thief, during the festival
     this.pending.sort((a, b) => a.at - b.at);
   }
 
@@ -536,6 +537,7 @@ export class Run {
     if (e.frozen > 0 && e.shatter) { this.emit({ k: 'shatter', x: e.x, y: e.y }); this.splash(e.x, e.y, 40, e.shatter, 'winterheart'); }
     const v = e.E.mana * D.waveMana(e.wave) * this.S.manaMult * (this.goldenT > 0 ? 1 + this.of('shrine').reduce((a, b) => a + b.B.bounty, 0) : 1), near = this.drops.find(d => !d.by && Math.abs(d.x - e.x) < 22 && Math.abs(d.y - e.y) < 22);
     if (near) near.v += v; else this.drops.push({ x: e.x, y: e.y + 6, v });
+    if (e.lamp) { this.earn.flames += D.FEST.thief; this.emit({ k: 'loot', x: e.x, y: e.y, img: 'flame' }); }
     const gold = this.gold(e.E.gold * (1 + e.wave * 0.02));
     if (e.E.boss) {
       this.earn.gems += 1 + Math.floor(this.tier / 2);
@@ -627,7 +629,7 @@ export class Run {
       this.rebornT -= dt; if (this.rebornT > D.PHOENIX.safe(this.card('phoenix')) - 0.5) for (const o of this.enemies) { const d = dist(o, WIZ) || 1; o.x += o.x / d * 160 * dt; o.y += o.y / d * 160 * dt; }
     }
     this.hp = Math.min(S.health, this.hp + S.regen * dt);
-    while (this.pending.length && this.pending[0].at <= this.waveT) this.spawn(this.pending.shift().type);
+    while (this.pending.length && this.pending[0].at <= this.waveT) { const p = this.pending.shift(), e = this.spawn(p.type); if (p.lamp) e.lamp = true; }
     if (!this.pending.length && !this.enemies.length) { this.endWave(); return; }
     if (this.waveT > D.WAVE_LIMIT) { this.endWave(); this.horn(); } // too slow: the next wave arrives on top
 
