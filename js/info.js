@@ -83,7 +83,7 @@ const pit = (r, id, B, lvl) => [['Damage per second', fmt(r.force(id, B, lvl))],
 function evo(r, id) { // a look ahead at the evolved form
   const F = D.EVOLVE[id], b = r.grid.find(b => b?.type === id), lvl = Math.max(D.EVOLVE_LV, b?.lvl || 0);
   return { title: F.name, img: F.img, desc: F.desc + joins(F), rows: [['Evolves from', D.BUILD[id].name], ['Needs', `level ${D.EVOLVE_LV}`], ['Cost', fmt(D.evolveCost(id)) + ' supplies'], ...(F.hp ? [['Strength', fmt(r.maxHp(id, true))]] : [])],
-    more: (F.kind === 'trap' ? pit(r, id, F, lvl) : fights(r, id, F, lvl, shopLv(r, id))).map(([k, v], i) => i ? [k, v] : [`${k} (Lv ${lvl})`, v]), note: r.knows(id) ? `Raise it to level ${D.EVOLVE_LV}, tap it, then evolve it. It lasts until the siege ends.` : 'Unlock: ' + lockText('evo-' + id) };
+    more: (F.kind === 'trap' ? pit(r, id, F, lvl) : fights(r, id, F, lvl, shopLv(r, id))).map(([k, v], i) => i ? [k, v] : [`${k} (Lv ${lvl})`, v]), note: r.knows(id) ? `Raise it to level ${D.EVOLVE_LV}, then evolve it from the Upgrade list or by tapping it. It lasts until the siege ends.` : 'Unlock: ' + lockText('evo-' + id) };
 }
 
 function build(r, id, b) { // b: the one standing on the map, if any

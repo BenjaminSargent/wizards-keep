@@ -129,9 +129,11 @@ export class Run {
   lowest(type) { // the pieces of this kind that are furthest behind
     const all = this.grid.filter(b => b && D.sameKind(b.type, type) && this.upCost(b) !== null), r = Math.min(...all.map(b => this.rank(b))); return all.filter(b => this.rank(b) === r);
   }
-  allCost(type) { // raising every one of those by one step; walls get dearer as you go
-    const l = this.lowest(type), g = l[0] && l[0].B.kind === 'wall' ? D.BUILD[D.nextWall(l[0].type)].grow : 1; return { n: l.length, cost: l.reduce((a, b, i) => a + Math.ceil(this.upCost(b) * Math.pow(g, i)), 0), first: l[0] };
+  allCost(type) { // raising all of those by one step (walls get dearer as you go), and how many of them the supplies cover
+    const l = this.lowest(type), g = l[0]?.B.kind === 'wall' ? D.BUILD[D.nextWall(l[0].type)].grow : 1, o = { n: l.length, cost: 0, can: 0, canCost: 0, first: l[0] };
+    l.forEach((b, i) => { o.cost += Math.ceil(this.upCost(b) * Math.pow(g, i) - 1e-6); if (o.cost <= this.mana) { o.can++; o.canCost = o.cost; } }); return o;
   }
+  ripe(type) { return this.knows(type) ? this.grid.filter(b => b?.type === type && !b.evo && b.prog >= 1 && b.lvl >= D.EVOLVE_LV).length : 0; } // ready to evolve, but for the supplies
   upgradeAll(type) { let n = 0; for (const b of this.lowest(type)) { if (!this.upgrade(b.c)) break; n++; } return n; }
   evolveAll(type) { let n = 0; for (const b of this.grid) if (b?.type === type && this.evolve(b.c)) n++; return n; }
   upgrade(c) {
