@@ -46,3 +46,5 @@ Jobs live in `JOBS` in `js/data.js`: builders, archers, gatherers, guards, appre
 ## Saving
 
 Progress is kept in the browser's `localStorage`: every few seconds during a siege (mid-battle too, `Run.battle()`), after every tap, and when the game is hidden or closed. Only the copy opened last may write. `tools/stamp.py` puts the version on the script and style addresses.
+
+Cloud saves (`js/cloud.js`) are optional and use a private code. `tools/supabase_saves.sql` sets up the table and is run once by hand in Supabase. Each upload names the revision it builds on, so a device can never silently replace progress it has not seen; when two devices both have new progress the player picks one.

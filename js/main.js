@@ -6,6 +6,7 @@ import { View, loadArt, icon } from './render.js';
 import { Planner, planCost, samePlan } from './planner.js';
 import { info } from './info.js';
 import { sound, wake, setMuted } from './audio.js';
+import { Cloud, tidy, pretty } from './cloud.js';
 
 const KEY = 'wizards-keep-save2', $ = s => document.querySelector(s), fmt = D.fmt;
 const BAK = KEY + '-bak', OWN = KEY + '-owner', me = `${Date.now()}-${Math.random()}`;
@@ -23,6 +24,7 @@ function save() {
     localStorage.setItem(KEY, JSON.stringify(meta.d));
   } catch { if (!warned) { warned = true; toast('<b>Your progress is not being saved.</b> This browser is blocking storage, or it is full.'); } }
 }
+const cloud = new Cloud(() => JSON.stringify(meta.d)); cloud.tidied(localStorage.getItem(KEY));
 function retire() { stale = true; paused = true; modal('<h2>Open somewhere else</h2><p>The game was opened in another tab, and your newest progress is there.</p><button class="btn gold big" data-act="reload">Play here instead</button>'); }
 setMuted(meta.d.mute);
 
@@ -78,7 +80,7 @@ const pages = {
     ${s ? `<button class="btn gold big" data-act="resume">Continue siege · wave ${s.wave}</button><div style="height:8px"></div><button class="btn big" data-act="start">Start a new siege</button>` : `<button class="btn gold big" data-act="start">Defend the castle</button>`}
     <button class="btn big" style="margin-top:8px;font-size:15px" data-act="plan">Plan your defenses${d.plan.length ? ` · ${d.plan.length} piece${d.plan.length > 1 ? 's' : ''}` : ''}</button>
     ${next ? `<div style="margin-top:14px"><small>Next reward at wave ${next.w}: ${reward(next)}</small><div class="meter"><i style="width:${Math.min(100, best / next.w * 100)}%"></i></div></div>` : ''}
-    ${t === meta.maxTier() && t < D.TIERS ? `<p style="margin-top:10px">Reach wave ${D.TIER_WAVE} here to open Tier ${t + 1}.</p>` : ''}<p class="ver">Version ${D.VERSION}</p>`;
+    ${t === meta.maxTier() && t < D.TIERS ? `<p style="margin-top:10px">Reach wave ${D.TIER_WAVE} here to open Tier ${t + 1}.</p>` : ''}<button class="btn" style="margin:16px auto 0;display:block;font-size:13.5px" data-act="cloud">Cloud save: ${!cloud.on ? 'off' : clash ? 'needs you' : cloud.error ? 'waiting for a connection' : 'on'}</button><p class="ver">Version ${D.VERSION}</p>`;
   },
   shop() {
     const u = meta.unlocks(), d = meta.d;
@@ -235,7 +237,7 @@ function bank(ended) {
     for (const m of got) toast(`Wave ${m.w}! ${reward(m)}`); sound('loot');
   }
   if (ended) d.kills += run.kills;
-  d.snap = ended ? null : run.snapshot(); savedAt = performance.now(); save(); return got;
+  d.snap = ended ? null : run.snapshot(); savedAt = performance.now(); save(); if (ended) sync(); return got;
 }
 let endShown = false, savedAt = 0;
 const keep = () => { if (run && !run.over && !run.planner && !stale) bank(false); }; // between waves and mid-battle alike
@@ -261,6 +263,58 @@ function finish() {
   $('#modal .box').scrollTop = 0;
 }
 function leave(p) { run = null; endShown = false; page = p; $('#battle').hidden = true; $('#home').hidden = false; closeModal(); home(); $('#page').scrollTop = 0; }
+
+// --- cloud saves ---------------------------------------------------------------------
+// clash: { remote, code? } when this device and the cloud both have progress and you have to choose.
+let clash = null, told = false;
+const about = d => { const t = Math.max(1, ...Object.keys(d.best || {}).map(Number)); return [['Furthest', `Tier ${t}, wave ${d.best?.[t] || 1}`], ['Gold', fmt(d.gold)], ['Gems and runes', `${fmt(d.gems)} and ${fmt(d.runes)}`], ['Workshop levels', fmt(Object.values(d.shop || {}).reduce((a, b) => a + b, 0))], ['Siege under way', d.snap ? `Wave ${d.snap.wave}` : 'None']]; };
+const when = at => at ? new Date(at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
+function takeCloud(r, code) { // play on from the cloud's save
+  try { localStorage.setItem(KEY + '-before', JSON.stringify(meta.d)); localStorage.setItem(KEY, JSON.stringify(r.data.save)); cloud.use(code, r, true); } catch { toast('This browser could not store the cloud save.'); return; }
+  stale = true; location.reload();
+}
+function heard(a) {
+  if (stale) return; const m = $('#modal');
+  if (a.state === 'newer') return takeCloud(a.remote, cloud.link.code);
+  if (a.state === 'conflict') clash = { remote: a.remote };
+  if (a.state === 'update' && !told) { told = true; toast('<b>Your cloud save is from a newer version.</b> Close the game completely and reopen it to update.'); }
+  if (clash && m.hidden) askClash(); if (!run && !$('#home').hidden) home();
+}
+function askClash() {
+  paused = true; modal(`<h2>Which progress?</h2><p>${clash.code ? 'This device already has progress of its own.' : 'You played on two devices, and both have new progress.'} The one you don't pick is replaced.</p>
+    ${recap(`Cloud save${clash.remote.at ? ', ' + when(clash.remote.at) : ''}`, about(clash.remote.data.save))}<button class="btn gold" data-act="pickCloud">Use the cloud save</button>
+    ${recap('This device', about(meta.d))}<button class="btn gold" data-act="pickHere">Use this device</button><button class="btn" data-act="later">Decide later</button>`);
+}
+const sync = async hide => { if (cloud.on && !stale && !clash) heard(await cloud.push(hide)); };
+const look = async () => { if (cloud.on && !stale && !clash) heard(await cloud.check()); };
+const failed = () => cloud.error === 'setup' ? 'Cloud saves are not switched on yet.' : 'Could not reach the cloud. Check your connection and try again.';
+function cloudPanel(note = '') {
+  modal(cloud.on ? `<h2>Cloud save</h2><p>Your save code. Enter it once on each device you play on.</p><div class="code">${pretty(cloud.link.code)}</div><button class="btn gold" data-act="copyCode">Copy the code</button>
+    <p>Keep it somewhere safe, and private: anyone who has it can load or change your progress.</p><p><small>${note || (cloud.error ? failed() + ' Your progress is safe on this device.' : `Last saved ${when(cloud.link.at)}`)}</small></p>${clash ? '<button class="btn gold" data-act="askClash">Choose which progress to keep</button>' : ''}
+    <button class="btn" data-act="close">Done</button><button class="btn" data-act="cloudOff">Stop using it on this device</button>`
+  : `<h2>Cloud save</h2><p>Share your progress between devices with a private code. No account needed.</p><button class="btn gold" data-act="cloudNew">Get a save code</button>
+    <p>Already have one?</p><input id="code" class="code" placeholder="XXXX-XXXX-XXXX" maxlength="20" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Save code"><button class="btn" data-act="cloudUse">Use this code</button>${note ? `<p><b>${note}</b></p>` : ''}<button class="btn" data-act="close">Close</button>`);
+}
+const wait = t => modal(`<h2>Cloud save</h2><p>${t}</p>`);
+const cloudActs = {
+  cloud() { clash ? askClash() : cloudPanel(); }, askClash() { askClash(); },
+  async cloudNew() { save(); wait('Saving to the cloud...'); const ok = await cloud.create(); cloudPanel(ok ? 'Your progress is in the cloud.' : failed()); home(); },
+  async cloudUse() {
+    const code = tidy($('#code').value); wait('Looking for your save...'); const a = await cloud.find(code);
+    if (a.state === 'none') return cloudPanel('No save has that code. Check it and try again.');
+    if (a.state === 'update') return cloudPanel('That save is from a newer version. Close the game completely, reopen it, and try again.');
+    if (a.state === 'error') return cloudPanel(failed());
+    if (!meta.d.runs && !meta.d.claimed.length) return takeCloud(a.remote, code);
+    clash = { remote: a.remote, code }; askClash();
+  },
+  async copyCode() { try { await navigator.clipboard.writeText(pretty(cloud.link.code)); cloudPanel('Copied.'); } catch { cloudPanel('Could not copy. Write the code down instead.'); } },
+  cloudOff() { modal(`<h2>Stop here?</h2><p>This device keeps its progress but stops sharing it. The cloud save stays, and you need the code to use it again:</p><div class="code">${pretty(cloud.link.code)}</div><button class="btn red" data-act="cloudOffYes">Stop using it here</button><button class="btn" data-act="cloud">Cancel</button>`); },
+  cloudOffYes() { cloud.off(); clash = null; cloudPanel(); },
+  pickCloud() { takeCloud(clash.remote, clash.code || cloud.link.code); },
+  pickHere() { cloud.use(clash.code || cloud.link.code, clash.remote, false); clash = null; closeModal(); save(); sync(); if (run) act.pause(); else toast('This device\'s progress is now the cloud save.'); },
+  later() { if (clash.code) clash = null; closeModal(); if (run) act.pause(); }, // a clash on a linked device waits under the Cloud save button
+};
+setInterval(() => { if (!document.hidden) sync(); }, 20000);
 
 // --- input ------------------------------------------------------------------------
 const many = (n, f) => { let ok = false; for (let i = 0; i < n && f(); i++) ok = true; sound(ok ? 'buy' : 'no'); };
@@ -302,6 +356,7 @@ const act = {
   speed() { meta.d.speed = meta.d.speed % D.MAX_SPEED + 1; meta.d.fast = 0; },
   pause() { paused = true; modal(`<h2>Paused</h2><button class="btn gold big" data-act="unpause">Keep fighting</button><button class="btn" data-act="mute">Sound on or off</button><button class="btn red" data-act="retreat">Retreat and keep the gold</button><p class="ver">Version ${D.VERSION}</p>`); },
   unpause() { paused = false; closeModal(); }, retreat() { paused = false; run.over = true; finish(); }, home(v) { leave(v); }, again() { endShown = false; begin(); },
+  ...cloudActs,
 };
 
 // Press and hold: details for whatever is under the finger. The battle waits while they are open.
@@ -397,11 +452,13 @@ function frame(t) {
 addEventListener('resize', layout);
 const newer = () => { try { return !stale && localStorage.getItem(OWN) !== me; } catch { return false; } };
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) { if (newer()) location.reload(); return; } // another copy was played meanwhile: pick up its progress
-  if (!run) return save(); keep(); if (!run.over && !run.planner && $('#modal').hidden) act.pause();
+  if (!document.hidden) { if (newer()) location.reload(); else look(); return; } // another copy was played meanwhile: pick up its progress
+  if (run) keep(); else save(); sync(true);
+  if (run && !run.over && !run.planner && $('#modal').hidden) act.pause();
 });
 addEventListener('pagehide', () => { if (!newer()) run ? keep() : save(); });
 
 view = new View($('#cv')); wireCanvas($('#cv'));
 if (location.hostname === 'localhost') window.game = { meta, get run() { return run; }, view, save, home };
-loadArt().then(() => { home(); requestAnimationFrame(t => { lastT = t; frame(t); }); });
+// Wait a moment for a newer cloud save, but never hold the game up for long.
+Promise.all([loadArt(), Promise.race([look(), new Promise(r => setTimeout(r, 2500))])]).then(() => { if (stale) return; home(); requestAnimationFrame(t => { lastT = t; frame(t); }); });
