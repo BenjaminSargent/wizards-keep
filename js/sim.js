@@ -591,7 +591,7 @@ export class Run {
         seen.add(e); pts.push({ x: e.x, y: e.y }); this.hit(e, dmg, by); if (stun) e.stun = stun;
         e = this.nearest(e, leap, 1, seen)[0];
       }
-      this.emit({ k: 'zap', pts }); all.push(...pts);
+      this.emit({ k: 'zap', pts, sky: by === 'chain' && !all.length }); all.push(...pts);
     }, all = [], obelisks = this.of('obelisk');
     run([from.B ? this.top(from) : { x: from.x, y: from.y }], first, n, stun);
     for (const b of obelisks) if (!used.has(b)) { // obelisks catch lightning that passes near and send it on
@@ -600,7 +600,7 @@ export class Run {
     }
   }
   top(b) { return { x: b.x, y: b.y - (b.evo ? 22 : 10) }; } // where a tower's magic comes from
-  storm(e) { // Chain Lightning, from one of the wizard's bolts
+  storm(e) { // Stormcall (chain), from one of the wizard's bolts
     const o = this.of('obelisk'), sum = k => o.reduce((a, b) => a + b.B[k], 0);
     this.chain(this.tip(), this.nearest(e, 60, 1, new Set([e]))[0] || e, this.weapon('chain', 'count') + sum('more'), this.S.damage * this.weapon('chain', 'power'), 'chain', 60 + Math.max(0, ...o.map(b => b.B.farther)));
   }
@@ -778,7 +778,7 @@ export class Run {
       const sl = Math.min(0.7, D.frostSlow(b.lvl, shop) * (1 + (b.boost || 0) / 2)); for (const e of this.enemies) if (dist(e, b) < B.range) e.slow = Math.max(e.slow, sl);
       if ((b.tick -= dt) <= 0 && this.nearest(b, B.range)[0]) { b.tick = B.every; this.freeze(b, B.range, B.freeze); }
     }
-    if (b.type === 'shrine' && this.goldenT > 0) dt *= 2; // the dragon loves a Golden Hour
+    if (b.type === 'shrine' && this.goldenT > 0) dt *= 2; // the dragon loves a Harvest Moon
     if ((b.t -= dt) > 0) return;
     const e = this.nearest(b, B.range)[0];
     if (!e) { b.t = 0; return; }

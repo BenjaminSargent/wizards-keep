@@ -57,9 +57,9 @@ function fights(r, id, B, lvl, shop) {
   const big = B.with !== '*' && W.tracks.power && fmt(r.S.damage * sp('power') * share);
   if (id === 'banner') o.push(['Damage blocked nearby', pct(D.bannerGuard(lvl, shop))], ['Casting and firing speed nearby', '+' + pct(D.bannerHaste(lvl, shop))], ['Range', rings(B.range)]);
   if (id === 'shrine') o.push(['Extra gold and supplies', '+' + pct(D.shrineBonus(lvl, shop) * (B.income || 1))]);
-  if (B.mult) o.push([{ cauldron: 'Vortex damage per second', obelisk: `Damage per leap, ${B.leaps} leaps`, shrine: 'Dragon fire, each breath', bombard: 'Damage per meteor', ballista: 'Damage per fireball' }[id] || 'Damage per hit', fmt(d)], [id === 'shrine' ? 'Dragon flies every' : id === 'cauldron' ? 'Opens one every' : 'Fires every', secs(B.cd)], ['Range', rings(B.range)]);
+  if (B.mult) o.push([{ cauldron: 'Rift damage per second', obelisk: `Damage per leap, ${B.leaps} leaps`, shrine: 'Dragon fire, each breath', bombard: 'Damage per meteor', ballista: 'Damage per fireball' }[id] || 'Damage per hit', fmt(d)], [id === 'shrine' ? 'Dragon flies every' : id === 'cauldron' ? 'Opens one every' : 'Fires every', secs(B.cd)], ['Range', rings(B.range)]);
   if (id === 'frost') o.push(['Slows by', pct(D.frostSlow(lvl, shop))], ['Freezes for', `${secs(B.freeze)}, every ${B.every}s`]);
-  if (id === 'cauldron') o.push(['Each vortex lasts', secs(B.lasts)], ['Enemies in a vortex take', '+' + pct(B.weak) + ' damage']);
+  if (id === 'cauldron') o.push(['Each rift lasts', secs(B.lasts)], ['Enemies in a rift take', '+' + pct(B.weak) + ' damage']);
   if (id === 'obelisk') o.push(['Passing lightning gains', B.relay + ' leaps']);
   if (B.giant) o.push(['Trolls, rams, warlords', fmt(d * B.giant)]);
   if (B.shatter) o.push(['Shatter damage', fmt(d * B.shatter)]);
@@ -71,8 +71,8 @@ function fights(r, id, B, lvl, shop) {
   if (id === 'ballista') o.push(['Its extra fireball', big]);
   if (id === 'frost') o.push(['Its own nova', `${big}, reaches ${rings(B.range * B.burst)}`]);
   if (id === 'bombard') o.push(['Extra meteors', `${B.extra}, ${big} each`]);
-  if (id === 'cauldron') o.push(['Its full vortex', big + ' a second']);
-  if (id === 'obelisk') o.push(['Chain Lightning chance', '+' + pct(B.chance)], ['Chain Lightning leaps', '+' + B.more]);
+  if (id === 'cauldron') o.push(['Its full rift', big + ' a second']);
+  if (id === 'obelisk') o.push(['Stormcall chance', '+' + pct(B.chance)], ['Stormcall leaps', '+' + B.more]);
   if (id === 'colossus') o.push(['Slam when you cast', `${fmt(d * 2)}, reaches ${rings(B.range * 1.7)}`]);
   if (B.mult && own?.power) o.push([`From ${W.name} runes`, '+' + pct(r.link(id) - 1) + ' damage']);
   return o;

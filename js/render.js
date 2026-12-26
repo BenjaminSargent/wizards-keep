@@ -5,7 +5,7 @@ import { aura, drawTower, flicker, wind } from './alive.js';
 import { ANIMS } from './anims.js';
 
 const names = [...D.KEEPS.map(k => k.img), 'crystal', 'crystal2', 'pine', 'rock', 'deadtree', 'burnt', 'wreck', 'spears', 'bones', 'vent', 'corrupt', 'rise', 'rise2', 'fireball', 'wizard', 'colossus2', 'dragon', 'dragon2', ...Object.values(D.BUILD).map(f => f.img).filter(Boolean), ...Object.values(D.EVOLVE).map(f => f.img),
-  'meteor', 'gold', 'gem', 'rune', 'supply'];
+  'meteor', 'bigmoon', 'cloud', 'gold', 'gem', 'rune', 'supply'];
 export const img = {};
 export const sheets = {}; // the characters' walk and attack frames, built by tools/build_anims.py
 const load = (into, n, src) => new Promise(ok => { const i = into[n] = new Image(); i.onload = i.onerror = ok; i.src = src; });
@@ -150,9 +150,9 @@ export class View {
       else if (e.k === 'boom') { this.fx.push({ ...e, t: 0, d: 0.35 }); this.burst(e.x, e.y, 8, '#ff9a3c'); this.shake = Math.max(this.shake, 2); sound('boom'); }
       else if (e.k === 'crumble') { this.burst(e.x, e.y, 14, e.type === 'palisade' ? '#8d6238' : '#888c96'); this.shake = 4; sound('crumble'); }
       else if (e.k === 'shoot') { this.conjure(e, 0.4); sound('shoot'); }
-      else if (e.k === 'cast') { this.conjure(e, 0.9); const p = this.tip, c = GLOW[e.id]; this.fx.push({ k: 'flare', col: c, t: 0, d: 0.7 }); this.burst(p.x, p.y, 14, c); if (e.id === 'ward' || e.id === 'golden') this.fx.push({ k: e.id, t: 0, d: e.id === 'ward' ? 0.8 : 1 }); this.shake = Math.max(this.shake, 1.5); sound('cast'); }
+      else if (e.k === 'cast') { this.conjure(e, 0.9); const p = this.tip, c = GLOW[e.id]; this.fx.push({ k: 'flare', col: c, t: 0, d: 0.7 }); this.burst(p.x, p.y, 14, c); if (e.id === 'ward') this.fx.push({ k: e.id, t: 0, d: 0.8 }); this.shake = Math.max(this.shake, 1.5); sound('cast'); }
       else if (e.k === 'nova') this.fx.push({ ...e, t: 0, d: 0.8, spin: Math.random() * 6 });
-      else if (e.k === 'zap') { this.fx.push({ ...e, t: 0, d: 0.18 }); sound('zap'); }
+      else if (e.k === 'zap') { if (e.sky) { this.cloudT = 2.4; e.pts[0] = { x: Math.max(-26, Math.min(26, e.pts[1].x * 0.3)), y: this.tip.y - 30 }; const [a, b] = e.pts, l = Math.hypot(b.x - a.x, b.y - a.y), bits = []; for (let i = 1; i < 5; i++) bits.push({ x: a.x + (b.x - a.x) * i / 5 + (Math.random() - 0.5) * l * 0.16, y: a.y + (b.y - a.y) * i / 5 + (Math.random() - 0.5) * l * 0.16 }); e.pts.splice(1, 0, ...bits); } this.fx.push({ ...e, t: 0, d: e.sky ? 0.26 : 0.18 }); sound('zap'); }
       else if (e.k === 'frost') this.fx.push({ ...e, t: 0, d: 0.5 });
       else if (e.k === 'freeze') { this.fx.push({ ...e, t: 0, d: 0.6 }); sound('zap'); }
       else if (e.k === 'shatter') { this.burst(e.x, e.y, 9, '#c9f1ff'); sound('crumble'); }
@@ -278,7 +278,7 @@ export class View {
 
     else if (this.sel > 0 && run.planned(this.sel)) { const p = D.cellPos(this.sel), B = D.BUILD[run.planned(this.sel).type]; g.strokeStyle = '#6cc4f5'; g.lineWidth = 1.5; this.slotPath(this.sel); g.stroke(); if (B.range) circle(p.x, p.y, B.range, '#6cc4f5'); }
 
-    for (const v of run.rifts) { const a = Math.min(1, (this.t - (v.born ??= this.t)) * 3); for (let i = 0; i < 4; i++) { g.strokeStyle = ['#8c62c9', '#c79bff', '#5a35a0', '#e9d5ff'][i]; g.lineWidth = 3 - i * 0.5; g.globalAlpha = 0.7 * a; g.beginPath(); g.ellipse(v.x, v.y, v.r * a * (1 - i * 0.22), v.r * a * 0.7 * (1 - i * 0.22), 0, this.t * (4 + i) + i, this.t * (4 + i) + i + 4.5); g.stroke(); } g.globalAlpha = 1; }
+    for (const v of run.rifts) this.rift(v, dt);
 
     for (const f of run.fires) { // burning ground
       const a = Math.min(1, f.t), R = i => { const v = Math.sin(i * 127.1 + f.x) * 43758.5; return v - Math.floor(v); }; g.globalAlpha = 0.35 * a; g.fillStyle = '#3a1a0c'; g.beginPath(); g.ellipse(f.x, f.y, f.r, f.r * 0.8, 0, 0, 7); g.fill();
@@ -313,7 +313,7 @@ export class View {
     this.effects(dt);
     if (!run.planner && !(this.fallT > 0.45) && !this.fx.some(f => f.k === 'phoenix' && f.t > 0.35 && f.t < 2.3)) this.wizard(dt); // over the glow of his own spells
     if (run.wardT > 0) { g.strokeStyle = '#ffe08a'; g.fillStyle = `rgba(255,224,138,${0.3 + Math.sin(this.t * 6) * 0.08})`; g.lineWidth = 1.2; for (const b of run.grid) if (b?.max) { this.slotPath(b.c, 0); g.fill(); } for (const f of run.folk) if (!f.in) { g.beginPath(); g.arc(f.x, f.y - 4, 13, 0, 7); g.fill(); g.stroke(); } }
-    if (run.goldenT > 0) { g.fillStyle = '#f2c14e1c'; g.fillRect(-900, -900, 1800, 1800); }
+    this.cloud(dt); this.moon(run, dt);
     if (this.flash > 0) { g.fillStyle = `rgba(200,30,30,${this.flash})`; g.fillRect(-900, -900, 1800, 1800); }
   }
   enemy(e) {
@@ -360,10 +360,35 @@ export class View {
     const g = this.g, dx = x - p.x, dy = y - p.y, d = Math.hypot(dx, dy) || 1; g.strokeStyle = col; g.lineWidth = w; g.globalAlpha = a; g.beginPath(); g.moveTo(p.x, p.y);
     for (let i = 1; i <= 10; i++) { const u = i / 10, s = Math.sin(u * 9 - this.t * 14) * 4 * Math.sin(u * Math.PI); g.lineTo(p.x + dx * u - dy / d * s, p.y + dy * u + dx / d * s); } g.stroke(); g.globalAlpha = 1;
   }
+  rift(v, dt) { // Hungry Rift: the ground torn open, with stone teeth, and everything loose sliding in. The wells' own rifts are smaller
+    const g = this.g, R = i => { const n = Math.sin(i * 127.1 + v.x * 1.7 + v.y) * 43758.5; return n - Math.floor(n); }; v.age = (v.age || 0) + dt;
+    const open = Math.min(1, v.age * 3.5) * Math.min(1, Math.max(0.05, v.t * 3)), n = 10, half = i => v.r * 0.36 * Math.sin((i + 0.35) / (n + 0.7) * Math.PI) * (0.7 + R(i) * 0.5) * open, X = i => (i / n * 2 - 1) * v.r * 0.95, mid = i => (R(i + 20) - 0.5) * v.r * 0.22;
+    const lip = grow => { g.beginPath(); for (let i = 0; i <= n; i++) g.lineTo(X(i) * (1 + grow * 0.02), mid(i) - half(i) - grow); for (let i = n; i >= 0; i--) g.lineTo(X(i) * (1 + grow * 0.02), mid(i) + half(i) + grow); g.closePath(); g.fill(); };
+    g.save(); g.translate(v.x, v.y); g.scale(1, 0.85); g.rotate(-0.35 + R(50) * 0.7);
+    g.strokeStyle = '#1a1024'; g.lineCap = 'round'; for (let i = 1; i < n; i += 2) { const s = i % 4 === 1 ? -1 : 1, y = mid(i) + s * half(i), l = v.r * (0.22 + R(i + 30) * 0.3) * open; g.lineWidth = 2.4; g.beginPath(); g.moveTo(X(i), y); g.lineTo(X(i) + (R(i + 40) - 0.5) * 12, y + s * l * 0.55); g.lineTo(X(i) + (R(i + 45) - 0.5) * 26, y + s * l); g.stroke(); }
+    g.fillStyle = '#5b5066'; lip(3.5); g.fillStyle = '#1a1024'; lip(1.4); g.fillStyle = '#6a2fc0'; lip(-v.r * 0.03); g.globalAlpha = 0.75 + 0.25 * Math.sin(this.t * 8); g.fillStyle = '#c58bff'; lip(-v.r * 0.1); g.globalAlpha = 1; g.fillStyle = '#12081c'; lip(-v.r * 0.17);
+    g.fillStyle = '#b9aec6'; for (let i = 2; i < n - 1; i++) { const s = i % 2 ? 1 : -1, y = mid(i) + s * half(i), h = half(i) * (0.62 + 0.14 * Math.sin(this.t * 6 + i)); g.beginPath(); g.moveTo(X(i) - 3.2, y); g.lineTo(X(i) + 3.2, y); g.lineTo(X(i), y - s * h); g.fill(); }
+    g.restore(); this.glow(v.x, v.y, v.r * 0.7, '#8c4be0', 0.22 * open);
+    for (let i = 0, m = v.hold ? 18 : 8; i < m; i++) { const u = (this.t * (0.8 + R(i + 60) * 0.6) + R(i + 70)) % 1, a = R(i + 80) * 6.3, d = v.r * 1.15 * (1 - u * u), s = 1.5 + R(i + 90) * 2.2; g.globalAlpha = Math.min(1, u * 4) * open * 0.9; g.fillStyle = i % 3 ? '#4b4038' : '#c79bff'; g.fillRect(v.x + Math.cos(a) * d, v.y + Math.sin(a) * d * 0.8, s, s); } g.globalAlpha = 1;
+  }
+  cloud(dt) { // Stormcall: a thundercloud over the tower while lightning keeps coming
+    const up = (this.cloudT = Math.max(0, (this.cloudT || 0) - dt)) > 0; this.cloudA = Math.max(0, Math.min(1, (this.cloudA || 0) + (up ? 5 : -1.2) * dt)); const a = this.cloudA; if (!a) return;
+    const g = this.g, y = this.tip.y - 40, lit = this.fx.some(f => f.k === 'zap' && f.sky); if (lit) this.glow(0, y + 6, 52, '#7fb0ff', 0.7 * a);
+    for (const [dx, dy, w, s] of [[-24, -7, 66, 1.1], [22, -9, 72, 0.8], [0, 0, 92, 0.6]]) { g.globalAlpha = 0.86 * a; g.drawImage(img.cloud, dx * (2 - a) - w / 2 + Math.sin(this.t * s + dx) * 3, y + dy - w / 4, w, w / 2); } g.globalAlpha = 1;
+  }
+  moon(run, dt) { // Harvest Moon: it climbs out from behind the bottom of the field, then hangs in the corner while the gold rains
+    const up = run.goldenT > 0; if (up && !this.moonA) this.moonT = 0; this.moonA = Math.max(0, Math.min(1, (this.moonA || 0) + (up ? 3 : -1.6) * dt)); const a = this.moonA; if (!a) return;
+    this.moonT += dt; const g = this.g, W = this.w / this.s, H = this.h / this.s, L = this.user.x - W / 2, T = this.user.y - 12 - H / 2, m = Math.min(W, H), u = 1 - (1 - Math.min(1, this.moonT / 1.5)) ** 3, z = m * (0.62 - 0.2 * u), x = L + W * (0.35 + 0.49 * u), y = T + H + z * 0.5 - (H + z * 0.5 - z * 0.34) * u + (1 - a) * m * 0.2;
+    g.fillStyle = '#e0a02a'; g.globalAlpha = 0.15 * a; g.fillRect(L, T, W, H); this.glow(x, y, z * 0.85, '#ffc24a', 0.38 * a);
+    this.gold ||= (() => { const c = document.createElement('canvas'), q = c.getContext('2d'), s = img.bigmoon; c.width = s.width; c.height = s.height; q.drawImage(s, 0, 0); q.globalCompositeOperation = 'source-atop'; q.fillStyle = '#ffcf5688'; q.fillRect(0, 0, c.width, c.height); return c; })();
+    g.globalAlpha = (0.95 - 0.5 * u) * a; g.drawImage(this.gold, x - z / 2, y - z / 2, z, z);
+    for (let i = 0; i < 5; i++) { const b = i / 5 - 0.1 + Math.sin(this.t * 0.4 + i) * 0.03, bx = L + W * b; g.globalAlpha = (0.07 + 0.03 * Math.sin(this.t * 1.3 + i * 2)) * a * u; g.fillStyle = '#ffe08a'; g.beginPath(); g.moveTo(x - z * 0.2, y + z * 0.3); g.lineTo(x + z * 0.1, y + z * 0.4); g.lineTo(bx + W * 0.13, T + H); g.lineTo(bx, T + H); g.fill(); }
+    for (let i = 0; i < 22; i++) { const q = (this.t * (0.16 + i % 4 * 0.04) + i * 0.618) % 1, mx = L + W * ((i * 0.377) % 1) + Math.sin(this.t + i) * 5; g.globalAlpha = Math.sin(q * Math.PI) * 0.9 * a; g.fillStyle = i % 3 ? '#ffd36c' : '#fff3c4'; const s = 2 + i % 2; g.fillRect(mx, T + H * (1 - q), s, s); } g.globalAlpha = 1;
+  }
   crystal(run) { // what the tower's crystal is doing: gathering power for an aimed special, or feeding one that lasts
     const p = this.tip, pulse = Math.sin(this.t * 7);
     if (this.aiming) { const c = GLOW[this.aiming]; this.glow(p.x, p.y, 20 + pulse * 3, c, 0.8); for (let i = 0; i < 6; i++) { const u = (this.t * 1.6 + i / 6) % 1, a = i * 2.4; this.g.fillStyle = c; this.g.fillRect(p.x + Math.cos(a) * 34 * (1 - u), p.y + Math.sin(a) * 34 * (1 - u), 2, 2); } }
-    for (const v of run.rifts) { const f = v.from, big = v.hold ? 1 : 0.5; this.glow(f.x, f.y, (17 + pulse * 2) * (big + 1) / 2, GLOW.vortex, 0.8 * big); this.beam(v.x, v.y, '#8c4be0', 5 * big, 0.45, f); this.beam(v.x, v.y, '#ecd9ff', 1.6 * big, 0.9 * big, f); }
+    for (const v of run.rifts) { const f = v.from, big = v.hold ? 1 : 0.5; this.glow(f.x, f.y, (17 + pulse * 2) * (big + 1) / 2, GLOW.vortex, 0.8 * big); const link = 1 - (v.age || 0) / 0.7; if (link > 0) { this.beam(v.x, v.y, '#8c4be0', 6 * big, 0.6 * link, f); this.beam(v.x, v.y, '#ecd9ff', 2 * big, link, f); } }
     if (run.rebornT > 0) { // wrapped in flame: nothing can hurt the tower
       const g = this.g, a = Math.min(1, run.rebornT), y = -14; this.glow(0, y, 74 + pulse * 3, '#ff9a2a', 0.4 * a); g.strokeStyle = '#ffd36c'; g.lineWidth = 2; g.globalAlpha = 0.7 * a; g.beginPath(); g.ellipse(0, y, 52 + pulse, 74 + pulse, 0, 0, 7); g.stroke();
       for (let i = 0; i < 30; i++) { const u = (this.t * 0.9 + i * 0.37) % 1, b = i * 2.4 + this.t * 0.8, s = 5 * (1 - u); g.globalAlpha = a * (1 - u); g.fillStyle = i % 2 ? '#ff7a1c' : '#ffc24a'; g.fillRect(Math.cos(b) * 50 - s / 2, y + Math.sin(b) * 70 - u * 22, s, s); } g.globalAlpha = 1;
@@ -373,7 +398,7 @@ export class View {
       for (let i = 0; i < 16; i++) { const u = (this.t * (0.7 + i % 3 * 0.15) + i * 0.37) % 1, b = i * 0.393, s = 4.5 * (1 - u); g.globalAlpha = 0.9 * (1 - u); g.fillStyle = i % 2 ? '#ff7a1c' : '#ffc24a'; g.fillRect(Math.cos(b) * 27 - s / 2, y + Math.sin(b) * 10 - u * 17, s, s); } g.globalAlpha = 1;
     }
     if (run.wardT > 0) { this.glow(p.x, p.y, 20 + pulse * 2, GLOW.ward, 0.75); }
-    if (run.goldenT > 0) { this.rays(p.x, p.y, 120, 14, this.t * 0.5, GLOW.golden, 0.16); this.glow(p.x, p.y, 24 + pulse * 3, GLOW.golden, 0.9); }
+    if (run.goldenT > 0) { this.glow(p.x, p.y, 24 + pulse * 3, GLOW.golden, 0.9); }
   }
   shot(p) {
     const g = this.g; g.save();
@@ -484,7 +509,6 @@ export class View {
       else if (f.k === 'ward') { // light flies from the crystal to everything it shields
         const h = Math.min(1, u * 1.8), p = this.tip; g.globalAlpha = (1 - u) * 0.8; g.strokeStyle = '#ffe08a'; g.lineWidth = 3; g.beginPath(); g.arc(0, 0, 40 + 260 * u, 0, 7); g.stroke();
         for (const q of this.shielded || []) { const x = p.x + (q.x - p.x) * h, y = p.y + (q.y - p.y) * h, h0 = Math.max(0, h - 0.35); g.strokeStyle = '#fff3c4'; g.lineWidth = 2; g.beginPath(); g.moveTo(p.x + (q.x - p.x) * h0, p.y + (q.y - p.y) * h0); g.lineTo(x, y); g.stroke(); } g.globalAlpha = 1; }
-      else if (f.k === 'golden') { const p = this.tip; this.rays(p.x, p.y, 60 + 240 * u, 18, u, '#ffd13c', (1 - u) * 0.5); }
       else if (f.k === 'join') { // the crystal's light leaps to a tower that joins the spell
         const p = this.tip, c = GLOW[f.id], h = Math.min(1, u * 2.2); g.strokeStyle = c; g.globalAlpha = 1 - u; for (const w of [5, 2]) { g.lineWidth = w * (1 - u) + 0.5; g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(p.x + (f.x - p.x) * h, p.y + (f.y - p.y) * h); g.stroke(); g.strokeStyle = '#fff'; } g.globalAlpha = 1;
         if (h === 1) { this.glow(f.x, f.y, 26, c, (1 - u) * 1.4 > 1 ? 1 : (1 - u) * 1.4); this.rays(f.x, f.y, 34, 8, 0.4, c, (1 - u) * 0.6); } }

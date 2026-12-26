@@ -35,7 +35,7 @@ A new player starts with walls, Damage and Castle Health. `MILESTONES` hands out
 - Walls: one wall with four stages (`WALLS`): logs, reinforced (wave 12), stone (32), runes (Tier 2, wave 10). Each piece is upgraded in place; auto-upgrade raises the weakest first.
 - Spike pits have levels and evolve into Molten Pits (Tier 2, wave 45). They only hurt what stands on them: test with the `moat` layout and `LAND=2`.
 - Every tier from 3 up opens with a headline (`HEAD` in `js/data.js`): an evolution (`EVOLVE`) or a new tower. A tower of `EVOLVE_LV` can evolve for supplies until the siege ends.
-- Every tower is paired with a special (`with` in `BUILD`): it does a small version of it on its own, and joins in when the player casts it (`join` in `js/sim.js`). Obelisks relay and boost Chain Lightning (`chain`, `storm`). Runes spent on a special's Damage also strengthen its tower (`LINK`).
+- Every tower is paired with a special (`with` in `BUILD`): it does a small version of it on its own, and joins in when the player casts it (`join` in `js/sim.js`). Obelisks relay and boost Stormcall (`chain`, `storm`). Runes spent on a special's Damage also strengthen its tower (`LINK`).
 - The plan (`js/planner.js`) is edited from the Siege page and saved in `meta.d.plan`. A siege starts with a copy; with Auto-build on, villagers put it up in order as supplies allow. Changes during a siege never touch the saved plan; the recap and the editor can copy the last layout (`meta.d.last`) into it.
 
 ## Balance
@@ -76,3 +76,14 @@ Every building shares the keep's look: dark slate-blue stone, black outline, cur
 - **Upgrade pictures**: `STAT_IMG`. **Worn walls**: `wornArt()`; a wall only gets a health bar below 35%, or when selected.
 - `tools/balance.mjs` takes `FROM` (tier), `SHOP`, `SECS` and `TWIST`.
 - **Gifts** (`CHEST`, `VISITS` in `js/data.js`; `visit()`/`openGift()` in `js/meta.js`): a chest every 4 hours, and rewards for days played in a week (from Monday) and a month. Login days alone are not progress to the cloud save (`mark()` in `js/cloud.js`).
+
+## Its own game
+
+The menus were redesigned in 1.42 to 1.45 so the game stands apart from other tower defense games before an App Store release. Code ids kept their old names, so saves still work.
+
+| In the game | In the code |
+|---|---|
+| The Keep and its rooms | page `shop`, `ROOMS`; a room's upgrades are the `STATS` with its key as their `tab` |
+| Lands on the Long Road | `tier`, names in `LANDS` |
+| Relics, places by the crystal | `CARDS`, `cardSlots`, page `cards` |
+| Stormcall, Hungry Rift, Harvest Moon | specials `chain`, `vortex`, `golden` |

@@ -1,7 +1,7 @@
 // All tunable game numbers live here. No drawing, no saving.
 export const SAVE_EVERY = 3; // seconds between saves during a siege
-export const VERSION = '1.44'; // shown in the game; tools/publish.sh raises it
-export const RELEASE = 44; // counts every update ever: cloud saves and file addresses compare this one
+export const VERSION = '1.45'; // shown in the game; tools/publish.sh raises it
+export const RELEASE = 45; // counts every update ever: cloud saves and file addresses compare this one
 
 // The world is a set of rings around the wizard's tower at (0, 0). Each ring is cut into slots about CS wide.
 // Slot 0 of a ring points north and they run clockwise. Cell 0 is the castle itself; buildable rings start at 2.
@@ -132,9 +132,9 @@ export const BUILD = {
   ballista: { kind: 'tower', name: 'Flame Tower', img: 'flame', lock: 'ballista', with: 'fireball', desc: 'Throws small fireballs.', joins: 'It hurls one of its own at your target too, from any distance.', build: 30, shop: [50, 1.35], range: 130, cd: 1.9, mult: 1.5, blast: 26 },
   frost:    { kind: 'tower', name: 'Frost Crystal', img: 'frost', with: 'nova', desc: 'Chills and slows everything near it, and now and then freezes it solid for a moment.', joins: 'It bursts with a nova of its own, so the freeze reaches farther than the wizard can.', build: 50, shop: [80, 1.35], range: 80, cd: 1, mult: 0.25, freeze: 0.6, every: 7, burst: 1.5, lock: 'frost' },
   bombard:  { kind: 'tower', name: 'Meteor Spire', img: 'meteorspire', with: 'meteor', desc: 'Calls down a meteor on the thickest crowd it can reach.', joins: 'It adds 2 meteors to the storm.', build: 80, shop: [150, 1.35], range: 150, cd: 3.2, mult: 2.0, blast: 36, extra: 2, lock: 'bombard' },
-  cauldron: { kind: 'tower', name: 'Vortex Well', img: 'well', with: 'vortex', desc: 'Opens small vortexes that drag enemies together. Anything caught in a vortex takes 15% more damage.', joins: 'It opens a second full vortex on another group.', build: 110, shop: [300, 1.35], range: 115, cd: 5, mult: 1.1, blast: 36, lasts: 2.5, weak: 0.15, lock: 'cauldron' },
-  shrine:   { kind: 'tower', name: 'Dragon Shrine', img: 'shrine', with: 'golden', desc: 'Never attacks. Raises all gold and supplies earned.', joins: 'Golden Hour lasts 3s longer, and enemies drop half again as many supplies during it.', build: 100, shop: [500, 1.35], range: 0, cd: 0, mult: 0, longer: 3, bounty: 0.5, lock: 'shrine', one: true },
-  obelisk:  { kind: 'tower', name: 'Storm Obelisk', img: 'obelisk', with: 'chain', desc: 'Strikes with leaping lightning. Any lightning passing within its range jumps through it and leaps on.', joins: 'It makes Chain Lightning strike more often, leap farther and hit one more enemy.', build: 160, shop: [600, 1.35], range: 130, cd: 1.9, mult: 1.2, leaps: 4, relay: 3, chance: 0.05, more: 1, farther: 20, lock: 'obelisk' },
+  cauldron: { kind: 'tower', name: 'Rift Well', img: 'well', with: 'vortex', desc: 'Opens small rifts that drag enemies together. Anything caught in a rift takes 15% more damage.', joins: 'It opens a second full rift on another group.', build: 110, shop: [300, 1.35], range: 115, cd: 5, mult: 1.1, blast: 36, lasts: 2.5, weak: 0.15, lock: 'cauldron' },
+  shrine:   { kind: 'tower', name: 'Dragon Shrine', img: 'shrine', with: 'golden', desc: 'Never attacks. Raises all gold and supplies earned.', joins: 'Harvest Moon lasts 3s longer, and enemies drop half again as many supplies during it.', build: 100, shop: [500, 1.35], range: 0, cd: 0, mult: 0, longer: 3, bounty: 0.5, lock: 'shrine', one: true },
+  obelisk:  { kind: 'tower', name: 'Storm Obelisk', img: 'obelisk', with: 'chain', desc: 'Strikes with leaping lightning. Any lightning passing within its range jumps through it and leaps on.', joins: 'It makes Stormcall strike more often, leap farther and hit one more enemy.', build: 160, shop: [600, 1.35], range: 130, cd: 1.9, mult: 1.2, leaps: 4, relay: 3, chance: 0.05, more: 1, farther: 20, lock: 'obelisk' },
   banner:   { kind: 'tower', name: 'Guardian Banner', img: 'banner', with: 'ward', desc: 'Never attacks. Shields the walls, towers and people near it, and makes towers and archers there attack faster.', joins: 'The ward lasts 2s longer, and attacks near the banner speed up even more until it ends.', build: 120, shop: [900, 1.35], range: 140, cd: 0, mult: 0, longer: 2, lock: 'banner' },
   colossus: { kind: 'tower', name: 'Arcane Colossus', img: 'colossus', with: '*', desc: 'A stone guardian as tough as a wall. Its fists smash, stun and throw back everything close by. Place it where the fighting is.', joins: 'It slams the ground at once, twice as hard and much wider.', build: 260, shop: [2500, 1.35], range: 66, cd: 2, mult: 7, hp: 1200, work: 10, lock: 'colossus', one: true },
 };
@@ -146,9 +146,9 @@ export const EVOLVE = {
   ballista: { name: 'Inferno Spire', img: 'inferno', desc: 'Bigger, white-hot fireballs that leave the ground burning and do triple damage to trolls, rams and warlords.', joins: 'It hurls a huge fireball of its own at your target, and the ground there burns.', range: 160, mult: 2, blast: 36, giant: 3, fire: 0.25, fireT: 3 },
   frost:    { name: 'Winter Heart', img: 'winterheart', desc: 'Freezes everything near it every few seconds. Enemies killed while frozen shatter and hurt those around them.', joins: 'It bursts with a great nova of its own, and everything it freezes can shatter.', range: 100, mult: 0.6, freeze: 1.3, every: 5, shatter: 4 },
   bombard:  { name: 'Starfall Spire', img: 'starfall', desc: 'Far bigger meteors that leave the ground burning.', joins: 'It adds 4 meteors to the storm.', range: 165, mult: 2.8, blast: 52, fire: 0.3, fireT: 4, extra: 4 },
-  cauldron: { name: 'Void Maw', img: 'maw', desc: 'Wider vortexes that collapse with a blast. Anything caught in a vortex takes 30% more damage.', joins: 'It opens a second full vortex on another group, and that one collapses too.', range: 135, cd: 4.5, mult: 1.5, blast: 48, lasts: 3, weak: 0.3, collapse: 3 },
-  obelisk:  { name: 'Tempest Spire', img: 'tempest', desc: 'Lightning that leaps farther and stuns. Any lightning passing within its range jumps through it, stuns, and leaps on for longer.', joins: 'It makes Chain Lightning strike much more often, leap farther and hit 2 more enemies.', range: 150, mult: 2, leaps: 7, leap: 90, stun: 0.6, relay: 5, chance: 0.08, more: 2, farther: 30 },
-  shrine:   { name: 'Dragon Roost', img: 'roost', desc: 'A dragon flies out to breathe fire on the thickest crowd. Raises gold and supplies even more.', joins: 'Golden Hour lasts 5s longer, enemies drop twice the supplies, and the dragon hunts twice as often.', range: 230, cd: 7, mult: 2, income: 1.5, longer: 5, bounty: 1 },
+  cauldron: { name: 'Void Maw', img: 'maw', desc: 'Wider rifts that slam shut with a blast. Anything caught in a rift takes 30% more damage.', joins: 'It opens a second full rift on another group, and that one slams shut too.', range: 135, cd: 4.5, mult: 1.5, blast: 48, lasts: 3, weak: 0.3, collapse: 3 },
+  obelisk:  { name: 'Tempest Spire', img: 'tempest', desc: 'Lightning that leaps farther and stuns. Any lightning passing within its range jumps through it, stuns, and leaps on for longer.', joins: 'It makes Stormcall strike much more often, leap farther and hit 2 more enemies.', range: 150, mult: 2, leaps: 7, leap: 90, stun: 0.6, relay: 5, chance: 0.08, more: 2, farther: 30 },
+  shrine:   { name: 'Dragon Roost', img: 'roost', desc: 'A dragon flies out to breathe fire on the thickest crowd. Raises gold and supplies even more.', joins: 'Harvest Moon lasts 5s longer, enemies drop twice the supplies, and the dragon hunts twice as often.', range: 230, cd: 7, mult: 2, income: 1.5, longer: 5, bounty: 1 },
 };
 EVOLVE.watch = { name: 'Stone Turret', img: 'turret', desc: 'A turret of the same dark stone as your keep. It is three times as tough and has room for two more, who shoot farther and hit half as hard again from up there.', room: 4, far: 1.5, strong: 1.5 };
 EVOLVE.spikes = { name: 'Molten Pit', img: 'lava', desc: 'Spikes in molten rock. Twice the damage, slows more, and burns away a share of whatever health an enemy started with, so it hurts trolls and warlords as well as goblins.', mult: 1.1, slow: 0.4, share: 0.03 };
@@ -217,11 +217,11 @@ export const WEAPONS = {
     dur: { name: 'Duration', val: l => 5 + 0.5 * l, f: v => v + 's' }, power: { name: 'Blocked', val: l => 0.7 + 0.03 * l, f: pct }, cd: { name: 'Cooldown', val: l => 50 - 2.5 * l, f: v => v + 's' } } },
   meteor: { name: 'Meteor Storm', img: 'meteor', aim: 60, desc: 'Meteors rain down around the spot you choose.', tracks: {
     power: { name: 'Damage', val: l => 8 + 3 * l, f: v => '×' + v }, count: { name: 'Meteors', val: l => 3 + l, f: v => v }, cd: { name: 'Cooldown', val: l => 40 - 2 * l, f: v => v + 's' } } },
-  chain: { name: 'Chain Lightning', img: 'bolt', passive: true, desc: 'The wizard\'s bolts can burst into leaping lightning.', tracks: {
+  chain: { name: 'Stormcall', img: 'storm', passive: true, desc: 'The wizard\'s bolts can call a storm over the tower. Lightning strikes from the cloud and leaps between enemies.', tracks: {
     power: { name: 'Damage', val: l => 1.5 + 0.6 * l, f: v => '×' + v.toFixed(1) }, count: { name: 'Leaps', val: l => 3 + l, f: v => v }, chance: { name: 'Chance', val: l => 0.08 + 0.015 * l, f: pct } } },
-  vortex: { name: 'Arcane Vortex', img: 'vortex', aim: 55, desc: 'Drags enemies together and grinds them down.', tracks: {
+  vortex: { name: 'Hungry Rift', img: 'rift', aim: 55, desc: 'Tears the ground open. It drags enemies in and grinds them down.', tracks: {
     power: { name: 'Damage/s', val: l => 1 + 0.6 * l, f: v => '×' + v.toFixed(1) }, dur: { name: 'Duration', val: l => 5 + 0.5 * l, f: v => v + 's' }, cd: { name: 'Cooldown', val: l => 45 - 2 * l, f: v => v + 's' } } },
-  golden: { name: 'Golden Hour', img: 'hourglass', desc: 'All gold is multiplied for a while.', tracks: {
+  golden: { name: 'Harvest Moon', img: 'moon', desc: 'A great golden moon rises over the field. All gold is multiplied while it shines.', tracks: {
     power: { name: 'Gold', val: l => 2 + 0.3 * l, f: v => '×' + v.toFixed(1) }, dur: { name: 'Duration', val: l => 10 + l, f: v => v + 's' }, cd: { name: 'Cooldown', val: l => 70 - 3 * l, f: v => v + 's' } } },
 };
 export const WEAPON_MAX = 10;
@@ -317,9 +317,9 @@ export const MILESTONES = (() => {
     { t: 1, w: 18, unlock: 'sp-nova', name: 'Frost Nova special', runes: 2, why: 'Freezes everyone near your tower.' },
     { t: 1, w: 28, unlock: 'sp-ward', name: 'Guardian Ward special', runes: 3, why: 'Shields your walls and people.' },
     { t: 1, w: 36, unlock: 'sp-meteor', name: 'Meteor Storm special', runes: 3 },
-    { t: 1, w: 70, unlock: 'sp-chain', name: 'Chain Lightning', runes: 5 },
-    { t: 2, w: 15, unlock: 'sp-vortex', name: 'Arcane Vortex special', runes: 5 },
-    { t: 2, w: 35, unlock: 'sp-golden', name: 'Golden Hour special', runes: 5 },
+    { t: 1, w: 70, unlock: 'sp-chain', name: 'Stormcall', runes: 5 },
+    { t: 2, w: 15, unlock: 'sp-vortex', name: 'Hungry Rift special', runes: 5 },
+    { t: 2, w: 35, unlock: 'sp-golden', name: 'Harvest Moon special', runes: 5 },
     { t: 1, w: 5, unlock: 'spikes', name: 'Spike Pit', gems: 20, why: 'Place it where the enemy walks.' },
     { t: 1, w: 7, unlock: 'watch', name: 'Archer Tower', why: 'Your archers climb up and shoot from safety.', info: 'build:watch' },
     { t: 1, w: 8, unlock: 'job-guard', name: 'New job: Guards', why: 'Tough spearmen who hold the gaps.', info: 'job:guard' },
@@ -337,7 +337,7 @@ export const MILESTONES = (() => {
     { t: 1, w: 25, unlock: 'thorns', name: 'Briar Walls upgrade' },
     { t: 1, w: 24, unlock: 'bombard', name: 'Meteor Spire tower', gems: 20 },
     { t: 1, w: 35, unlock: 'interest', name: 'Moneylender upgrade' },
-    { t: 1, w: 30, unlock: 'cauldron', name: 'Vortex Well tower', gems: 30 },
+    { t: 1, w: 30, unlock: 'cauldron', name: 'Rift Well tower', gems: 30 },
     { t: 1, w: 34, unlock: 'tent', name: "Medic's Tent", info: 'build:tent' },
     { t: 1, w: 50, unlock: 'yard', name: "Mason's Yard", info: 'build:yard' },
     { t: 2, w: 5, unlock: 'barracks', name: 'Barracks', info: 'build:barracks' },
@@ -398,7 +398,7 @@ export const DEEDS = {
 export const TWISTS = {
   flood: { name: 'Goblin Flood', img: 'goblin', say: 'Twice as many enemies, each with little more than half the health.', count: 2, hp: 0.6, dmg: 0.6 },
   kings: { name: 'Night of Kings', img: 'boss', say: 'A boss leads every fifth wave.', kings: 5 },
-  storm: { name: 'Arcane Storm', img: 'vortex', say: 'Your specials recharge more than twice as fast, but your bolts are weaker.', cd: 0.4, damage: 0.65 },
+  storm: { name: 'Arcane Storm', img: 'storm', say: 'Your specials recharge more than twice as fast, but your bolts are weaker.', cd: 0.4, damage: 0.65 },
   march: { name: 'Forced March', img: 'wolf', say: 'Enemies move much faster, and drop half again as many supplies.', spd: 1.4, mana: 1.5 },
   giants: { name: 'Giants Walk', img: 'troll', say: 'Half as many enemies, each more than twice as tough.', count: 0.5, hp: 2.2, dmg: 1.6 },
   fog: { name: 'Thick Fog', img: 'wraith', say: 'Your wizard cannot see as far, but hits half again as hard.', range: 0.75, damage: 1.5 },
