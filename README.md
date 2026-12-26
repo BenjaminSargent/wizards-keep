@@ -25,7 +25,8 @@ Plain JavaScript on a canvas: no build step, no libraries.
 - Between waves everything waits for the horn (or Auto). People collect drops, repair and build.
 - Attacks come from the north, then east (wave 8), west (16) and south (26).
 - Land (Utility) sets how far out you can build; the camera pulls back with it. Ranges do not grow with land.
-- Walls: palisade, reinforced (wave 12), stone (32), rune (Tier 2). A stronger wall builds over a weaker one.
+- Walls: one wall with four stages (`WALLS`): logs, reinforced (wave 12), stone (32), runes (Tier 2, wave 10). Each piece is upgraded in place; auto-upgrade raises the weakest first.
+- Spike pits have levels and evolve into Molten Pits (Tier 2, wave 45). They only hurt what stands on them: test with the `moat` layout and `LAND=2`.
 - Every tier from 3 up opens with a headline (`HEAD` in `js/data.js`): an evolution (`EVOLVE`) or a new tower. A tower of `EVOLVE_LV` can evolve for supplies until the siege ends.
 - Every tower is paired with a special (`with` in `BUILD`): it does a small version of it on its own, and joins in when the player casts it (`join` in `js/sim.js`). Obelisks relay and boost Chain Lightning (`chain`, `storm`). Runes spent on a special's Damage also strengthen its tower (`LINK`).
 - The plan (`js/planner.js`) is edited from the Siege page and saved in `meta.d.plan`. A siege starts with a copy; with Auto-build on, villagers put it up in order as supplies allow. Changes during a siege never touch the saved plan; the recap and the editor can copy the last layout (`meta.d.last`) into it.
@@ -41,7 +42,7 @@ Art: PixelLab. Characters walk and attack from sheets in `assets/anim/`, packed 
 
 ## People
 
-Jobs live in `JOBS` in `js/data.js`: builders, archers, gatherers, guards, apprentices, healers and alchemists. Apprentices are stationed in magic towers (`CREW`: how much stronger the tower gets). Archer towers and bunkers are `kind: 'post'` buildings; `f.at` is the building someone is inside, `f.goal` the one they are heading to. People who live through enough waves of a siege rise through `RANKS`. The `mage` sheet is the wizard on the tower; `KEEPS[].mage` is where he stands.
+Jobs live in `JOBS` in `js/data.js`: builders, archers, gatherers, guards, apprentices, healers and alchemists. Apprentices are stationed in magic towers (`CREW`: how much stronger the tower gets). Healers, alchemists, builders and guards have workplaces (`crew` in `BUILD`): Medic's Tent, Alchemist's Den, Mason's Yard, Barracks. Archer towers and bunkers are `kind: 'post'` buildings; `f.at` is the building someone is inside, `f.goal` the one they are heading to. People who live through enough waves of a siege rise through `RANKS`. The `mage` sheet is the wizard on the tower; `KEEPS[].mage` is where he stands.
 
 ## Saving
 

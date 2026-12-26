@@ -1,12 +1,13 @@
 // Everything that lasts between runs: gold, gems, runes, and what they bought.
 import * as D from './data.js';
 
-export const fresh = () => ({ v: 3, gold: 0, gems: 0, runes: 0, shop: {}, towers: {}, cards: {}, equip: [], cardSlots: 1, weapons: {}, best: {}, claimed: [], plan: [], last: [], auto: true, autoHorn: false, autoCast: false, autoRecruit: false, jobs: { builder: 1, bowman: 1, gatherer: 1 }, tier: 1, runs: 0, kills: 0, speed: 1, fast: 0, mute: false, snap: null });
+export const fresh = () => ({ v: 4, gold: 0, gems: 0, runes: 0, shop: {}, towers: {}, cards: {}, equip: [], cardSlots: 1, weapons: {}, best: {}, claimed: [], plan: [], last: [], auto: true, autoWall: true, autoHorn: false, autoCast: false, autoRecruit: false, jobs: { builder: 1, bowman: 1, gatherer: 1 }, tier: 1, runs: 0, kills: 0, speed: 1, fast: 0, mute: false, snap: null });
 
 export class Meta {
   constructor(data) {
     this.d = Object.assign(fresh(), data || {});
     if (this.d.v < 3) this.toRings();
+    if (this.d.v < 4) this.oneWall();
     for (const t in this.d.best) this.reach(+t, this.d.best[t]); // rewards added in an update, for waves already reached
   }
   toRings() { // older saves: move square tiles onto the rings, towers first; supplies back for any that no longer fit
@@ -22,6 +23,13 @@ export class Meta {
     }
     d.v = 3;
   }
+  oneWall() { // the four walls became one: it keeps the best Workshop level among them, and gold comes back for the rest
+    const d = this.d, was = { palisade: 30, timber: 45, stone: 60, runewall: 400 }, sum = (spec, l) => { let v = 0; for (let i = 0; i < l; i++) v += D.cost(spec, i); return v; };
+    const top = Math.max(...D.WALLS.map(k => d.towers[k] || 0)), paid = D.WALLS.reduce((a, k) => a + sum([was[k], 1.3], d.towers[k] || 0), 0);
+    d.gold += Math.max(0, paid - sum(D.BUILD.palisade.shop, top)); for (const k of D.WALLS) delete d.towers[k]; if (top) d.towers.palisade = top;
+    for (const l of [d.plan, d.last, d.snap?.plan]) for (const p of l || []) if (D.isWall(p.type)) p.type = 'palisade';
+    d.v = 4;
+  }
   // unlocked specials with their upgrade levels
   specials() {
     const u = this.unlocks(), o = {};
@@ -35,7 +43,7 @@ export class Meta {
 
   config(snap) {
     const d = this.d;
-    return { tier: snap ? snap.tier : d.tier, shop: { ...d.shop }, unlocks: this.unlocks(), towers: { ...d.towers }, permits: this.permits(), plan: d.plan, auto: d.auto, autoHorn: d.autoHorn, autoCast: d.autoCast, autoRecruit: d.autoRecruit, jobs: { ...d.jobs },
+    return { tier: snap ? snap.tier : d.tier, shop: { ...d.shop }, unlocks: this.unlocks(), towers: { ...d.towers, ...Object.fromEntries(D.WALLS.map(k => [k, d.towers.palisade || 0])) }, permits: this.permits(), plan: d.plan, auto: d.auto, autoHorn: d.autoHorn, autoCast: d.autoCast, autoWall: d.autoWall, autoRecruit: d.autoRecruit, jobs: { ...d.jobs },
       cards: Object.fromEntries(d.equip.map(id => [id, D.cardLevel(d.cards[id])])), weapons: this.specials(), snap };
   }
 

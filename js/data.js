@@ -1,6 +1,6 @@
 // All tunable game numbers live here. No drawing, no saving.
 export const SAVE_EVERY = 3; // seconds between saves during a siege
-export const VERSION = 20; // shown in the game; tools/publish.sh raises it
+export const VERSION = 21; // shown in the game; tools/publish.sh raises it
 
 // The world is a set of rings around the wizard's tower at (0, 0). Each ring is cut into slots about CS wide.
 // Slot 0 of a ring points north and they run clockwise. Cell 0 is the castle itself; buildable rings start at 2.
@@ -98,14 +98,20 @@ export const cost = ([b, g], n) => Math.ceil(b * Math.pow(g, n));
 // hp is multiplied by Masonry. Damage (mult) is a share of the wizard's own damage, so nothing goes stale.
 // path: how strongly ordinary enemies prefer walking around it. work: seconds for one builder.
 export const BUILD = {
-  palisade: { kind: 'wall', name: 'Palisade', desc: 'Cheap log wall, soon splintered. Leave a gap and most of the horde will squeeze through it.', build: 2, grow: 1.03, shop: [30, 1.3], hp: 36, path: 4, work: 2 },
-  timber:   { kind: 'wall', name: 'Reinforced Wall', desc: 'Logs bound in iron. Twice as tough. Build it right over a palisade.', build: 4, grow: 1.03, shop: [45, 1.3], hp: 72, path: 5, work: 3, lock: 'timber' },
-  stone:    { kind: 'wall', name: 'Stone Wall', desc: 'Four times as tough as logs.', build: 9, grow: 1.03, shop: [60, 1.3], hp: 145, path: 7, work: 4, lock: 'stone' },
-  runewall: { kind: 'wall', name: 'Rune Wall', desc: 'Very tough, and burns whatever strikes it.', build: 25, grow: 1.03, shop: [400, 1.3], hp: 290, path: 9, work: 6, lock: 'runewall', burn: 0.6 },
-  spikes:   { kind: 'trap', name: 'Spike Pit', img: 'spikes', desc: 'Hurts and slows everything that walks over it. Best in a gap.', build: 9, grow: 1.18, shop: [40, 1.35], mult: 0.55, slow: 0.3, work: 3, lock: 'spikes' },
+  // One wall, four stages (see WALLS). The later ones are upgrades, never bought on their own, and share the first one's Workshop bonus.
+  palisade: { kind: 'wall', name: 'Wall', stage: 'Logs', desc: 'Starts as logs, then goes up to iron-bound wood, stone and runes. Leave a gap and most of the horde will squeeze through it.', build: 2, grow: 1.03, shop: [60, 1.3], hp: 36, path: 4, work: 2 },
+  timber:   { kind: 'wall', stageOf: 'palisade', name: 'Reinforced Wall', stage: 'Reinforced', desc: 'Logs bound in iron. Twice as tough as plain ones.', build: 4, grow: 1.03, shop: [45, 1.3], hp: 72, path: 5, work: 3, lock: 'timber' },
+  stone:    { kind: 'wall', stageOf: 'palisade', name: 'Stone Wall', stage: 'Stone', desc: 'Four times as tough as logs.', build: 9, grow: 1.03, shop: [60, 1.3], hp: 145, path: 7, work: 4, lock: 'stone' },
+  runewall: { kind: 'wall', stageOf: 'palisade', name: 'Rune Wall', stage: 'Runes', desc: 'Eight times as tough as logs, and burns whatever strikes it.', build: 25, grow: 1.03, shop: [400, 1.3], hp: 290, path: 9, work: 6, lock: 'runewall', burn: 0.6 },
+  spikes:   { kind: 'trap', name: 'Spike Pit', img: 'spikes', desc: 'Hurts and slows everything standing on it. Best in a gap, or right outside a wall, where enemies stop to hack at it.', build: 9, grow: 1.06, shop: [40, 1.35], mult: 0.55, slow: 0.3, work: 3, lock: 'spikes' },
   // Shelters for your people. They need no tower permit. room: how many fit at level 1. cap: how many you can have.
   watch:    { kind: 'post', name: 'Archer Tower', img: 'watch', desc: 'Archers, alchemists and spare apprentices climb up by themselves. Up there they see farther, hit harder and cannot be touched until the tower falls.', build: 14, grow: 1.45, shop: [60, 1.35], hp: 90, path: 6, work: 5, room: 2, cap: 4, far: 1.3, lock: 'watch' },
   bunker:   { kind: 'post', name: 'Bunker', img: 'bunker', desc: 'Anyone but a guard runs inside when an enemy gets close, and goes back to work once it is clear. Fighters shoot out through the slits. Supplies can be dropped off here too.', build: 18, grow: 1.6, shop: [80, 1.35], hp: 190, path: 7, work: 6, room: 3, cap: 3, lock: 'bunker' },
+  // Workplaces: each makes one job better at what it does (crew), from safety.
+  tent:     { kind: 'post', name: "Medic's Tent", img: 'tent', crew: 'healer', desc: 'Healers inside mend everyone within range without leaving it, and never run out of salve there. The badly hurt come here to recover.', build: 24, grow: 1.6, shop: [120, 1.35], hp: 120, path: 6, work: 6, room: 3, cap: 2, range: 130, lock: 'tent' },
+  den:      { kind: 'post', name: "Alchemist's Den", img: 'den', crew: 'bomber', desc: 'Alchemists throw from here: farther, harder and wider, and their flasks leave the ground burning.', build: 32, grow: 1.6, shop: [150, 1.35], hp: 120, path: 6, work: 7, room: 2, cap: 2, far: 1.35, wide: 1.35, fire: 0.3, fireT: 3, lock: 'den' },
+  yard:     { kind: 'post', name: "Mason's Yard", img: 'yard', crew: 'builder', desc: 'In battle, builders inside repair everything within range without going near the fighting, and faster.', build: 28, grow: 1.6, shop: [140, 1.35], hp: 140, path: 6, work: 7, room: 2, cap: 2, range: 130, lock: 'yard' },
+  barracks: { kind: 'post', name: 'Barracks', img: 'barracks', crew: 'guard', desc: 'Guards within range hit harder and take a third less damage. Badly hurt guards rest inside, recover quickly and go back out.', build: 30, grow: 1.6, shop: [150, 1.35], hp: 220, path: 7, work: 7, room: 3, cap: 2, range: 150, lock: 'barracks' },
   // Every tower is paired with one of the wizard's specials (with): it does a small version of it on its own, and joins in when you cast it (joins).
   // The ids are older than the pairing, and saves use them, so they stay.
   ballista: { kind: 'tower', name: 'Flame Tower', img: 'flame', with: 'fireball', desc: 'Throws small fireballs.', joins: 'It hurls one of its own at your target too, from any distance.', build: 30, shop: [50, 1.35], range: 130, cd: 1.9, mult: 1.5, blast: 26 },
@@ -129,6 +135,7 @@ export const EVOLVE = {
   obelisk:  { name: 'Tempest Spire', img: 'tempest', desc: 'Lightning that leaps farther and stuns. Any lightning passing within its range jumps through it, stuns, and leaps on for longer.', joins: 'It makes Chain Lightning strike much more often, leap farther and hit 2 more enemies.', range: 150, mult: 2, leaps: 7, leap: 90, stun: 0.6, relay: 5, chance: 0.08, more: 2, farther: 30 },
   shrine:   { name: 'Dragon Roost', img: 'roost', desc: 'A dragon flies out to breathe fire on the thickest crowd. Raises gold and supplies even more.', joins: 'Golden Hour lasts 5s longer, enemies drop twice the supplies, and the dragon hunts twice as often.', range: 230, cd: 7, mult: 2, income: 1.5, longer: 5, bounty: 1 },
 };
+EVOLVE.spikes = { name: 'Molten Pit', img: 'lava', desc: 'Spikes in molten rock. Twice the damage, slows more, and burns away a share of whatever health an enemy started with, so it hurts trolls and warlords as well as goblins.', mult: 1.1, slow: 0.4, share: 0.03 };
 for (const id in EVOLVE) EVOLVE[id] = { ...BUILD[id], ...EVOLVE[id] };
 export const formOf = (type, evo) => evo ? EVOLVE[type] : BUILD[type];
 export const evolveCost = t => BUILD[t].build * 5;
@@ -145,8 +152,12 @@ export const towerPower = (lvl, shop) => (1 + 0.3 * (lvl - 1)) * shopPower(shop)
 export const upgradeCost = (t, lvl) => Math.ceil(BUILD[t].kind === 'post' ? BUILD[t].build * 1.5 * Math.pow(1.7, lvl) : BUILD[t].build * 0.6 * Math.pow(1.32, lvl));
 export const frostSlow = (lvl, shop) => Math.min(0.6, 0.25 + 0.015 * (lvl - 1) + 0.01 * shop);
 export const shrineBonus = (lvl, shop) => 0.12 + 0.03 * (lvl - 1) + 0.02 * shop;
+export const WALLS = ['palisade', 'timber', 'stone', 'runewall'], nextWall = t => WALLS[WALLS.indexOf(t) + 1];
+export const isWall = t => BUILD[t].kind === 'wall', sameKind = (a, b) => a === b || !!a && !!b && isWall(a) && isWall(b);
+export const CHOICES = Object.keys(BUILD).filter(id => !BUILD[id].stageOf); // what the player can place
+export const GUARD_COVER = 0.67, BARRACKS_MEND = 0.06; // damage guards near a barracks still take; health mended a second inside one
 export const TOWER_MAX = 25;
-export const maxLv = t => BUILD[t].kind === 'post' ? POST_MAX : BUILD[t].kind === 'tower' ? TOWER_MAX : 1;
+export const maxLv = t => BUILD[t].kind === 'post' ? POST_MAX : BUILD[t].kind === 'wall' ? 1 : TOWER_MAX;
 
 // Jobs for the castle folk. tough: share of Villager Health. carry: drops per trip. shoots: can use an archer tower.
 export const JOBS = {
@@ -267,8 +278,8 @@ export const MILESTONES = (() => {
     { t: 1, w: 38, unlock: 'job-bomber', name: 'New job: Alchemists', info: 'job:bomber' },
     { t: 2, w: 25, unlock: 'vets', name: 'Everyone starts each siege as a Veteran' },
     { t: 5, w: 25, unlock: 'elite', name: 'Everyone starts each siege as an Elite' },
-    { t: 1, w: 12, unlock: 'timber', name: 'Reinforced Wall' },
-    { t: 1, w: 32, unlock: 'stone', name: 'Stone Wall' },
+    { t: 1, w: 12, unlock: 'timber', name: 'Wall upgrade: Reinforced', info: 'build:timber' },
+    { t: 1, w: 32, unlock: 'stone', name: 'Wall upgrade: Stone', info: 'build:stone' },
     { t: 1, w: 10, unlock: 'frost', name: 'Frost Crystal tower' },
     { t: 1, w: 15, unlock: 'multi', name: 'Multishot upgrade' },
     { t: 1, w: 20, unlock: 'slot', name: 'Third tower permit', runes: 5 },
@@ -277,10 +288,15 @@ export const MILESTONES = (() => {
     { t: 1, w: 35, unlock: 'interest', name: 'Interest upgrade' },
     { t: 1, w: 40, gems: 20, runes: 5 },
     { t: 1, w: 50, unlock: 'cauldron', name: 'Vortex Well tower', gems: 30 },
+    { t: 1, w: 42, unlock: 'tent', name: "Medic's Tent", info: 'build:tent' },
+    { t: 1, w: 55, unlock: 'yard', name: "Mason's Yard", info: 'build:yard' },
+    { t: 2, w: 5, unlock: 'barracks', name: 'Barracks', info: 'build:barracks' },
+    { t: 2, w: 28, unlock: 'den', name: "Alchemist's Den", info: 'build:den' },
+    { t: 2, w: 45, unlock: 'evo-spikes', name: 'Spike Pit evolves: Molten Pit', info: 'evo:spikes' },
     { t: 1, w: 60, unlock: 'tier2', name: 'Tier 2', gems: 40, runes: 10 },
     { t: 1, w: 80, unlock: 'bounce', name: 'Ricochet upgrade', runes: 10 },
     { t: 1, w: 100, gems: 60, runes: 15 },
-    { t: 2, w: 10, unlock: 'runewall', name: 'Rune Wall', gems: 20 },
+    { t: 2, w: 10, unlock: 'runewall', name: 'Wall upgrade: Runes', gems: 20, info: 'build:runewall' },
     { t: 2, w: 20, unlock: 'shrine', name: 'Dragon Shrine tower', runes: 5 },
     { t: 2, w: 30, unlock: 'slot', name: 'Fourth tower permit', gems: 30 },
     { t: 2, w: 40, unlock: 'steal', name: 'Life Drain upgrade', runes: 10 },

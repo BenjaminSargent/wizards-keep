@@ -79,10 +79,11 @@ function fights(r, id, B, lvl, shop) {
   return o;
 }
 const joins = B => B.joins ? ` ${B.with === '*' ? 'Whenever you cast a special' : `With ${D.WEAPONS[B.with].name}`}: ${B.joins}` : '';
+const pit = (r, id, B, lvl) => [['Damage per second', fmt(r.force(id, B, lvl))], ...(B.share ? [['Also burns away', pct(B.share) + ' of full health a second']] : []), ['Slows by', pct(B.slow)]];
 function evo(r, id) { // a look ahead at the evolved form
   const F = D.EVOLVE[id], b = r.grid.find(b => b?.type === id), lvl = Math.max(D.EVOLVE_LV, b?.lvl || 0);
-  return { title: F.name, img: F.img, desc: F.desc + joins(F), rows: [['Evolves from', D.BUILD[id].name], ['Needs', `level ${D.EVOLVE_LV}`], ['Cost', fmt(D.evolveCost(id)) + ' supplies'], ['Strength', fmt(r.maxHp(id, true))]],
-    more: fights(r, id, F, lvl, shopLv(r, id)).map(([k, v], i) => i ? [k, v] : [`${k} (Lv ${lvl})`, v]), note: r.knows(id) ? `Raise the tower to level ${D.EVOLVE_LV}, tap it, then evolve it. It lasts until the siege ends.` : 'Unlock: ' + lockText('evo-' + id) };
+  return { title: F.name, img: F.img, desc: F.desc + joins(F), rows: [['Evolves from', D.BUILD[id].name], ['Needs', `level ${D.EVOLVE_LV}`], ['Cost', fmt(D.evolveCost(id)) + ' supplies'], ...(F.hp ? [['Strength', fmt(r.maxHp(id, true))]] : [])],
+    more: (F.kind === 'trap' ? pit(r, id, F, lvl) : fights(r, id, F, lvl, shopLv(r, id))).map(([k, v], i) => i ? [k, v] : [`${k} (Lv ${lvl})`, v]), note: r.knows(id) ? `Raise it to level ${D.EVOLVE_LV}, tap it, then evolve it. It lasts until the siege ends.` : 'Unlock: ' + lockText('evo-' + id) };
 }
 
 function build(r, id, b) { // b: the one standing on the map, if any
@@ -97,11 +98,16 @@ function build(r, id, b) { // b: the one standing on the map, if any
     rows.push(['Cost', fmt(r.buildCost(id)) + ' supplies']); if (max) rows.push(['Strength', fmt(max)]);
     rows.push(['One builder needs', `${secs(B.work / D.CALM_WORK)}, or ${B.work}s in battle`]);
   }
-  if (B.kind === 'wall') { for (const t of ['goblin', 'orc', 'troll', 'ram']) more.push([D.ENEMIES[t].name + ' hits to break', hitsOnWall(r, b ? b.hp : max, t)]); if (B.burn) more.push(['Burns attackers for', fmt(r.S.damage * B.burn * D.shopPower(shop))]); }
-  if (B.kind === 'trap') more.push(['Damage per second', fmt(r.S.damage * B.mult * D.shopPower(shop))], ['Slows by', pct(B.slow)]);
+  if (B.kind === 'wall') { D.WALLS.forEach(k => more.push([`${D.BUILD[k].stage}${k === (b ? b.type : id) && b ? ' (now)' : ''}`, r.unlocked(k) ? fmt(r.maxHp(k)) + ' strength' : lockText(D.BUILD[k].lock)])); for (const t of ['goblin', 'orc', 'troll', 'ram']) more.push([D.ENEMIES[t].name + ' hits to break', hitsOnWall(r, b ? b.hp : max, t)]); if (B.burn) more.push(['Burns attackers for', fmt(r.S.damage * B.burn * D.shopPower(shop))]); }
+  if (B.kind === 'trap') { more.push(...pit(r, id, B, lvl)); if (b && lvl < D.TOWER_MAX) more.push(['Next level', fmt(r.force(id, B, lvl + 1)) + ' a second'], ['Upgrade cost', fmt(D.upgradeCost(id, lvl)) + ' supplies']); }
   if (B.kind === 'post') {
     const at = l => D.postRoom({ B, lvl: l }); more.push(['Room for', at(lvl) + (lvl < D.POST_MAX ? ` people (${at(D.POST_MAX)} at level ${D.POST_MAX})` : ' people')]);
     if (id === 'watch') more.push(['Damage from up there', '+' + pct(D.postPower(lvl) * D.shopPower(shop) - 1)], ['Range from up there', '+' + pct(B.far - 1)]);
+    const mt = D.postPower(lvl) * D.shopPower(shop); if (B.range) more.push(['Reaches', rings(B.range)]);
+    if (id === 'tent') more.push(['Each healer mends', pct(D.HEAL * mt) + ' of full health a second']);
+    if (id === 'den') more.push(['Flask damage', '+' + pct(mt - 1)], ['Range', '+' + pct(B.far - 1)], ['Blast size', '+' + pct(B.wide - 1)], ['Burning ground', `${fmt(r.S.damage * r.S.drill * D.JOBS.bomber.mult * mt * B.fire)} a second for ${B.fireT}s`]);
+    if (id === 'yard') more.push(['Repairs from inside', '+' + pct(mt - 1) + ' faster']);
+    if (id === 'barracks') more.push(['Guard damage nearby', '+' + pct(mt - 1)], ['Damage guards take nearby', '-' + pct(1 - D.GUARD_COVER)], ['Resting guards recover', pct(D.BARRACKS_MEND * mt) + ' a second']);
     more.push(['If it falls, those inside lose', pct(D.FALL) + ' of their health']); for (const t of ['goblin', 'orc', 'troll', 'ram']) more.push([D.ENEMIES[t].name + ' hits to break', hitsOnWall(r, b ? b.hp : max, t)]);
     if (b && b.lvl < D.POST_MAX) more.push(['Upgrade cost', fmt(D.upgradeCost(id, lvl)) + ' supplies']);
   }
@@ -109,8 +115,8 @@ function build(r, id, b) { // b: the one standing on the map, if any
   if (b && B.kind === 'tower' && b.lvl < D.TOWER_MAX) more.push(['Next level', id === 'shrine' ? '+' + pct(D.shrineBonus(lvl + 1, shop) * (B.income || 1)) + ' income' : id === 'banner' ? '+' + pct(D.bannerHaste(lvl + 1, shop)) + ' speed' : fmt(r.force(id, B, lvl + 1)) + ' damage'], ['Upgrade cost', fmt(D.upgradeCost(id, lvl)) + ' supplies']);
   if (D.EVOLVE[id] && !b?.evo) more.push(['Evolves into', D.EVOLVE[id].name], ['Needs', (r.knows(id) ? '' : lockText('evo-' + id) + ', then ') + `level ${D.EVOLVE_LV} and ${fmt(D.evolveCost(id))} supplies`]);
   more.push(['Workshop bonus', `+${pct(D.shopPower(shop) - 1)}, next +${pct(D.shopPower(shop + 1) - 1)}`]);
-  const note = !r.unlocked(id) ? 'Unlock: ' + lockText(B.lock) : B.kind === 'wall' ? 'Trolls, rams and warlords break straight through walls. The rest look for a gap first. A stronger wall can be built right over a weaker one.'
-    : B.kind === 'post' ? `Needs no tower permit. You can have ${B.cap}.` : B.kind === 'trap' ? 'Enemies cannot damage it.' : `Uses a tower permit. ${B.one ? 'You can have one' : 'You can have two'} of these.`;
+  const note = !r.unlocked(id) ? 'Unlock: ' + lockText(B.lock) : B.kind === 'wall' ? 'Trolls, rams and warlords break straight through walls. The rest look for a gap first. An upgraded wall keeps standing while builders bring it up to its new strength.'
+    : B.kind === 'post' ? `${B.crew ? D.JOBS[B.crew].name + ' go there by themselves in battle' + (r.hasJob(B.crew) ? r.jobs[B.crew] ? '. ' : ', but you have none yet: add one under People. ' : ', once you unlock that job. ') : ''}Needs no tower permit. You can have ${B.cap}.` : B.kind === 'trap' ? 'Enemies cannot damage it, and it needs no tower permit.' : `Uses a tower permit. ${B.one ? 'You can have one' : 'You can have two'} of these.`;
   return { title: B.name, img: B.img || id, desc: B.desc + joins(B), rows, more, note };
 }
 

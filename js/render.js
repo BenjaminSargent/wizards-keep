@@ -196,7 +196,7 @@ export class View {
     const x = b.x + (b.shake > 0 ? Math.sin(this.t * 90) * 1.5 : 0), foot = b.y + 16, done = b.prog >= 1, g = this.g;
     const im = img[b.type === 'colossus' && b.slam > 0 ? 'colossus2' : b.B.img];
     if (b.B.kind !== 'trap' && done) this.shadow(x, foot - 2, b.evo || b.type === 'colossus' ? 21 : 15);
-    if (b.evo) this.glow(x, foot - 8, 26 + Math.sin(this.t * 3 + b.c) * 2, GLOW[b.B.with], 0.28);
+    if (b.evo) this.glow(x, foot - 8, 26 + Math.sin(this.t * 3 + b.c) * 2, GLOW[b.B.with] || '#ff8a3c', 0.28);
     if (!done) {
       const h = im.height * b.prog;
       this.sprite(im, x, foot, { a: 0.25 });
@@ -206,7 +206,7 @@ export class View {
     this.sprite(im, x, foot, { sy: b.kick > 0 ? 0.88 : 1, sx: b.kick > 0 ? 1.08 : 1 });
     if (b.type === 'shrine' && b.evo && !run.shots.some(p => p.k === 'dragon' && p.c === b.c)) this.dragon(x, foot - 32, 34, false, 0); // home on its nest
     this.crew(b, run, x, foot);
-    if (run.canEvolve(b)) { const y = foot - im.height - 6 + Math.sin(this.t * 5) * 2; g.fillStyle = '#000'; g.beginPath(); g.moveTo(b.x, y - 9); g.lineTo(b.x + 8, y + 1); g.lineTo(b.x - 8, y + 1); g.fill(); g.fillStyle = '#ffd36c'; g.beginPath(); g.moveTo(b.x, y - 7); g.lineTo(b.x + 5.5, y); g.lineTo(b.x - 5.5, y); g.fill(); }
+    if (b.B.kind !== 'trap' && run.canEvolve(b)) { const y = foot - im.height - 6 + Math.sin(this.t * 5) * 2; g.fillStyle = '#000'; g.beginPath(); g.moveTo(b.x, y - 9); g.lineTo(b.x + 8, y + 1); g.lineTo(b.x - 8, y + 1); g.fill(); g.fillStyle = '#ffd36c'; g.beginPath(); g.moveTo(b.x, y - 7); g.lineTo(b.x + 5.5, y); g.lineTo(b.x - 5.5, y); g.fill(); }
     if (b.max && b.hp < b.max * 0.99) this.bar(b.x, foot - 3, 24, b.hp / b.max, b.hp > b.max * 0.4 ? '#74b85a' : '#d8504a');
     if (b.B.kind !== 'trap' && b.lvl > 1) this.text('Lv' + b.lvl, b.x, foot + 4, 7, '#ffe9a8');
   }
@@ -215,7 +215,8 @@ export class View {
     if (b.type === 'watch') { // standing on the platform, behind its front rail
       who.forEach((f, i) => this.figure(f, x + (i - (n - 1) / 2) * 8, foot - 38 + (i % 2) * 2, 0.8));
       const im = img.watch; g.drawImage(im, 0, 17, im.width, 9, x - im.width / 2, foot - im.height + 17, im.width, 9);
-    } else if (b.type === 'bunker') who.forEach((f, i) => { g.fillStyle = '#000'; g.fillRect(x - n * 3 + i * 6, foot - 31, 5, 5); g.fillStyle = D.JOBS[f.job].shoots ? '#f2c14e' : '#74b85a'; g.fillRect(x - n * 3 + i * 6 + 1, foot - 30, 3, 3); });
+    } else if (b.type === 'den') who.forEach((f, i) => this.figure(f, x + (i - (n - 1) / 2) * 13, foot + 1, 0.8));
+    else if (b.B.kind === 'post') who.forEach((f, i) => { g.fillStyle = '#000'; g.fillRect(x - n * 3 + i * 6, foot - 31, 5, 5); g.fillStyle = D.JOBS[f.job].shoots ? '#f2c14e' : '#74b85a'; g.fillRect(x - n * 3 + i * 6 + 1, foot - 30, 3, 3); });
     else { this.glow(x, foot - 14, 20 + Math.sin(this.t * 4 + b.c) * 2, GLOW[b.B.with] || '#c79bff', 0.3); who.forEach((f, i) => { f.dir = 0; this.figure(f, x + (i ? 15 : -15), foot + 2, 0.85, Math.floor(this.t * 9 + i * 4) % 9); }); }
   }
   dragon(x, y, w, flip, flap) { const g = this.g, im = img[flap ? 'dragon2' : 'dragon']; g.save(); g.translate(x, y); if (flip) g.scale(-1, 1); g.drawImage(im, -w / 2, -w / 2, w, w * im.height / im.width); g.restore(); }
