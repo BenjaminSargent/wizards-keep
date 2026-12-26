@@ -5,11 +5,24 @@ import { aura, drawTower, flicker, wind } from './alive.js';
 import { ANIMS } from './anims.js';
 
 const names = [...D.KEEPS.map(k => k.img), 'crystal', 'crystal2', 'lantern', 'ember', 'pine', 'rock', 'deadtree', 'burnt', 'wreck', 'spears', 'bones', 'vent', 'corrupt', 'rise', 'rise2', 'fireball', 'wizard', 'colossus2', 'dragon', 'dragon2', ...Object.values(D.BUILD).map(f => f.img).filter(Boolean), ...Object.values(D.EVOLVE).map(f => f.img),
-  'meteor', 'bigmoon', 'cloud', 'gold', 'gem', 'rune', 'supply'];
+  'meteor', 'cloud', 'gold', 'gem', 'rune', 'supply'];
 export const img = {};
 export const sheets = {}; // the characters' walk and attack frames, built by tools/build_anims.py
 const load = (into, n, src) => new Promise(ok => { const i = into[n] = new Image(); i.onload = i.onerror = ok; i.src = src; });
 export const loadArt = tell => { const all = [...names.map(n => load(img, n, `assets/${n}.png`)), ...Object.keys(ANIMS).map(n => load(sheets, n, `assets/anim/${n}.png`))]; let n = 0; for (const p of all) p.then(() => tell?.(++n / all.length)); return Promise.all(all); };
+// The harvest moon, in the same flat pixels and dark outline as everything else: four golds and a few craters.
+let moonPic = null;
+function moonArt() {
+  if (moonPic) return moonPic; const n = 40, c = document.createElement('canvas'), g = c.getContext('2d'), R = n / 2 - 1, o = (n - 1) / 2; c.width = c.height = n;
+  const pits = [[13, 13, 4.6], [25, 9, 2.6], [27, 22, 5.2], [15, 27, 3.4], [9, 20, 1.8], [21, 17, 1.6], [23, 31, 2.2]];
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const d = Math.hypot(x - o, y - o); if (d > R + 0.5) continue; const shade = Math.hypot(x - o + 5, y - o + 5); // lit from the upper left
+    let col = d > R - 0.6 ? '#2a1a10' : shade > R + 1.5 ? '#c07a22' : shade > R - 4 ? '#e0a035' : '#f6c753';
+    if (d < R - 1.5) for (const [px, py, r] of pits) { const q = Math.hypot(x - px, y - py); if (q < r) col = Math.hypot(x - px - 1, y - py - 1) < r - 0.9 ? '#d08f2e' : '#a8651c'; else if (q < r + 1 && x > px && y > py) col = '#ffe08a'; }
+    g.fillStyle = col; g.fillRect(x, y, 1, 1);
+  }
+  return moonPic = c;
+}
 // The festival's lanterns: four of them, drifting slowly around the tower.
 export const lanternAt = (i, t) => { const a = t * 0.16 + i * Math.PI / 2; return { x: Math.cos(a) * 52, y: -6 + Math.sin(a) * 15 - (i % 2) * 24 + Math.sin(t * 1.3 + i * 2) * 3, back: Math.sin(a) < 0, f: 0.08 * Math.sin(t * 7 + i * 3) }; };
 // Coloured copies for frozen, hit, stunned and slowed. Made once each: Safari has no canvas filters.
@@ -303,7 +316,7 @@ export class View {
     items.push([32, () => { this.shadow(0, 34, 40); g.save(); g.translate(0, 42); drawTower(g, img[K.img], this.t, pop, D.KEEPS.indexOf(K) > 3); g.restore();
       const c = img[K.crystal], cy = K.tip.y + Math.sin(this.t * 1.7) * 1.3; this.glow(0, cy, 13, '#6cc4f5', 0.3 + 0.1 * Math.sin(this.t * 1.7)); g.drawImage(c, -c.width * pop / 2, cy - c.height * pop / 2, c.width * pop, c.height * pop); }]);
     const edge = L + 14; for (const o of land.stands) if (Math.hypot(o.x, o.y) > edge) items.push([o.y, () => { this.stand(o, land); }]);
-    this.cloud(dt); items.sort((a, b) => a[0] - b[0]); for (const i of items) i[1]();
+    this.moon(run, dt); this.cloud(dt); items.sort((a, b) => a[0] - b[0]); for (const i of items) i[1]();
 
     if (run.planner) run.plan.forEach((p, i) => { const q = D.cellPos(p.c); this.text(i + 1, q.x, q.y + 6, 10, '#ffe9a8'); }); // building order
     if (land.embers) this.embers(land); else this.leaves(land); this.crystal(run);
@@ -316,7 +329,7 @@ export class View {
     this.effects(dt);
     if (!run.planner && !(this.fallT > 0.45) && !this.fx.some(f => f.k === 'phoenix' && f.t > 0.35 && f.t < 2.3)) this.wizard(dt); // over the glow of his own spells
     if (run.wardT > 0) { g.strokeStyle = '#ffe08a'; g.fillStyle = `rgba(255,224,138,${0.3 + Math.sin(this.t * 6) * 0.08})`; g.lineWidth = 1.2; for (const b of run.grid) if (b?.max) { this.slotPath(b.c, 0); g.fill(); } for (const f of run.folk) if (!f.in) { g.beginPath(); g.arc(f.x, f.y - 4, 13, 0, 7); g.fill(); g.stroke(); } }
-    this.moon(run, dt);
+    this.moonlight();
     if (this.flash > 0) { g.fillStyle = `rgba(200,30,30,${this.flash})`; g.fillRect(-900, -900, 1800, 1800); }
   }
   enemy(e) {
@@ -381,13 +394,15 @@ export class View {
     const g = this.g, y = this.tip.y - 17, lit = this.fx.some(f => f.k === 'zap' && f.sky); if (lit) this.glow(0, y + 3, 24, '#7fb0ff', 0.5 * a);
     for (const [dx, w, s] of [[-10, 34, 1.1], [9, 38, 0.7]]) { g.globalAlpha = (lit ? 0.5 : 0.36) * a; g.drawImage(img.cloud, dx * (2 - a) - w / 2 + Math.sin(this.t * s + dx) * 2, y - w / 4, w, w / 2); } g.globalAlpha = 1;
   }
-  moon(run, dt) { // Harvest Moon: it climbs out from behind the bottom of the field, then hangs in the corner while the gold rains
+  moon(run, dt) { // Harvest Moon: it climbs up the field and hangs in the corner while the gold rains. Behind everyone, so it never hides the battle
     const up = run.goldenT > 0; if (up && !this.moonA) this.moonT = 0; this.moonA = Math.max(0, Math.min(1, (this.moonA || 0) + (up ? 3 : -1.6) * dt)); const a = this.moonA; if (!a) return;
-    this.moonT += dt; const g = this.g, W = this.w / this.s, H = this.h / this.s, L = this.user.x - W / 2, T = this.user.y - 12 - H / 2, m = Math.min(W, H), u = 1 - (1 - Math.min(1, this.moonT / 1.5)) ** 3, z = m * (0.62 - 0.2 * u), x = L + W * (0.35 + 0.49 * u), y = T + H + z * 0.5 - (H + z * 0.5 - z * 0.34) * u + (1 - a) * m * 0.2;
-    g.fillStyle = '#e0a02a'; g.globalAlpha = 0.15 * a; g.fillRect(L, T, W, H); this.glow(x, y, z * 0.85, '#ffc24a', 0.38 * a);
-    this.gold ||= (() => { const c = document.createElement('canvas'), q = c.getContext('2d'), s = img.bigmoon; c.width = s.width; c.height = s.height; q.drawImage(s, 0, 0); q.globalCompositeOperation = 'source-atop'; q.fillStyle = '#ffcf5688'; q.fillRect(0, 0, c.width, c.height); return c; })();
-    g.globalAlpha = (0.95 - 0.5 * u) * a; g.drawImage(this.gold, x - z / 2, y - z / 2, z, z);
-    for (let i = 0; i < 5; i++) { const b = i / 5 - 0.1 + Math.sin(this.t * 0.4 + i) * 0.03, bx = L + W * b; g.globalAlpha = (0.07 + 0.03 * Math.sin(this.t * 1.3 + i * 2)) * a * u; g.fillStyle = '#ffe08a'; g.beginPath(); g.moveTo(x - z * 0.2, y + z * 0.3); g.lineTo(x + z * 0.1, y + z * 0.4); g.lineTo(bx + W * 0.13, T + H); g.lineTo(bx, T + H); g.fill(); }
+    this.moonT += dt; const g = this.g, W = this.w / this.s, H = this.h / this.s, L = this.user.x - W / 2, T = this.user.y - 12 - H / 2, m = Math.min(W, H), u = 1 - (1 - Math.min(1, this.moonT / 1.5)) ** 3, z = m * 0.23, x = L + W * (0.35 + 0.5 * u), y = T + H + z * 0.5 - (H + z * 0.5 - z * 0.75) * u + (1 - a) * m * 0.2;
+    this.glow(x, y, z * 0.95, '#ffc24a', 0.4 * a); g.globalAlpha = 0.9 * a; g.drawImage(moonArt(), Math.round(x - z / 2), Math.round(y - z / 2), z, z); g.globalAlpha = 1; this.moonAt = { x, y, z, L, T, W, H, u };
+  }
+  moonlight() { // its golden light over the whole field, and gold drifting up
+    const a = this.moonA; if (!a) return; const g = this.g, { x, y, z, L, T, W, H, u } = this.moonAt;
+    g.fillStyle = '#e0a02a'; g.globalAlpha = 0.13 * a; g.fillRect(L, T, W, H);
+    for (let i = 0; i < 5; i++) { const b = i / 5 - 0.1 + Math.sin(this.t * 0.4 + i) * 0.03, bx = L + W * b; g.globalAlpha = (0.06 + 0.03 * Math.sin(this.t * 1.3 + i * 2)) * a * u; g.fillStyle = '#ffe08a'; g.beginPath(); g.moveTo(x - z * 0.35, y + z * 0.35); g.lineTo(x + z * 0.2, y + z * 0.48); g.lineTo(bx + W * 0.13, T + H); g.lineTo(bx, T + H); g.fill(); }
     for (let i = 0; i < 22; i++) { const q = (this.t * (0.16 + i % 4 * 0.04) + i * 0.618) % 1, mx = L + W * ((i * 0.377) % 1) + Math.sin(this.t + i) * 5; g.globalAlpha = Math.sin(q * Math.PI) * 0.9 * a; g.fillStyle = i % 3 ? '#ffd36c' : '#fff3c4'; const s = 2 + i % 2; g.fillRect(mx, T + H * (1 - q), s, s); } g.globalAlpha = 1;
   }
   crystal(run) { // what the tower's crystal is doing: gathering power for an aimed special, or feeding one that lasts
