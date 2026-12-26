@@ -48,7 +48,7 @@ function stat(r, id, home) {
   if (l < T.max) rows.push(['Next level', v(l + 1)], ['Ten levels on', v(Math.min(T.max, l + 10))]);
   rows.push(['Level', `${l} of ${T.max}`]);
   if (!home) rows.push(['From the Workshop', r.cfg.shop[id] || 0], ['Bought this siege', r.lv[id]]);
-  return { title: T.name, desc: T.desc, rows, more: r.available(id) ? EFFECTS[id]?.(r) : null, note: r.available(id) ? NOTES[id] : 'Unlock: ' + lockText(T.lock) };
+  return { title: T.name, img: D.STAT_IMG[id], desc: T.desc, rows, more: r.available(id) ? EFFECTS[id]?.(r) : null, note: r.available(id) ? NOTES[id] : 'Unlock: ' + lockText(T.lock) };
 }
 
 // What a tower does in a fight, in either form, and with its special.

@@ -72,7 +72,7 @@ const infoDot = (id, name) => `<span class="i" role="button" data-act="info" dat
 function upgradeBtn(id, act, have, price, money, coin, valueAt) {
   const S = D.STATS[id], lvl = valueAt.lvl, [c, k] = total(price, have, have + S.max - lvl, bulk), max = lvl >= S.max;
   const fresh = act === 'buy' && S.lock && meta.d.fresh.includes(S.lock);
-  return `<button class="up ${max ? 'max' : money >= c ? 'can' : 'no'}" data-act="${act}" data-v="${id}" data-info="stat:${id}">${act === 'buyShop' ? infoDot('stat:' + id, S.name) : ''}<b>${S.name}${fresh ? NEW : ''}</b><small>${S.f(valueAt.now)}${max ? '' : ` → ${S.f(S.val(lvl + k) * valueAt.scale)}`}</small><span class="row">${max ? '<span class="cur">MAX</span>' : cur(coin, fmt(c))}<small>Lv ${lvl}</small></span></button>`;
+  return `<button class="up ${max ? 'max' : money >= c ? 'can' : 'no'}" data-act="${act}" data-v="${id}" data-info="stat:${id}">${act === 'buyShop' ? infoDot('stat:' + id, S.name) : ''}<img class="pic" src="assets/${D.STAT_IMG[id]}.png" alt=""><b>${S.name}${fresh ? NEW : ''}</b><small>${S.f(valueAt.now)}${max ? '' : ` → ${S.f(S.val(lvl + k) * valueAt.scale)}`}</small><span class="row">${max ? '<span class="cur">MAX</span>' : cur(coin, fmt(c))}<small>Lv ${lvl}</small></span></button>`;
 }
 const lockName = D.lockText;
 // A newcomer sees what is open and the next thing to come, not everything at once.
@@ -101,7 +101,7 @@ const pages = {
       return `<div class="item ${open ? '' : 'lock'}" data-info="build:${id}"><img src="${icon(id)}" alt=""><div><b>${B.name}</b>${infoDot('build:' + id, B.name)}${pair(B)}${l ? ` <small>+${l * 12}%</small>` : ''}<p>${open ? B.desc : 'Unlock: ' + lockName(B.lock)}</p>${open && D.EVOLVE[id] ? `<p class="evo" data-info="evo:${id}" data-act="info" data-v="evo:${id}"><img src="${icon(id, true)}" alt=""><span>${u.has('evo-' + id) ? 'Evolves into' : 'Evolution:'} <b>${D.EVOLVE[id].name}</b></span></p>` : ''}</div>${open ? `<button class="btn" data-act="buyTower" data-v="${id}" ${d.gold < c ? 'disabled' : ''}>${cur('gold', fmt(c))}</button>` : ''}</div>`;
     }).join('');
     else body = bulkSeg() + `<div class="grid">${[...here.filter(id => !D.STATS[id].lock || u.has(D.STATS[id].lock)), ...shutS].map(id => [id, D.STATS[id]]).map(([id, S]) => S.lock && !u.has(S.lock)
-      ? `<div class="up no" data-info="stat:${id}">${infoDot('stat:' + id, S.name)}<b>${S.name}</b><small>Unlock: ${lockName(S.lock)}</small></div>`
+      ? `<div class="up no" data-info="stat:${id}">${infoDot('stat:' + id, S.name)}<img class="pic" src="assets/${D.STAT_IMG[id]}.png" alt=""><b>${S.name}</b><small>Unlock: ${lockName(S.lock)}</small></div>`
       : upgradeBtn(id, 'buyShop', d.shop[id] || 0, S.shop, d.gold, 'gold', { lvl: d.shop[id] || 0, now: S.val(d.shop[id] || 0), scale: 1 })).join('')}</div>`;
     return `<h2>Workshop</h2><p>Permanent upgrades. Every siege starts with these. Tap <span class="i">i</span> or press and hold to see what something does.</p>${tabs}${body}`;
   },
