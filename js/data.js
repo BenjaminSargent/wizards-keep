@@ -1,6 +1,6 @@
 // All tunable game numbers live here. No drawing, no saving.
 export const SAVE_EVERY = 3; // seconds between saves during a siege
-export const VERSION = 25; // shown in the game; tools/publish.sh raises it
+export const VERSION = 26; // shown in the game; tools/publish.sh raises it
 
 // The world is a set of rings around the wizard's tower at (0, 0). Each ring is cut into slots about CS wide.
 // Slot 0 of a ring points north and they run clockwise. Cell 0 is the castle itself; buildable rings start at 2.
@@ -42,13 +42,15 @@ export const fromSquare = c => {
 // Sides the enemy attacks from, and the wave each one opens.
 export const FRONTS = [{ name: 'north', x: 0, y: -1, w: 1 }, { name: 'east', x: 1, y: 0, w: 8 }, { name: 'west', x: -1, y: 0, w: 16 }, { name: 'south', x: 0, y: 1, w: 26 }];
 export const fronts = w => FRONTS.filter(f => f.w <= w);
-// The wizard's tower grows with the land. tip: its crystal, where bolts and specials come from.
+// The wizard's tower grows with the tier. tip: its crystal, where bolts and specials come from.
 // Each is one open platform with a magic circle, where the wizard stands (mage), and claws that hold the crystal over his head.
 // From the picture: its height, the middle of the circle, and where the crystal hovers.
 export const KEEPS = [[125, 48, 11, 0.85, 'crystal'], [161, 55, 15, 0.8], [160, 55, 15, 0.83], [162, 55, 15, 0.86], [161, 55, 15, 0.9], [161, 55, 15, 0.94]].map(([h, floor, gem, size, crystal = 'crystal2'], i) => {
   const at = y => 42 - (h - y) * size; return { img: i ? 'keep' + (i + 1) : 'keep', size, h, floor, gem, crystal, tip: { x: 0, y: at(gem) }, circle: at(floor), mage: at(floor + 3) };
 });
-export const keepFor = land => KEEPS[Math.max(0, Math.min(KEEPS.length - 1, land - 3))];
+const LOOK = [0, 1, 2, 3, 3, 4, 4, 5, 5, 5]; // which tower each tier gets
+export const keepFor = tier => KEEPS[LOOK[Math.max(1, Math.min(LOOK.length, tier)) - 1]];
+export const REBORN = 5; // seconds nothing can hurt the tower after the phoenix brings it back
 export const spawnDist = land => (land + 5) * CS;
 
 const pct = v => (v * 100).toFixed(v < 0.1 ? 1 : 0) + '%';
@@ -87,7 +89,7 @@ export const STATS = {
   steal:    { tab: 'defense', name: 'Life Drain', desc: 'Heals the castle by this share of the damage your bolts do. It does not mend walls, towers or people.', max: 50, val: l => 0.005 * l, f: v => (v * 100).toFixed(1) + '%', run: [40, 1.12], shop: [200, 1.12], lock: 'steal' },
 
   folk:     { tab: 'utility', name: 'Villagers', desc: 'People you can put to work, as builders, archers, guards and more.', max: 17, val: l => 3 + l, f: v => v, run: [50, 1.75], shop: [120, 1.9] },
-  land:     { tab: 'utility', name: 'Land', desc: 'How far from the tower you can build. The view widens and your tower grows grander with it.', max: MAXLAND - 3, val: l => 3 + l, f: v => v - 1 + ' rings', run: [45, 2], shop: [250, 3.2] },
+  land:     { tab: 'utility', name: 'Land', desc: 'How far from the tower you can build. The view widens with it.', max: MAXLAND - 3, val: l => 3 + l, f: v => v - 1 + ' rings', run: [45, 2], shop: [250, 3.2] },
   manaKill: { tab: 'utility', name: 'Plunder', desc: 'How much every enemy drops.', max: 150, val: l => 1 + 0.03 * l, f: v => '×' + v.toFixed(2), run: [8, 1.1], shop: [15, 1.1] },
   manaWave: { tab: 'utility', name: 'Wave Supplies', desc: 'Supplies when a wave is beaten.', max: 150, val: l => 6 + 5 * l, f: num, run: [10, 1.1], shop: [15, 1.1] },
   goldKill: { tab: 'utility', name: 'Gold Bonus', desc: 'Multiplies all gold you earn.', max: 150, val: l => 1 + 0.02 * l, f: v => '×' + v.toFixed(2), run: [15, 1.12], shop: [25, 1.1] },
@@ -225,7 +227,7 @@ export const CARDS = {
   volley:  { name: 'Volley', img: 'arrows', rar: 1, v: l => 0.06 + 0.03 * l, d: v => `+${pct(v)} multishot chance` },
   chill:   { name: 'Frost Aura', img: 'snow', rar: 1, v: l => 0.08 + 0.04 * l, d: v => `Enemies in range move ${pct(v)} slower` },
   fury:    { name: 'Last Stand', img: 'bolt', rar: 2, v: l => 0.5 + 0.35 * l, d: v => `Up to +${pct(v)} damage as health falls` },
-  phoenix: { name: 'Phoenix', img: 'phoenix', rar: 2, v: l => 0.2 + 0.1 * l, d: v => `Once per run, rise again with ${pct(v)} health` },
+  phoenix: { name: 'Phoenix', img: 'phoenix', rar: 2, v: l => 0.2 + 0.1 * l, d: v => `Once per siege, when the tower falls: rise again with ${pct(v)} health, and nothing can hurt it for ${REBORN} seconds` },
 };
 export const RARITY = ['Common', 'Rare', 'Epic'];
 export const RARITY_ODDS = [0.72, 0.23, 0.05];

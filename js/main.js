@@ -3,6 +3,7 @@ import * as D from './data.js';
 import { Run } from './sim.js';
 import { Meta } from './meta.js';
 import { View, loadArt, icon, portrait } from './render.js';
+import { landTint } from './land.js';
 import { Planner, planCost, samePlan } from './planner.js';
 import { info } from './info.js';
 import { sound, wake, setMuted } from './audio.js';
@@ -75,12 +76,12 @@ const lockName = D.lockText;
 const pages = {
   siege() {
     const d = meta.d, t = d.tier, best = d.best[t] || 0, next = D.MILESTONES.find(m => m.t === t && !d.claimed.includes(m.id)), s = d.snap;
-    return `<div class="hero"><h1>Wizard's Keep</h1><img class="keep" src="${portrait(D.keepFor(D.STATS.land.val(meta.d.shop.land || 0)).img)}" alt=""><img class="foe" style="left:5%" src="assets/orc.png" alt=""><img class="foe" style="left:17%;height:22%" src="assets/troll.png" alt=""><img class="foe" style="right:6%;transform:scaleX(-1)" src="assets/goblin.png" alt=""><img class="foe" style="right:18%;transform:scaleX(-1)" src="assets/wolf.png" alt=""></div>
+    return `<div class="hero" style="background-color:${landTint(t)};background-blend-mode:multiply"><h1>Wizard's Keep</h1><img class="keep" src="${portrait(D.keepFor(t).img)}" alt=""><img class="foe" style="left:5%" src="assets/orc.png" alt=""><img class="foe" style="left:17%;height:22%" src="assets/troll.png" alt=""><img class="foe" style="right:6%;transform:scaleX(-1)" src="assets/goblin.png" alt=""><img class="foe" style="right:18%;transform:scaleX(-1)" src="assets/wolf.png" alt=""></div>
     <div class="tier"><button class="btn" data-act="tier" data-v="-1" aria-label="Lower tier" ${t <= 1 ? 'disabled' : ''}>‹</button><div><strong>Tier ${t}</strong><small>Best wave ${best || '–'} · Gold ×${D.tierGold(t)}</small></div><button class="btn" data-act="tier" data-v="1" aria-label="Higher tier" ${t >= meta.maxTier() ? 'disabled' : ''}>›</button></div>
     ${s ? `<button class="btn gold big" data-act="resume">Continue siege · wave ${s.wave}</button><div style="height:8px"></div><button class="btn big" data-act="start">Start a new siege</button>` : `<button class="btn gold big" data-act="start">Defend the castle</button>`}
     <button class="btn big" style="margin-top:8px;font-size:15px" data-act="plan">Plan your defenses${d.plan.length ? ` · ${d.plan.length} piece${d.plan.length > 1 ? 's' : ''}` : ''}</button>
     ${next ? `<div style="margin-top:14px"><small>Next reward at wave ${next.w}: ${reward(next)}</small><div class="meter"><i style="width:${Math.min(100, best / next.w * 100)}%"></i></div></div>` : ''}
-    ${t === meta.maxTier() && t < D.TIERS ? `<p style="margin-top:10px">Reach wave ${D.TIER_WAVE} here to open Tier ${t + 1}.</p>` : ''}<button class="btn" style="margin:16px auto 0;display:block;font-size:13.5px" data-act="cloud">Cloud save: ${!cloud.on ? 'off' : clash ? 'needs you' : cloud.error ? 'waiting for a connection' : 'on'}</button><p class="ver"><button data-act="fit">Version ${D.VERSION} · screen fit</button></p>`;
+    ${t === meta.maxTier() && t < D.TIERS ? `<p style="margin-top:10px">Reach wave ${D.TIER_WAVE} here to open Tier ${t + 1}${D.keepFor(t + 1) !== D.keepFor(t) ? ', where your tower grows' : ''}.</p>` : ''}<button class="btn" style="margin:16px auto 0;display:block;font-size:13.5px" data-act="cloud">Cloud save: ${!cloud.on ? 'off' : clash ? 'needs you' : cloud.error ? 'waiting for a connection' : 'on'}</button><p class="ver"><button data-act="fit">Version ${D.VERSION} · screen fit</button></p>`;
   },
   shop() {
     const u = meta.unlocks(), d = meta.d;
@@ -138,7 +139,8 @@ function hud() {
   const d = meta.d, left = run.enemies.length + run.pending.length;
   paint($('#hud'), `${homeBtn}<div class="wv">Wave ${run.wave}<br><small>Tier ${run.tier} · ${run.calm ? 'building' : left + ' left'}</small></div>${cur('supply', fmt(run.mana))}${cur('gold', fmt(run.earn.gold))}<span class="sp"></span><button class="sq" data-act="speed">×${d.speed}</button><button class="sq" data-act="pause" aria-label="Pause">❚❚</button>`);
   $('#hp i').style.transform = `scaleX(${Math.max(0, run.hp / run.S.health)})`;
-  $('#hp span').textContent = `Castle ${fmt(Math.min(run.S.health, Math.ceil(Math.max(0, run.hp))))} / ${fmt(run.S.health)}`;
+  const ph = run.card('phoenix'); paint($('#hp b'), ph ? `<em data-info="phoenix" class="${run.rebornT > 0 ? 'burning' : run.usedPhoenix ? 'spent' : ''}" aria-label="Phoenix ${run.usedPhoenix ? 'used' : 'ready'}"><img src="assets/phoenix.png" alt=""></em>` : ''); $('#hp').classList.toggle('reborn', run.rebornT > 0);
+  $('#hp span').textContent = run.rebornT > 0 ? `Reborn! Safe for ${Math.ceil(run.rebornT)}s` : `Castle ${fmt(Math.min(run.S.health, Math.ceil(Math.max(0, run.hp))))} / ${fmt(run.S.health)}`;
   $('#horn').hidden = !run.calm; $('#bell').hidden = $('#spells').hidden = run.calm;
   const out = run.folk.filter(f => !f.in).length;
   paint($('#bell'), `<button class="chip ${allIn() ? 'on' : ''}" data-act="bell">${allIn() ? 'Send them back out' : 'Everyone inside!'}</button><small>${run.folk.length} people${run.calm ? '' : `, ${out} outside`}</small>`);
@@ -298,6 +300,7 @@ function finish() {
   modal(`<h2>${run.hp <= 0 ? 'The tower has fallen' : 'You retreat'}</h2>${fell ? `<div class="felled"><img src="assets/${fell.img}.png" alt=""><span>The final blow came from <b>${an(fell.name)}</b></span></div>` : ''}
     <div>Tier ${run.tier}, wave ${run.wave}${r ? ' · best yet' : ` · best ${before}`}</div><div class="won">${cur('gold', '+' + fmt(run.earn.gold))}${run.earn.gems ? cur('gem', '+' + run.earn.gems) : ''}${run.earn.runes ? cur('rune', '+' + run.earn.runes) : ''}</div>
     ${recap(fell ? 'What brought it down (last wave)' : 'Damage to your tower', shares(fell ? T.last : T.tower, k => D.ENEMIES[k].name, 3))}
+    ${run.card('phoenix') ? recap('Phoenix', !run.usedPhoenix ? [['Not needed', 'Still waiting']] : T.phoenix ? [['Brought your tower back', `Wave ${T.phoenix.wave}`], ['After a blow from', an(D.ENEMIES[T.phoenix.by].name)], ['Kept you going for', run.wave > T.phoenix.wave ? `${run.wave - T.phoenix.wave} more wave${run.wave - T.phoenix.wave > 1 ? 's' : ''}` : 'The same wave'], ['Enemies slain since', fmt(run.kills - T.phoenix.kills)]] : [['Brought your tower back', 'Earlier this siege']]) : ''}
     ${recap('Your damage', shares(T.dealt, k => ({ bolt: "Wizard's bolts", bow: 'Archers', thorns: 'Thorns' })[k] || D.sourceName(k), 5))}
     ${recap('Enemies slain', [['Total', fmt(run.kills)], ...Object.entries(T.slain).sort((a, b) => b[1] - a[1]).map(([k, n]) => [D.ENEMIES[k].name, fmt(n)])])}
     ${recap('Your side', [['People lost', run.lost + run.recruits + (T.back || 0)], ...(T.healed ? [['Health mended', fmt(T.healed)]] : []), ['Buildings destroyed', T.ruined], ['Supplies carried home', fmt(T.supplies)]])}
@@ -486,10 +489,10 @@ function frame(t) {
   const el = Math.min(0.1, (t - lastT) / 1000); lastT = t;
   if (!run) return;
   if (sideways) return;
-  if (!paused && !run.over && !run.planner) {
+  if (!paused && !run.over && !run.planner && !view.rising()) {
     acc += el * meta.d.speed;
     while (acc >= DT && !run.over) {
-      acc -= DT; run.step(DT);
+      acc -= DT; run.step(DT); if (run.fx.some(f => f.k === 'phoenix')) { acc = 0; banner('The phoenix rises!'); break; }
       if (run.newWave) { const best = meta.d.best[run.tier] || 0; bank(false); easeOff(best); banner(`Wave ${run.wave - 1} beaten`); view.showGrid = tab === 'build'; }
     }
   }

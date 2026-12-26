@@ -112,3 +112,4 @@ h2 { font-size:18px; margin:4px 0 2px; } p { margin:2px 0 10px; color:var(--dim)
 .item.kind{grid-template-columns:36px 1fr auto;padding:6px 8px;gap:8px}.item.kind>img{width:36px;height:36px}.item.kind .btn{font-size:12.5px;padding:8px 9px;max-width:190px}.item.kind .evolve{grid-column:1/-1;max-width:none}
 body{position:fixed;inset:0;width:100%}
 #turn{position:fixed;inset:0;z-index:50;background:#14121c;display:grid;place-items:center;font-size:20px}
+#hp b{position:absolute;right:0;top:-5px;z-index:1} #hp em{display:block;width:34px;height:26px;display:grid;place-items:center} #hp em img{width:24px;height:24px;filter:drop-shadow(0 0 4px #ff9a2a)} #hp em.spent img{filter:grayscale(1) brightness(.45)} #hp em.burning img{filter:drop-shadow(0 0 7px #ffd36c) brightness(1.4)} #hp.reborn i{background:linear-gradient(#ffd36c,#e8791f)} #hp.reborn span{color:#fff;font-weight:800}

@@ -1,8 +1,9 @@
 // Draws a Run onto the canvas. Reads the battle, never changes it.
 import * as D from './data.js';
+import { landFor, GS } from './land.js';
 import { ANIMS } from './anims.js';
 
-const names = [...D.KEEPS.map(k => k.img), 'crystal', 'crystal2', 'pine', 'rock', 'fireball', 'wizard', 'colossus2', 'dragon', 'dragon2', ...Object.values(D.BUILD).map(f => f.img).filter(Boolean), ...Object.values(D.EVOLVE).map(f => f.img),
+const names = [...D.KEEPS.map(k => k.img), 'crystal', 'crystal2', 'pine', 'rock', 'deadtree', 'burnt', 'wreck', 'spears', 'bones', 'vent', 'corrupt', 'rise', 'rise2', 'fireball', 'wizard', 'colossus2', 'dragon', 'dragon2', ...Object.values(D.BUILD).map(f => f.img).filter(Boolean), ...Object.values(D.EVOLVE).map(f => f.img),
   'meteor', 'gold', 'gem', 'rune', 'supply'];
 export const img = {};
 const sheets = {}; // the characters' walk and attack frames, built by tools/build_anims.py
@@ -68,28 +69,6 @@ function wallPosts(type, c) {
   })();
 }
 
-// Grass, worn roads on the four sides, and scenery. Drawn once.
-const GS = 1240;
-function rng(seed) { return () => (seed = (seed * 16807) % 2147483647) / 2147483647; }
-function groundArt() {
-  const c = document.createElement('canvas'); c.width = c.height = GS; const g = c.getContext('2d'), R = rng(77), h = GS / 2;
-  g.fillStyle = '#4b5a38'; g.fillRect(0, 0, GS, GS);
-  const blot = (x, y, r, col) => { g.fillStyle = col; for (let i = 0; i < 7; i++) { const w = r * (0.5 + R()), a = R() * 6.3; g.fillRect((x + Math.cos(a) * r * 0.6 - w / 2) & ~1, (y + Math.sin(a) * r * 0.5 - w / 4) & ~1, w & ~1, (w / 2) & ~1); } };
-  for (let i = 0; i < 420; i++) blot(R() * GS, R() * GS, 14 + R() * 26, R() < 0.5 ? '#445333' : '#53633e');
-  for (const [dx, dy] of [[0, -1], [1, 0], [-1, 0], [0, 1]]) for (let d = 20; d < h; d += 7) { const l = Math.sin(d / 40) * 5; blot(h + dx * d + dy * l, h + dy * d + dx * l, 17 + R() * 7, R() < 0.6 ? '#64543a' : '#58492f'); }
-  for (let i = 0; i < 26; i++) { const a = i / 26 * 6.3; blot(h + Math.cos(a) * 34, h + 10 + Math.sin(a) * 28, 18, R() < 0.5 ? '#6d6455' : '#60584b'); }
-  for (let i = 0; i < 2600; i++) { const x = R() * GS & ~1, y = R() * GS & ~1; g.fillStyle = R() < 0.6 ? '#617349' : '#3c492c'; g.fillRect(x, y, 1, 3); g.fillRect(x + 2, y + 1, 1, 2); }
-  return c;
-}
-const scenery = (() => {
-  const R = rng(4242), out = [];
-  for (let i = 0; i < 900 && out.length < 150; i++) {
-    const x = (R() - 0.5) * GS * 0.96, y = (R() - 0.5) * GS * 0.96, road = Math.min(Math.abs(x), Math.abs(y));
-    if (road < 74 || out.some(o => Math.hypot(o.x - x, o.y - y) < 30)) continue;
-    out.push({ x, y, im: R() < 0.8 ? 'pine' : 'rock', flip: R() < 0.5 });
-  }
-  return out;
-})();
 
 const GLOW = { fireball: '#ff8a2b', nova: '#8fdcff', ward: '#ffe08a', meteor: '#ff5a3c', vortex: '#b57bff', golden: '#ffd13c', chain: '#7fb0ff' }; // each special's colour, at the crystal and on the tower paired with it
 
@@ -105,7 +84,7 @@ export function portrait(name) {
 
 export class View {
   constructor(canvas) {
-    this.cv = canvas; this.g = canvas.getContext('2d'); this.fx = []; this.shake = 0; this.t = 0; this.ground = groundArt();
+    this.cv = canvas; this.g = canvas.getContext('2d'); this.fx = []; this.shake = 0; this.t = 0; 
     this.tip = D.KEEPS[0].tip; this.sel = -1; this.placing = null; this.hover = -1; this.showGrid = false;
     this.s = 0; this.mage = { t: 1, d: 0.4, dir: 0, flip: false, col: '#6cc4f5' }; this.user = { z: 1, x: 0, y: 0 }; // user: the player's own pinch zoom and pan
   }
@@ -165,7 +144,7 @@ export class View {
       else if (e.k === 'deposit') { this.fx.push({ k: 'num', x: e.x, y: e.y - 14, t: 0, d: 0.9, s: '+' + D.fmt(e.v), crit: true }); sound('buy'); }
       else if (e.k === 'build') { this.burst(e.x, e.y + 8, 6, '#c9b48a'); sound('build'); }
       else if (e.k === 'hurt') { this.shake = Math.max(this.shake, 3); this.flash = 0.2; sound('hurt'); }
-      else if (e.k === 'phoenix') { this.fx.push({ k: 'boom', x: 0, y: 0, r: 150, t: 0, d: 0.7 }); sound('cast'); }
+      else if (e.k === 'phoenix') { this.fx.push({ k: 'phoenix', t: 0, d: 2.9 }); this.flash = 0; this.shake = 6; sound('phoenix'); }
       else sound(e.k);
     }
   }
@@ -237,13 +216,13 @@ export class View {
   text(s, x, y, size, col, a = 1) { const g = this.g; g.globalAlpha = a; g.font = `800 ${size}px "Avenir Next",system-ui`; g.textAlign = 'center'; g.lineWidth = 2; g.strokeStyle = '#000'; g.strokeText(s, x, y); g.fillStyle = col; g.fillText(s, x, y); g.globalAlpha = 1; }
 
   draw(run, dt) {
-    const g = this.g; this.t += dt;
+    const g = this.g, land = landFor(run.tier); this.t += dt;
     const S = run.S, k0 = this.fit(run) * this.user.z; this.s = this.s ? this.s + (k0 - this.s) * Math.min(1, dt * (this.gesture ? 30 : 3)) : k0; // glide out as the land grows
     this.shake = Math.max(0, this.shake - dt * 14); if (this.flash > 0) this.flash -= dt;
     const jx = (Math.random() - 0.5) * this.shake, jy = (Math.random() - 0.5) * this.shake, k = this.s * this.d;
-    g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#2c3622'; g.fillRect(0, 0, this.cv.width, this.cv.height);
+    g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = land.dark; g.fillRect(0, 0, this.cv.width, this.cv.height);
     g.setTransform(k, 0, 0, k, (this.w / 2 - (this.user.x - jx) * this.s) * this.d, (this.h / 2 - (this.user.y - 12 - jy) * this.s) * this.d); g.imageSmoothingEnabled = false;
-    g.drawImage(this.ground, -GS / 2, -GS / 2);
+    g.drawImage(land.ground, -GS / 2, -GS / 2);
 
     const L = (S.land + 0.5) * D.CS;
     if (run.planner && run.startLand < S.land) { g.strokeStyle = '#74b85a'; g.lineWidth = 2; g.beginPath(); g.arc(0, 0, (run.startLand + 0.5) * D.CS, 0, 7); g.stroke(); } // the land you start with
@@ -287,16 +266,15 @@ export class View {
     }
     for (const e of run.enemies) items.push([e.y + e.E.r * 0.6, () => this.enemy(e)]);
     this.run = run; for (const f of run.folk) items.push([f.y + 6, () => this.person(f)]);
-    const K = D.keepFor(S.land); this.tip = K.tip;
-    if (this.keep && this.keep !== K && this.keepRun === run) { for (let i = 0; i < 4; i++) this.burst(i * 18 - 27, 20 - i * 22, 12, i % 2 ? '#ffd36c' : '#c79bff'); this.fx.push({ k: 'golden', t: 0, d: 1.2 }); this.grew = 1; }
-    this.keep = K; this.keepRun = run; if (this.grew > 0) this.grew -= dt * 2.5; const pop = K.size * (1 + Math.max(0, this.grew || 0) * 0.15);
+    const K = D.keepFor(run.tier); this.tip = K.tip;
+    this.keep = K; const pop = K.size;
     items.push([32, () => { this.shadow(0, 34, 40); this.sprite(img[K.img], 0, 42, { sx: pop, sy: pop });
-      const c = img[K.crystal], cy = 42 + (K.tip.y - 42) * pop / K.size + Math.sin(this.t * 1.7) * 1.3; this.glow(0, cy, 13, '#6cc4f5', 0.3 + 0.1 * Math.sin(this.t * 1.7)); g.drawImage(c, -c.width * pop / 2, cy - c.height * pop / 2, c.width * pop, c.height * pop); }]);
-    const edge = L + 14; for (const o of scenery) if (Math.hypot(o.x, o.y) > edge) items.push([o.y, () => { this.shadow(o.x, o.y, 12); this.sprite(img[o.im], o.x, o.y + 3, { flip: o.flip }); }]);
+      const c = img[K.crystal], cy = K.tip.y + Math.sin(this.t * 1.7) * 1.3; this.glow(0, cy, 13, '#6cc4f5', 0.3 + 0.1 * Math.sin(this.t * 1.7)); g.drawImage(c, -c.width * pop / 2, cy - c.height * pop / 2, c.width * pop, c.height * pop); }]);
+    const edge = L + 14; for (const o of land.stands) if (Math.hypot(o.x, o.y) > edge) items.push([o.y, () => { this.shadow(o.x, o.y, 12); this.sprite(img[o.im], o.x, o.y + 3, { flip: o.flip }); }]);
     items.sort((a, b) => a[0] - b[0]); for (const i of items) i[1]();
 
     if (run.planner) run.plan.forEach((p, i) => { const q = D.cellPos(p.c); this.text(i + 1, q.x, q.y + 6, 10, '#ffe9a8'); }); // building order
-    this.crystal(run);
+    if (land.embers) this.embers(land); this.crystal(run);
     for (const p of run.shots) this.shot(p);
     if (run.calm && !run.planner) for (const f of D.fronts(run.wave)) { // where the next wave comes from
       const d = L + 6 + Math.sin(this.t * 5) * 4, fresh = f.w === run.wave && run.wave > 1; g.save(); g.translate(f.x * d, f.y * d); g.rotate(Math.atan2(-f.y, -f.x));
@@ -304,7 +282,7 @@ export class View {
     }
     this.shielded = run.wardT > 0 ? [...run.grid.filter(b => b?.max), ...run.folk.filter(f => !f.in)] : null;
     this.effects(dt);
-    if (!run.planner) this.wizard(dt); // over the glow of his own spells
+    if (!run.planner && !this.fx.some(f => f.k === 'phoenix' && f.t > 0.35 && f.t < 2.3)) this.wizard(dt); // over the glow of his own spells
     if (run.wardT > 0) { g.strokeStyle = '#ffe08a'; g.fillStyle = `rgba(255,224,138,${0.3 + Math.sin(this.t * 6) * 0.08})`; g.lineWidth = 1.2; for (const b of run.grid) if (b?.max) { this.slotPath(b.c, 0); g.fill(); } for (const f of run.folk) if (!f.in) { g.beginPath(); g.arc(f.x, f.y - 4, 13, 0, 7); g.fill(); g.stroke(); } }
     if (run.goldenT > 0) { g.fillStyle = '#f2c14e1c'; g.fillRect(-900, -900, 1800, 1800); }
     if (this.flash > 0) { g.fillStyle = `rgba(200,30,30,${this.flash})`; g.fillRect(-900, -900, 1800, 1800); }
@@ -348,6 +326,10 @@ export class View {
     const p = this.tip, pulse = Math.sin(this.t * 7);
     if (this.aiming) { const c = GLOW[this.aiming]; this.glow(p.x, p.y, 20 + pulse * 3, c, 0.8); for (let i = 0; i < 6; i++) { const u = (this.t * 1.6 + i / 6) % 1, a = i * 2.4; this.g.fillStyle = c; this.g.fillRect(p.x + Math.cos(a) * 34 * (1 - u), p.y + Math.sin(a) * 34 * (1 - u), 2, 2); } }
     for (const v of run.rifts) { const f = v.from, big = v.hold ? 1 : 0.5; this.glow(f.x, f.y, (17 + pulse * 2) * (big + 1) / 2, GLOW.vortex, 0.8 * big); this.beam(v.x, v.y, '#8c4be0', 5 * big, 0.45, f); this.beam(v.x, v.y, '#ecd9ff', 1.6 * big, 0.9 * big, f); }
+    if (run.rebornT > 0) { // wrapped in flame: nothing can hurt the tower
+      const g = this.g, a = Math.min(1, run.rebornT), y = -14; this.glow(0, y, 74 + pulse * 3, '#ff9a2a', 0.4 * a); g.strokeStyle = '#ffd36c'; g.lineWidth = 2; g.globalAlpha = 0.7 * a; g.beginPath(); g.ellipse(0, y, 52 + pulse, 74 + pulse, 0, 0, 7); g.stroke();
+      for (let i = 0; i < 30; i++) { const u = (this.t * 0.9 + i * 0.37) % 1, b = i * 2.4 + this.t * 0.8, s = 5 * (1 - u); g.globalAlpha = a * (1 - u); g.fillStyle = i % 2 ? '#ff7a1c' : '#ffc24a'; g.fillRect(Math.cos(b) * 50 - s / 2, y + Math.sin(b) * 70 - u * 22, s, s); } g.globalAlpha = 1;
+    }
     if (run.wardT > 0) { this.glow(p.x, p.y, 20 + pulse * 2, GLOW.ward, 0.75); }
     if (run.goldenT > 0) { this.rays(p.x, p.y, 120, 14, this.t * 0.5, GLOW.golden, 0.16); this.glow(p.x, p.y, 24 + pulse * 3, GLOW.golden, 0.9); }
   }
@@ -369,11 +351,29 @@ export class View {
     }
     g.restore();
   }
+  embers(land) { // sparks drifting up over the worst of the battlefields
+    const g = this.g, W = this.w / this.s, H = this.h / this.s, z = 1.6 / this.s; g.fillStyle = land.glow;
+    for (let i = 0; i < land.embers; i++) { const u = (this.t * (0.05 + i % 5 * 0.012) + i * 0.618) % 1, x = ((i * 0.377 % 1) - 0.5) * W + Math.sin(this.t + i) * 8; g.globalAlpha = Math.sin(u * Math.PI) * 0.75; g.fillRect(this.user.x + x, this.user.y - 12 + (0.5 - u) * H, z * (1 + i % 2), z * (1 + i % 2)); } g.globalAlpha = 1;
+  }
+  // The phoenix: night falls, the tower burns, the great bird climbs out of it and bursts, and a ring of fire sweeps the field.
+  // The battle waits (rising) until it bursts, whatever the speed.
+  rising() { return this.fx.some(f => f.k === 'phoenix' && f.t < 1.9); }
+  rebirth(f) {
+    const g = this.g, t = f.t, W = this.w / this.s, H = this.h / this.s, cx = this.user.x, cy = this.user.y - 12, m = Math.min(W, H), c1 = v => Math.max(0, Math.min(1, v));
+    g.globalAlpha = 0.72 * c1(t / 0.3) * c1((2.5 - t) / 0.7); g.fillStyle = '#12060a'; g.fillRect(cx - W, cy - H, W * 2, H * 2); g.globalAlpha = 1;
+    const q = c1((t - 0.3) / 1.6), rise = 1 - (1 - q) ** 2, out = c1((t - 1.9) / 0.6), px = cx * rise, py = 20 + (cy - m * 0.04 - 20) * rise, z = m * (0.12 + 0.74 * rise) * (1 + out * 0.5);
+    if (t > 0.3) this.rays(px, py, m * 0.75, 16, t * 0.7, '#ffb13c', 0.3 * q * (1 - out));
+    for (let i = 0; i < 46; i++) { const u = (t * (1 + i % 4 * 0.2) + i * 0.137) % 1, w = 26 + i % 3 * 8, s = 7 * (1 - u) * c1(t / 0.3) * (1 - out); g.globalAlpha = 0.9 * (1 - u); g.fillStyle = ['#ff5a1c', '#ff9a2a', '#ffd36c'][i % 3]; g.fillRect(Math.sin(i * 7.3) * w * (1 - u * 0.6) - s / 2, 42 - u * (90 + i % 5 * 18), s, s); } g.globalAlpha = 1;
+    if (t > 0.3) { this.glow(px, py, z * 0.55, '#ff9a2a', 0.55 * (1 - out)); g.globalAlpha = 1 - out; const im = img[Math.floor(t * 5.5) % 2 ? 'rise2' : 'rise']; g.drawImage(im, px - z / 2, py - z / 2, z, z); g.globalAlpha = 1; }
+    if (t > 1.9) { const u = c1((t - 1.9) / 0.9), R = m * 0.95 * (1 - (1 - u) ** 2); g.globalAlpha = 0.75 * c1(1 - (t - 1.9) / 0.3); g.fillStyle = '#fff3d0'; g.fillRect(cx - W, cy - H, W * 2, H * 2);
+      for (const [w, col] of [[26, '#ff5a1c'], [14, '#ffa62e'], [5, '#fff3c4']]) { g.globalAlpha = (1 - u) * 0.85; g.strokeStyle = col; g.lineWidth = w * (1 - u * 0.5); g.beginPath(); g.arc(0, 0, R, 0, 7); g.stroke(); } g.globalAlpha = 1; }
+  }
   effects(dt) {
     const g = this.g;
     for (const f of this.fx) {
       f.t += dt; const u = Math.min(1, f.t / f.d);
-      if (f.k === 'num') this.text(f.s, f.x, f.y - u * 14, f.crit ? 12 : 8, f.crit ? '#ffd36c' : '#fff', 1 - u * u);
+      if (f.k === 'phoenix') this.rebirth(f);
+      else if (f.k === 'num') this.text(f.s, f.x, f.y - u * 14, f.crit ? 12 : 8, f.crit ? '#ffd36c' : '#fff', 1 - u * u);
       else if (f.k === 'bit') { f.x += f.vx * dt; f.y += f.vy * dt; f.vy += 160 * dt; g.fillStyle = f.col; g.globalAlpha = 1 - u; g.fillRect(f.x, f.y, 2, 2); g.globalAlpha = 1; }
       else if (f.k === 'die') { const E = D.ENEMIES[f.type]; this.actor(E.img, f.dir, true, 7, f.x, f.y + E.r * 0.8, { flip: f.flip, a: 1 - u * u, rot: f.type === 'ram' ? 0 : -Math.min(1, u * 2.5) * 1.45, tint: u < 0.2 ? 'hit' : null }); if (f.gold >= 1) { g.globalAlpha = 1 - u; g.drawImage(img.gold, f.x - 4, f.y - 12 - u * 14, 8, 8); g.globalAlpha = 1; } }
       else if (f.k === 'slain') this.actor(D.JOBS[f.job].img, f.dir || 0, true, 0, f.x, f.y + 7, { flip: f.flip, rot: -Math.min(1, u * 4) * 1.5, a: 1 - u * u });

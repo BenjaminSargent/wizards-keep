@@ -13,7 +13,7 @@ function turn(o, dx, dy) {
 export class Run {
   // cfg comes from Meta.config(): {tier, shop, unlocks:Set, towers, permits, plan, auto, jobs, cards, weapons, snap}; quiet drops visual events
   constructor(cfg) {
-    Object.assign(this, { cfg, tier: cfg.tier, time: 0, wave: 1, waveT: 0, mana: D.START_SUPPLIES, kills: 0, over: false, usedPhoenix: false });
+    Object.assign(this, { cfg, tier: cfg.tier, time: 0, wave: 1, waveT: 0, mana: D.START_SUPPLIES, kills: 0, over: false, usedPhoenix: false, rebornT: 0 });
     this.lv = Object.fromEntries(Object.keys(D.STATS).map(k => [k, 0]));
     this.grid = Array(N).fill(null);
     this.plan = (cfg.plan || []).map(p => ({ ...p })); // the layout, in build order; villagers put it up when auto is on
@@ -41,12 +41,12 @@ export class Run {
   // Saved in the middle of a wave: everyone goes back to where they were. Shots in the air are not kept.
   battle() {
     const pick = (o, ks) => Object.fromEntries(ks.filter(k => o[k]).map(k => [k, o[k]]));
-    return { waveT: this.waveT, wardT: this.wardT, goldenT: this.goldenT, pending: this.pending.map(p => ({ ...p })), fires: this.fires.map(f => ({ ...f })), rifts: this.rifts.map(v => ({ ...v })),
+    return { waveT: this.waveT, rebornT: this.rebornT, wardT: this.wardT, goldenT: this.goldenT, pending: this.pending.map(p => ({ ...p })), fires: this.fires.map(f => ({ ...f })), rifts: this.rifts.map(v => ({ ...v })),
       enemies: this.enemies.filter(e => !e.dead).map(e => pick(e, ['type', 'x', 'y', 'ox', 'oy', 'hp', 'max', 'dmg', 't', 'wave', 'dir', 'flip', 'frozen', 'stun', 'shatter'])),
       folk: this.folk.map(f => ({ ...(f.at || f.in ? { in: true } : { x: f.x, y: f.y }), salve: f.salve })) };
   }
   rejoin(b) {
-    this.calm = false; Object.assign(this, { waveT: b.waveT, wardT: b.wardT, goldenT: b.goldenT, pending: b.pending.map(p => ({ ...p })), fires: b.fires.map(f => ({ ...f })), rifts: b.rifts.map(v => ({ ...v })) });
+    this.calm = false; Object.assign(this, { waveT: b.waveT, rebornT: b.rebornT || 0, wardT: b.wardT, goldenT: b.goldenT, pending: b.pending.map(p => ({ ...p })), fires: b.fires.map(f => ({ ...f })), rifts: b.rifts.map(v => ({ ...v })) });
     this.enemies = b.enemies.filter(e => D.ENEMIES[e.type]).map(e => ({ x: 0, y: 0, ox: 0, oy: 0, t: 0.4, dir: 0, slow: 0, weak: 0, flash: 0, ph: Math.random() * 40, ...e, E: D.ENEMIES[e.type] }));
     this.folk.forEach((f, i) => Object.assign(f, b.folk[i]));
   }
@@ -442,7 +442,7 @@ export class Run {
   settled() { return !this.drops.length && !this.folk.some(f => f.mending) && !this.folk.some(f => f.load) && !this.grid.some(b => b && (b.prog < 1 || b.hp < b.max * 0.97)); }
   endWave() {
     const S = this.S;
-    this.wave++; this.calm = true; this.calmT = 0; this.newWave = true; this.rifts = []; this.fires = [];
+    this.wave++; this.calm = true; this.calmT = 0; this.newWave = true; this.rebornT = 0; this.rifts = []; this.fires = [];
     this.mana += S.manaWave * (1 + this.card('tome')) + Math.min(this.mana * S.interest, 500 * this.tier);
     this.gold(S.goldWave); this.promote();
     for (let i = 0; i < D.FREE_RETURN && this.lost; i++) { this.bringBack(); this.tally.back = (this.tally.back || 0) + 1; this.emit({ k: 'back' }); } // so losing everyone is never the end
@@ -528,14 +528,14 @@ export class Run {
   thorn(e) { if (this.S.thorns > 0 && !e.dead) this.hit(e, e.max * this.S.thorns * (e.E.boss ? 0.25 : 1), 'thorns'); }
 
   hurt(e, dmg) {
+    if (this.rebornT > 0) { if (!e.dead && !e.E.shoot) this.thorn(e); return; }
     dmg *= D.CASTLE_HIT * (1 - this.S.armor); this.note('tower', e.type, Math.min(dmg, this.hp)); this.note('last', e.type, Math.min(dmg, this.hp)); this.hp -= dmg;
     this.emit({ k: 'hurt' });
     if (!e.dead && !e.E.shoot) this.thorn(e);
     if (this.hp > 0 || this.over) return;
     const p = this.card('phoenix');
     if (p && !this.usedPhoenix) {
-      this.usedPhoenix = true; this.hp = this.S.health * p;
-      for (const o of this.enemies) if (!o.E.boss) { const d = dist(o, WIZ) || 1; o.x += o.x / d * 80; o.y += o.y / d * 80; }
+      this.usedPhoenix = true; this.hp = this.S.health * p; this.rebornT = D.REBORN; this.tally.phoenix = { wave: this.wave, kills: this.kills, by: e.type };
       this.emit({ k: 'phoenix' });
     } else { this.hp = 0; this.over = true; this.killer = e.type; this.emit({ k: 'over' }); }
   }
@@ -595,6 +595,9 @@ export class Run {
       return;
     }
     this.waveT += dt;
+    if (this.rebornT > 0) { // the blast carries everything outward for the first half second, warlords too
+      this.rebornT -= dt; if (this.rebornT > D.REBORN - 0.5) for (const o of this.enemies) { const d = dist(o, WIZ) || 1; o.x += o.x / d * 160 * dt; o.y += o.y / d * 160 * dt; }
+    }
     this.hp = Math.min(S.health, this.hp + S.regen * dt);
     while (this.pending.length && this.pending[0].at <= this.waveT) this.spawn(this.pending.shift().type);
     if (!this.pending.length && !this.enemies.length) { this.endWave(); return; }
@@ -773,7 +776,7 @@ export class Run {
   openRift(b, at, r, t, dmg, hold) { this.rifts.push({ x: at.x, y: at.y, r, t, tick: 0, dmg, hold, collapse: b.B.collapse, by: b.evo ? b.B.img : b.type, from: this.top(b) }); }
 
   // --- the wizard's specials ---
-  tip() { return D.keepFor(this.S.land).tip; } // the tower's crystal
+  tip() { return D.keepFor(this.tier).tip; } // the tower's crystal
   focus() { return 1 + this.folk.reduce((a, f) => a + (f.job === 'apprentice' && f.at?.B.kind === 'tower' ? D.FOCUS * this.skill(f) : 0), 0); } // stationed apprentices help the wizard's specials recharge
   reach() { return this.S.range * D.SPELL_REACH; }
   ready(id) { return !!this.cfg.weapons[id] && !D.WEAPONS[id].passive && !this.calm && !this.over && !(this.timers[id] > 0); }
