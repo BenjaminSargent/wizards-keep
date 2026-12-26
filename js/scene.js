@@ -1,8 +1,8 @@
 // The living picture at the top of the Siege page: the chosen tier's land, with its tower, wind, weather and lights.
 import * as D from './data.js';
 import { ANIMS } from './anims.js';
-import { img, sheets, SCALE, FEET } from './render.js';
-import { drawTower, waves, shine, wind, WAVES, LAVA_PX, VOID_PX } from './alive.js';
+import { img, sheets, SCALE, FEET, PACE, idleCol } from './render.js';
+import { aura, drawTower, waves, shine, wind, WAVES, LAVA_PX, VOID_PX } from './alive.js';
 // air: what drifts through it. grass: colours of the swaying blades. clouds: shadows passing over. light: which pixels glow. edge: what grows in front, swaying.
 const SCENES = [
   { air: 'pollen', grass: ['#8fc04a', '#5f9438'], clouds: 0.16, edge: 'pine' },
@@ -19,6 +19,9 @@ const AIR = {
 };
 const W = 320, H = 416, frac = v => v - Math.floor(v), pics = {};
 const pic = t => pics[t] ||= (() => { const p = { im: new Image(), ok: false }; p.im.onload = () => { p.ok = true; }; p.im.onerror = () => { delete pics[t]; }; p.im.src = `assets/scene${t}.png`; return p; })();
+// Who waits below the tower. x: across the picture. tall: share of its height. rest: idle breaths before the habit (a roar, a scratch, a sniff). at: how far into that they start.
+const FOES = [{ n: 'troll', x: 0.215, tall: 0.23, rest: 2, at: 4, foot: 0.8 }, { n: 'orc', x: 0.075, tall: 0.165, rest: 3, at: 7, foot: 0.835 }, { n: 'wolf', x: 0.78, tall: 0.14, rest: 4, at: 2, foot: 0.8, flip: true }, { n: 'goblin', x: 0.925, tall: 0.13, rest: 5, at: 5, foot: 0.835, flip: true }];
+const HABIT = { troll: 5.5, orc: 7, wolf: 7, goblin: 9 }; // frames a second
 const still = matchMedia('(prefers-reduced-motion: reduce)');
 
 export class Scene {
@@ -34,7 +37,7 @@ export class Scene {
     g.setTransform(1, 0, 0, 1, 0, 0); g.imageSmoothingEnabled = false; g.fillStyle = '#14121c'; g.fillRect(0, 0, cv.width, cv.height);
     if (this.fade < 1 && this.last) { at(); g.drawImage(this.last.p.im, 0, 0); }
     if (this.shown) { at(); g.globalAlpha = this.fade; g.drawImage(this.shown.p.im, 0, 0); g.globalAlpha = 1; if (this.shown.p === p) this.land(g, this.shown, t, -y0 / k, h / k); }
-    this.tower(g, tier, t, w, h, d);
+    this.tower(g, tier, t, w, h, d); this.foes(g, t, w, h, d);
     if (this.shown?.p === p) { at(); this.air(g, this.shown.T, t, -y0 / k, h / k, -x0 / k, w / k); }
   }
   land(g, s, t, top, tall) {
@@ -51,16 +54,26 @@ export class Scene {
       g.globalAlpha = 0.85 * Math.sin(u * Math.PI) * (0.65 + 0.35 * Math.sin(t * 3 + i)); g.fillStyle = cols[i % cols.length]; g.fillRect(x, y, z, T.air === 'leaves' || T.air === 'dry' ? z * (0.4 + 0.6 * Math.abs(Math.sin(t * 3 + i))) : z);
     } g.globalAlpha = 1;
   }
+  foes(g, t, w, h, d) {
+    g.imageSmoothingEnabled = false;
+    for (const f of FOES) {
+      const n = f.n + '_m', im = sheets[n], A = ANIMS[n]; if (!im?.width) continue;
+      const breath = (A.idle[0] * 2 - 2) / PACE[f.n], rest = breath * f.rest, q = (t + f.at) % (rest + 13 / HABIT[f.n]), busy = q >= rest, col = busy ? Math.min(12, Math.floor((q - rest) * HABIT[f.n])) : idleCol(f.n, 0, q), k = h * f.tall / A.tall;
+      g.setTransform(d, 0, 0, d, w * f.x * d, h * f.foot * d); g.fillStyle = '#0006'; g.beginPath(); g.ellipse(0, -1, A.tall * 0.42 * k, A.tall * 0.11 * k, 0, 0, 7); g.fill(); if (f.flip) g.scale(-1, 1);
+      g.drawImage(im, col * A.w, busy ? A.h : 0, A.w, A.h, -A.w * k / 2, (FEET - A.h) * k, A.w * k, A.h * k);
+    }
+  }
   tower(g, tier, t, w, h, d) {
-    const K = D.keepFor(tier), im = img[K.img], gem = img[K.crystal], m = sheets.mage, A = ANIMS.mage; if (!im?.width || !gem?.width || !m?.width) return;
+    const K = D.keepFor(tier), im = img[K.img], gem = img[K.crystal], m = sheets[K.who], A = ANIMS[K.who], pow = D.KEEPS.indexOf(K); if (!im?.width || !gem?.width || !m?.width) return;
     const z = h * 0.74 / (im.height + 6); g.setTransform(z * d, 0, 0, z * d, w / 2 * d, (h - 8) * d); g.imageSmoothingEnabled = false;
     g.fillStyle = '#0006'; g.beginPath(); g.ellipse(0, -5, im.width * 0.44, 9, 0, 0, 7); g.fill();
     drawTower(g, im, t, 1, D.KEEPS.indexOf(K) > 3);
     const cy = K.gem - im.height + Math.sin(t * 1.7) * 1.6, r = 24 + Math.sin(t * 1.7) * 3, c = g.createRadialGradient(0, cy, 0, 0, cy, r); c.addColorStop(0, '#dff4ff'); c.addColorStop(0.3, '#6cc4f5'); c.addColorStop(1, '#6cc4f500'); g.globalAlpha = 0.42; g.fillStyle = c; g.fillRect(-r, cy - r, r * 2, r * 2); g.globalAlpha = 1;
     g.drawImage(gem, -gem.width / 2, cy - gem.height / 2);
     // He stands and breathes, and now and then raises his staff to the crystal.
-    const q = t % 9, cast = q > 7.2, col = !cast ? 0 : q < 7.5 ? 1 : q < 8.7 ? 2 + Math.floor(t * 8) % 2 : 5, k = SCALE.mage / K.size, y = K.floor - im.height + 3 + 3 / K.size + (cast ? 0 : Math.sin(t * 2) * 0.5);
-    if (cast) { const a = Math.sin((q - 7.2) / 1.8 * Math.PI), sx = -7 / K.size, sy = y - 20 / K.size; g.strokeStyle = '#8fdcff'; g.lineCap = 'round'; for (const [lw, b] of [[3.5, 0.45], [1.2, 1]]) { g.lineWidth = lw; g.globalAlpha = a * b; g.beginPath(); g.moveTo(sx, sy); g.quadraticCurveTo(sx - 5 + Math.sin(t * 20) * 2, (sy + cy) / 2, 0, cy); g.stroke(); } g.globalAlpha = 1; }
-    g.drawImage(m, col * A.w, 3 * A.h, A.w, A.h, -A.w * k / 2, y + (FEET - A.h) * k, A.w * k, A.h * k);
+    const rest = 16 / PACE[K.who] * 2, q = t % (rest + 1.8), u = q - rest, cast = u > 0, col = !cast ? idleCol(K.who, 0, q) : u < 0.3 ? 1 : u < 1.4 ? 2 + Math.floor(t * 8) % 2 : u < 1.65 ? 5 : 8, k = SCALE[K.who] / K.size, y = K.floor - im.height + 3 + 3 / K.size;
+    aura(g, K.aura, pow, t, 0, y, k / 0.8, true);
+    if (cast) { const a = Math.sin(u / 1.8 * Math.PI), sx = -7 / K.size, sy = y - 20 / K.size; g.strokeStyle = '#8fdcff'; g.lineCap = 'round'; for (const [lw, b] of [[3.5, 0.45], [1.2, 1]]) { g.lineWidth = lw; g.globalAlpha = a * b; g.beginPath(); g.moveTo(sx, sy); g.quadraticCurveTo(sx - 5 + Math.sin(t * 20) * 2, (sy + cy) / 2, 0, cy); g.stroke(); } g.globalAlpha = 1; }
+    g.drawImage(m, col * A.w, (cast ? 3 : 6) * A.h, A.w, A.h, -A.w * k / 2, y + (FEET - A.h) * k, A.w * k, A.h * k); aura(g, K.aura, pow, t, 0, y, k / 0.8, false);
   }
 }

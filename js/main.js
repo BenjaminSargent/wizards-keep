@@ -76,12 +76,12 @@ const lockName = D.lockText;
 const pages = {
   siege() {
     const d = meta.d, t = d.tier, best = d.best[t] || 0, next = D.MILESTONES.find(m => m.t === t && !d.claimed.includes(m.id)), s = d.snap;
-    return `<div class="hero"><canvas id="scene" aria-label="Your tower in Tier ${t}"></canvas><h1>Wizard's Keep</h1><img class="foe" style="left:5%" src="assets/orc.png" alt=""><img class="foe" style="left:17%;height:22%" src="assets/troll.png" alt=""><img class="foe" style="right:6%;transform:scaleX(-1)" src="assets/goblin.png" alt=""><img class="foe" style="right:18%;transform:scaleX(-1)" src="assets/wolf.png" alt=""></div>
+    return `<div class="hero"><canvas id="scene" aria-label="Your tower in Tier ${t}"></canvas><h1>Wizard's Keep</h1></div>
     <div class="tier"><button class="btn" data-act="tier" data-v="-1" aria-label="Lower tier" ${t <= 1 ? 'disabled' : ''}>‹</button><div><strong>Tier ${t}</strong><small>Best wave ${best || '–'} · Gold ×${D.tierGold(t)}</small></div><button class="btn" data-act="tier" data-v="1" aria-label="Higher tier" ${t >= meta.maxTier() ? 'disabled' : ''}>›</button></div>
     ${s ? `<button class="btn gold big" data-act="resume">Continue siege · wave ${s.wave}</button><div style="height:8px"></div><button class="btn big" data-act="start">Start a new siege</button>` : `<button class="btn gold big" data-act="start">Defend the castle</button>`}
     <button class="btn big" style="margin-top:8px;font-size:15px" data-act="plan">Plan your defenses${d.plan.length ? ` · ${d.plan.length} piece${d.plan.length > 1 ? 's' : ''}` : ''}</button>
     ${next ? `<div style="margin-top:14px"><small>Next reward at wave ${next.w}: ${reward(next)}</small><div class="meter"><i style="width:${Math.min(100, best / next.w * 100)}%"></i></div></div>` : ''}
-    ${t === meta.maxTier() && t < D.TIERS ? `<p style="margin-top:10px">Reach wave ${D.TIER_WAVE} here to open Tier ${t + 1}${D.keepFor(t + 1) !== D.keepFor(t) ? ', where your tower grows' : ''}.</p>` : ''}<button class="btn" style="margin:16px auto 0;display:block;font-size:13.5px" data-act="cloud">Cloud save: ${!cloud.on ? 'off' : clash ? 'needs you' : cloud.error ? 'waiting for a connection' : 'on'}</button><p class="ver"><button data-act="fit">Version ${D.VERSION} · screen fit</button></p>`;
+    ${t === meta.maxTier() && t < D.TIERS ? `<p style="margin-top:10px">Reach wave ${D.TIER_WAVE} here to open Tier ${t + 1}${D.keepFor(t + 1) !== D.keepFor(t) ? ', where your wizard and tower grow mightier' : ''}.</p>` : ''}<button class="btn" style="margin:16px auto 0;display:block;font-size:13.5px" data-act="cloud">Cloud save: ${!cloud.on ? 'off' : clash ? 'needs you' : cloud.error ? 'waiting for a connection' : 'on'}</button><p class="ver"><button data-act="fit">Version ${D.VERSION} · screen fit</button></p>`;
   },
   shop() {
     const u = meta.unlocks(), d = meta.d;

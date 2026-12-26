@@ -44,5 +44,12 @@ export function drawTower(g, im, t, size, floats) {
   A.runes.forEach((L, i) => { const a = 0.5 + 0.5 * Math.sin(t * 1.3 - i * 1.4); shine(g, L, x, y, w, h, a * 0.35, a * 0.6); });
   A.lights.forEach((L, i) => { const a = Math.max(0, flicker(t, i)); shine(g, L, x, y, w, h, a * 0.45, a * 0.85); });
 }
+// The power gathered round the wizard: a glow, and sparks that circle him. back: the half behind him.
+export function aura(g, col, n, t, x, y, k, back) {
+  if (!col) return; const cy = y - 14 * k;
+  if (back) { const r = (15 + n * 1.6 + Math.sin(t * 1.6)) * k, c = g.createRadialGradient(x, cy, 0, x, cy, r); c.addColorStop(0, col + 'b0'); c.addColorStop(1, col + '00'); g.globalAlpha = 0.35 + n * 0.07 + Math.sin(t * 1.6) * 0.06; g.fillStyle = c; g.fillRect(x - r, cy - r, r * 2, r * 2); }
+  for (let i = 0; i < n; i++) { const a = t * 1.1 + i * 6.283 / n; if (Math.sin(a) < 0 !== back) continue; const z = (i % 2 ? 1.3 : 1.9) * k, px = x + Math.cos(a) * 16 * k, py = cy + 3 * k + Math.sin(a) * 4 * k + Math.sin(t * 2 + i * 2) * 5 * k; g.globalAlpha = 0.9; g.fillStyle = col; g.fillRect(px - z / 2, py - z / 2, z, z); g.fillStyle = '#fff'; g.fillRect(px - z / 4, py - z / 4, z / 2, z / 2); }
+  g.globalAlpha = 1;
+}
 // How far something growing here leans: slow swaying, with gusts that cross from left to right.
 export const wind = (t, x) => Math.sin(t * 1.3 - x * 0.02) * 0.5 + Math.sin(t * 2.9 - x * 0.03) * 0.18 + Math.max(0, Math.sin(t * 0.37 - x * 0.006)) ** 6 * 1.1;

@@ -1,7 +1,7 @@
 // Draws a Run onto the canvas. Reads the battle, never changes it.
 import * as D from './data.js';
 import { landFor, GS } from './land.js';
-import { drawTower, flicker, wind } from './alive.js';
+import { aura, drawTower, flicker, wind } from './alive.js';
 import { ANIMS } from './anims.js';
 
 const names = [...D.KEEPS.map(k => k.img), 'crystal', 'crystal2', 'pine', 'rock', 'deadtree', 'burnt', 'wreck', 'spears', 'bones', 'vent', 'corrupt', 'rise', 'rise2', 'fireball', 'wizard', 'colossus2', 'dragon', 'dragon2', ...Object.values(D.BUILD).map(f => f.img).filter(Boolean), ...Object.values(D.EVOLVE).map(f => f.img),
@@ -20,10 +20,14 @@ function sheet(n, tint) {
   })();
 }
 // Pixels travelled per full walk cycle, and how much to scale each drawing.
-export const STRIDE = { goblin: 20, wolf: 44, orc: 21, troll: 26, gobarcher: 18, ram: 24, boss: 26, builder: 38, bowman: 38, gatherer: 38, guard: 38, apprentice: 38, healer: 38, bomber: 38 }, SCALE = { gatherer: 0.7, guard: 0.72, apprentice: 0.68, healer: 0.7, bomber: 0.7, mage: 0.75 }, headOf = (n, k = 1) => ANIMS[n].tall * (SCALE[n] || 1) * k, FEET = 8, HIT = 5;
+export const STRIDE = { goblin: 20, wolf: 44, orc: 21, troll: 26, gobarcher: 18, ram: 24, boss: 26, builder: 38, bowman: 38, gatherer: 38, guard: 38, apprentice: 38, healer: 38, bomber: 38 }, SCALE = { gatherer: 0.7, guard: 0.72, apprentice: 0.68, healer: 0.7, bomber: 0.7, mage: 0.75, mage2: 0.76, mage3: 0.78, mage4: 0.8, mage5: 0.82, mage6: 0.84 }, headOf = (n, k = 1) => ANIMS[n].tall * (SCALE[n] || 1) * k, FEET = 8, HIT = 5;
 const walkCol = (n, ph) => Math.floor(ph / STRIDE[n] * 8) % 8;
 // Which attack frame to show: the blow lands on HIT just as the simulation deals its damage.
 const swing = (wait, since) => since > 0 ? Math.min(8, HIT + Math.floor((1 - since / D.FOLLOW) * 4)) : wait < D.WINDUP ? Math.max(0, Math.min(HIT - 1, Math.floor((1 - wait / D.WINDUP) * HIT))) : 0;
+const waiting = (wait, since) => !(since > 0) && !(wait < D.WINDUP);
+// Standing still: each character has drawn frames of its own (breathing, shifting weight), played forward and back at its own pace.
+export const PACE = { goblin: 9, wolf: 8, orc: 5, troll: 3.6, gobarcher: 8, boss: 4, builder: 4, bowman: 4, gatherer: 4.5, guard: 3.6, apprentice: 5.5, healer: 4, bomber: 5.5, mage: 4, mage2: 4, mage3: 4, mage4: 4.4, mage5: 4.8, mage6: 4 };
+export const idleCol = (n, dir, t) => { const N = ANIMS[n].idle?.[dir] || 1, i = Math.floor(t * PACE[n] * (N < 5 ? 0.6 : 1)) % Math.max(1, N * 2 - 2); return i < N ? i : N * 2 - 2 - i; };
 
 // --- walls, drawn in code so that neighbours join up -------------------------
 function wallArt(kind) {
@@ -76,8 +80,8 @@ const GLOW = { fireball: '#ff8a2b', nova: '#8fdcff', ward: '#ffe08a', meteor: '#
 // The tower with its crystal and the wizard in place, as a picture for the menus.
 const portraits = {};
 export function portrait(name) {
-  if (portraits[name]) return portraits[name]; const K = D.KEEPS.find(k => k.img === name), im = img[name], gem = img[K?.crystal], m = sheets.mage; if (!K || !im?.width || !gem?.width || !m?.width) return `assets/${name}.png`;
-  const c = document.createElement('canvas'), g = c.getContext('2d'), up = 2, A = ANIMS.mage, k = SCALE.mage / K.size; c.width = im.width * up; c.height = (im.height + 6) * up; g.imageSmoothingEnabled = false; g.scale(up, up); g.translate(im.width / 2, 6);
+  if (portraits[name]) return portraits[name]; const K = D.KEEPS.find(k => k.img === name), im = img[name], gem = img[K?.crystal], m = sheets[K?.who]; if (!K || !im?.width || !gem?.width || !m?.width) return `assets/${name}.png`;
+  const c = document.createElement('canvas'), g = c.getContext('2d'), up = 2, A = ANIMS[K.who], k = SCALE[K.who] / K.size; c.width = im.width * up; c.height = (im.height + 6) * up; g.imageSmoothingEnabled = false; g.scale(up, up); g.translate(im.width / 2, 6);
   g.drawImage(im, -im.width / 2, 0); g.drawImage(gem, -Math.floor(gem.width / 2) , K.gem - gem.height / 2);
   g.drawImage(m, 0, 3 * A.h, A.w, A.h, -A.w * k / 2, K.floor + 3 + 3 / K.size + (FEET - A.h) * k, A.w * k, A.h * k);
   return portraits[name] = c.toDataURL();
@@ -85,7 +89,7 @@ export function portrait(name) {
 
 export class View {
   constructor(canvas) {
-    this.cv = canvas; this.g = canvas.getContext('2d'); this.fx = []; this.shake = 0; this.t = 0; 
+    this.cv = canvas; this.g = canvas.getContext('2d'); this.fx = []; this.gait = new WeakMap(); this.shake = 0; this.t = 0; 
     this.tip = D.KEEPS[0].tip; this.sel = -1; this.placing = null; this.hover = -1; this.showGrid = false;
     this.s = 0; this.mage = { t: 1, d: 0.4, dir: 0, flip: false, col: '#6cc4f5' }; this.user = { z: 1, x: 0, y: 0 }; // user: the player's own pinch zoom and pan
   }
@@ -106,7 +110,7 @@ export class View {
   wizard(dt) {
     const g = this.g, m = this.mage, K = this.keep, y = K.mage, busy = m.t < m.d; if (busy) m.t += dt;
     if (this.aiming) { m.dir = 0; m.col = GLOW[this.aiming]; }
-    const big = m.d > 0.5, u = Math.min(1, m.t / m.d), flick = 2 + Math.floor(this.t * 10) % 2, col = this.aiming ? flick : !busy ? 0 : !big ? 2 + Math.floor(u * 3.9) : u < 0.12 ? 1 : u < 0.75 ? flick : 5, bob = busy || this.aiming ? 0 : Math.sin(this.t * 2) * 0.5;
+    const big = m.d > 0.5, u = Math.min(1, m.t / m.d), flick = 2 + Math.floor(this.t * 10) % 2, col = this.aiming ? flick : !busy ? 0 : !big ? 2 + Math.floor(u * 3.9) : u < 0.12 ? 1 : u < 0.75 ? flick : 5, rest = !busy && !this.aiming, n = K.who, power = D.KEEPS.indexOf(K);
     const lit = this.aiming ? 0.8 : busy ? Math.sin(u * Math.PI) * (big ? 0.9 : 0.5) : 0, sx = m.dir === 1 ? (m.flip ? -7 : 7) : -7;
     { // the circle under him wakes when he casts
       const rx = 19 * K.size, ry = 6.5 * K.size, a = 0.12 + 0.06 * Math.sin(this.t * 2) + lit * 0.7; g.save(); g.translate(0, K.circle); g.scale(1, ry / rx); g.fillStyle = g.strokeStyle = lit ? m.col : '#6cc4f5';
@@ -114,8 +118,9 @@ export class View {
     }
     if (lit) { this.glow(sx * 0.6, y - 14, big || this.aiming ? 17 : 10, m.col, lit); if (big || this.aiming) { this.beam(this.tip.x, this.tip.y, m.col, 2.5, lit * 0.6, { x: sx, y: y - 17 }); this.beam(this.tip.x, this.tip.y, '#fff', 0.8, lit, { x: sx, y: y - 17 }); } }
     this.shadow(0, y + 1, 9);
-    for (const [a, b] of [[-0.8, 0], [0.8, 0], [0, -0.8]]) this.actor('mage', m.dir, true, col, a, y + 3 + bob * 0.5 + b, { flip: m.flip, tint: 'rim', a: 0.4 }); // a faint pale edge, so he stands out from the stone
-    this.actor('mage', m.dir, true, col, 0, y + 3 + bob * 0.5, { flip: m.flip });
+    const act = rest ? 'idle' : true, c = rest ? idleCol(n, m.dir, this.t) : col; aura(g, K.aura, power, this.t, 0, y + 3, 1, true);
+    for (const [a, b] of [[-0.8, 0], [0.8, 0], [0, -0.8]]) this.actor(n, m.dir, act, c, a, y + 3 + b, { flip: m.flip, tint: 'rim', a: 0.4 }); // a faint pale edge, so he stands out from the stone
+    this.actor(n, m.dir, act, c, 0, y + 3, { flip: m.flip }); aura(g, K.aura, power, this.t, 0, y + 3, 1, false);
   }
 
   absorb(events, sound) { // turn simulation events into visuals and sounds
@@ -164,7 +169,7 @@ export class View {
   actor(n, dir, attack, col, x, y, o = {}) { // one frame of a character, feet at x,y
     const g = this.g, A = ANIMS[n], im = sheet(n, o.tint), k = SCALE[n] || 1; if (!im.width) return;
     g.save(); g.translate(x, y); if (o.k) g.scale(o.k, o.k); if (o.flip && dir === 1) g.scale(-1, 1); if (o.rot) g.rotate(o.rot); if (o.a !== undefined) g.globalAlpha = o.a;
-    g.drawImage(im, col * A.w, ((attack ? 3 : 0) + dir) * A.h, A.w, A.h, -A.w * k / 2, (FEET - A.h) * k, A.w * k, A.h * k); g.restore();
+    g.drawImage(im, col * A.w, ((attack === 'idle' ? 6 : attack ? 3 : 0) + dir) * A.h, A.w, A.h, -A.w * k / 2, (FEET - A.h) * k, A.w * k, A.h * k); g.restore();
   }
   shadow(x, y, r) { const g = this.g; g.fillStyle = '#0006'; g.beginPath(); g.ellipse(x, y - 1, r, r * 0.35, 0, 0, 7); g.fill(); }
   bar(x, y, w, f, col) { const g = this.g; g.fillStyle = '#000'; g.fillRect(x - w / 2 - 1, y - 1, w + 2, 4); g.fillStyle = col; g.fillRect(x - w / 2, y, w * Math.max(0, f), 2); }
@@ -290,10 +295,12 @@ export class View {
   }
   enemy(e) {
     const n = e.E.img, foot = e.y + e.E.r * 0.8, hitting = e.busy || e.lunge > 0;
-    const col = hitting ? swing(e.busy ? e.t : 9, e.lunge) : walkCol(n, e.ph);
+    const w = this.gait.get(e) || { ph: NaN, t: 0, n: this.gait.k = (this.gait.k || 0) + 1 }; if (w.ph !== e.ph) { w.ph = e.ph; w.t = this.t; } this.gait.set(e, w); // when it last took a step
+    const held = e.frozen > 0 || e.stun > 0, rest = !held && ANIMS[n].idle && (hitting ? waiting(e.busy ? e.t : 9, e.lunge) : this.t - w.t > 0.2);
+    const col = rest ? idleCol(n, e.dir, this.t + w.n * 0.37) : hitting ? swing(e.busy ? e.t : 9, e.lunge) : walkCol(n, e.ph);
     const push = hitting && e.lunge > 0 ? Math.sin(e.lunge / D.FOLLOW * Math.PI) * (n === 'wolf' || n === 'ram' ? 5 : 2) : 0; // lean into the blow
     this.shadow(e.x, foot, e.E.r);
-    this.actor(n, e.dir, hitting, col, e.x + (e.dir === 1 ? (e.flip ? -push : push) : 0), foot + (e.dir === 0 ? push : e.dir === 2 ? -push : 0), { flip: e.flip, tint: e.frozen > 0 ? 'ice' : e.stun > 0 ? 'shock' : e.flash > 0 ? 'hit' : e.slow > 0.1 ? 'slow' : null });
+    this.actor(n, e.dir, rest ? 'idle' : hitting, col, e.x + (e.dir === 1 ? (e.flip ? -push : push) : 0), foot + (e.dir === 0 ? push : e.dir === 2 ? -push : 0), { flip: e.flip, tint: e.frozen > 0 ? 'ice' : e.stun > 0 ? 'shock' : e.flash > 0 ? 'hit' : e.slow > 0.1 ? 'slow' : null });
     if (e.hp < e.max) this.bar(e.x, foot - ANIMS[n].tall - 5, e.E.boss ? 44 : e.E.r * 1.7, e.hp / e.max, '#d8504a');
   }
   pose(f) { // [attacking?, frame]
@@ -301,10 +308,11 @@ export class View {
     if (f.stoop > 0) return [true, Math.min(8, Math.floor((1 - f.stoop / D.STOOP) * 9))];
     if (f.working) return [true, Math.floor(this.t * 12 + f.n * 3) % 9];
     if (f.moving) return [false, walkCol(n, f.ph)];
-    return [true, cd && f.aim ? swing(f.t, f.t - cd + D.FOLLOW) : 0]; // standing still is the first attack frame
+    if (cd && f.aim && (n === 'bowman' || !waiting(f.t, f.t - cd + D.FOLLOW))) return [true, swing(f.t, f.t - cd + D.FOLLOW)]; // archers keep the bow up
+    return ['idle', idleCol(n, f.dir || 0, this.t + f.n * 0.61)];
   }
   figure(f, x, y, k = 1, col) { // someone standing on or beside a building
-    this.actor(D.JOBS[f.job].img, f.dir || 0, true, col ?? this.pose(f)[1], x, y, { flip: f.flip, k, tint: f.flash > 0 ? 'hit' : null }); this.stripes(f, x, y - headOf(D.JOBS[f.job].img, k) - 4);
+    const [act, c] = col === undefined ? this.pose(f) : [true, col]; this.actor(D.JOBS[f.job].img, f.dir || 0, act, c, x, y, { flip: f.flip, k, tint: f.flash > 0 ? 'hit' : null }); this.stripes(f, x, y - headOf(D.JOBS[f.job].img, k) - 4);
   }
   stripes(f, x, y) { const g = this.g, r = D.rankOf(f); for (let i = 0; i < r; i++) { const a = x - r * 2.5 + i * 5; g.fillStyle = '#000'; g.fillRect(a, y - 1, 5, 4); g.fillStyle = r === 3 ? '#ffd36c' : r === 2 ? '#e6ecf5' : '#d99a5b'; g.fillRect(a + 1, y, 3, 2); } } // rank
   person(f) {
