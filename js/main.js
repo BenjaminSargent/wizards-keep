@@ -212,9 +212,10 @@ function folkPanel() {
 const allIn = () => Object.values(run.inside).every(Boolean);
 function banner(t) { const b = $('#banner'); b.textContent = t; b.classList.remove('show'); void b.offsetWidth; b.classList.add('show'); }
 
-// Some iPhones start a home-screen app below the clock and still ask for a gap the size of the clock, which pushes the game down and off the bottom.
-// The page is then exactly that much shorter than the screen. FIT holds a choice made by hand ('up' or 'down') for this device only.
-const FIT = 'wizards-keep-fit';
+// A home-screen icon keeps the settings it was added with. Old icons (before version 19) draw behind the clock: iOS then blurs the top and leaves
+// a dead strip at the bottom. New ones open ?app=2 (manifest.json) and start below the clock, though some iPhones still ask for a gap there.
+// FIT holds a choice made by hand ('up' or 'down') for this device only.
+const FIT = 'wizards-keep-fit2', newIcon = new URLSearchParams(location.search).get('app') === '2';
 function sizes() {
   const p = document.createElement('div'); p.style.cssText = 'position:fixed;visibility:hidden;height:env(safe-area-inset-top)'; document.body.append(p); const gap = p.offsetHeight; p.remove();
   const app = !!navigator.standalone || matchMedia('(display-mode: standalone)').matches, tall = Math.max(screen.height, screen.width), high = Math.round(Math.max(innerHeight, visualViewport?.height || 0));
@@ -224,8 +225,8 @@ let raised = false;
 function fit() {
   if (document.activeElement?.tagName === 'INPUT') return; // the keyboard makes the page short too
   const z = sizes(); let by = null; try { by = localStorage.getItem(FIT); } catch { /* fine */ }
-  raised = z.app && z.upright && z.gap > 0 && (by ? by === 'up' : Math.abs(z.tall - z.high - z.gap) <= 6);
-  const st = document.documentElement.style; st.setProperty('--top', raised ? '0px' : 'env(safe-area-inset-top)'); st.setProperty('--h', raised ? `${z.tall - z.gap}px` : '100dvh');
+  raised = z.app && z.upright && z.gap > 0 && (by ? by === 'up' : newIcon);
+  const st = document.documentElement.style; st.setProperty('--top', raised ? '0px' : 'env(safe-area-inset-top)'); st.setProperty('--h', raised ? `${Math.min(z.high, z.tall - z.gap)}px` : '100dvh');
 }
 function layout() {
   fit(); if (!run) return; const a = $('#app'), H = a.clientHeight - parseFloat(getComputedStyle($('#battle')).paddingTop);
@@ -313,7 +314,7 @@ function cloudPanel(note = '') {
 }
 const wait = t => modal(`<h2>Cloud save</h2><p>${t}</p>`);
 const fitActs = {
-  fit() { const z = sizes(); modal(`<h2>Version ${D.VERSION}</h2>${z.app && z.gap ? `<p>${raised ? 'Is the top bar hidden behind the clock?' : 'Is there a big empty gap at the top?'}</p><button class="btn gold" data-act="fitFlip">${raised ? 'Move the game down' : 'Move the game up'}</button>` : ''}<p><small>Screen ${z.tall}, page ${z.high}, clock ${z.gap}, ${z.app ? 'home-screen app' : 'browser'}${raised ? ', moved up' : ''}</small></p><button class="btn" data-act="close">Close</button>`); },
+  fit() { const z = sizes(); modal(`<h2>Version ${D.VERSION}</h2>${z.app && z.gap ? `<p>${raised ? 'Is the top bar hidden behind the clock?' : 'Is there a big empty gap at the top?'}</p><button class="btn gold" data-act="fitFlip">${raised ? 'Move the game down' : 'Move the game up'}</button>` : ''}${z.app && !newIcon ? '<p><b>Empty strip at the bottom, or a blurry top?</b> This icon was added before that was fixed. Get your code from Cloud save, open the game in Safari, add it to the home screen again, and enter the code there. Delete this icon only once your progress shows in the new one.</p>' : ''}<p><small>Screen ${z.tall}, page ${z.high}, clock ${z.gap}, ${z.app ? (newIcon ? 'new' : 'old') + ' home-screen icon' : 'browser'}${raised ? ', moved up' : ''}</small></p><button class="btn" data-act="close">Close</button>`); },
   fitFlip() { try { localStorage.setItem(FIT, raised ? 'down' : 'up'); } catch { /* fine */ } layout(); fitActs.fit(); },
 };
 const cloudActs = {
