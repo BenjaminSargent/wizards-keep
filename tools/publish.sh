@@ -5,7 +5,7 @@
 set -e
 cd "${0:A:h}/.."
 [ -n "$1" ] || { echo 'Say what changed: tools/publish.sh "message"'; exit 1; }
-for f in js/*.js; do node --check $f; done
+for f in js/*.js sw.js; do node --check $f; done
 N=$(( $(sed -n 's/^export const RELEASE = \([0-9]*\).*/\1/p' js/data.js) + 1 ))
 V=$(sed -n "s/^export const VERSION = '\([0-9.]*\)'.*/\1/p" js/data.js)
 if [ "$2" = major ]; then V="$(( ${V%.*} + 1 )).00"; else V="${V%.*}.$(printf %02d $(( 10#${V#*.} + 1 )))"; fi

@@ -65,3 +65,6 @@ iOS fixes an icon's settings when it is added. Icons open `?app=2`, which tells 
 
 ## Building art
 Every building shares the keep's look: dark slate-blue stone, black outline, curved claws, one glowing colour per special (PixelLab, with `keep.png` as the style image). Pictures are cropped to the drawing; `BIG` in `js/render.js` sets how large each is drawn, at about the keep's pixel size, so nothing looks bigger than the tower. `watch.png` and `turret.png` keep their full 48×60 frame, because the archers' platform is measured from it.
+
+## Offline
+`sw.js` keeps a whole copy of the game on the device and serves it from there. `tools/stamp.py` lists every file in it with a fingerprint; a new release is stored only when all files match, then the page moves to it (at once if nobody has touched the screen, otherwise by a button on the Siege page). `js/offline.js` registers it, but not on localhost unless the address has `?offline`.
