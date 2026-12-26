@@ -2,7 +2,7 @@
 import * as D from './data.js';
 import { ANIMS } from './anims.js';
 
-const names = [...D.KEEPS.map(k => k.img), 'pine', 'rock', 'fireball', 'wizard', 'colossus2', 'dragon', 'dragon2', ...Object.values(D.BUILD).map(f => f.img).filter(Boolean), ...Object.values(D.EVOLVE).map(f => f.img),
+const names = [...D.KEEPS.map(k => k.img), 'crystal', 'crystal2', 'pine', 'rock', 'fireball', 'wizard', 'colossus2', 'dragon', 'dragon2', ...Object.values(D.BUILD).map(f => f.img).filter(Boolean), ...Object.values(D.EVOLVE).map(f => f.img),
   'meteor', 'gold', 'gem', 'rune', 'supply'];
 export const img = {};
 const sheets = {}; // the characters' walk and attack frames, built by tools/build_anims.py
@@ -93,6 +93,16 @@ const scenery = (() => {
 
 const GLOW = { fireball: '#ff8a2b', nova: '#8fdcff', ward: '#ffe08a', meteor: '#ff5a3c', vortex: '#b57bff', golden: '#ffd13c', chain: '#7fb0ff' }; // each special's colour, at the crystal and on the tower paired with it
 
+// The tower with its crystal and the wizard in place, as a picture for the menus.
+const portraits = {};
+export function portrait(name) {
+  if (portraits[name]) return portraits[name]; const K = D.KEEPS.find(k => k.img === name), im = img[name], gem = img[K?.crystal], m = sheets.mage; if (!K || !im?.width || !gem?.width || !m?.width) return `assets/${name}.png`;
+  const c = document.createElement('canvas'), g = c.getContext('2d'), up = 2, A = ANIMS.mage, k = SCALE.mage / K.size; c.width = im.width * up; c.height = (im.height + 6) * up; g.imageSmoothingEnabled = false; g.scale(up, up); g.translate(im.width / 2, 6);
+  g.drawImage(im, -im.width / 2, 0); g.drawImage(gem, -Math.floor(gem.width / 2) , K.gem - gem.height / 2);
+  g.drawImage(m, 0, 3 * A.h, A.w, A.h, -A.w * k / 2, K.floor + 3 + 3 / K.size + (FEET - A.h) * k, A.w * k, A.h * k);
+  return portraits[name] = c.toDataURL();
+}
+
 export class View {
   constructor(canvas) {
     this.cv = canvas; this.g = canvas.getContext('2d'); this.fx = []; this.shake = 0; this.t = 0; this.ground = groundArt();
@@ -113,15 +123,19 @@ export class View {
     m.t = 0; m.d = d; m.col = d < 0.5 ? '#6cc4f5' : GLOW[e.id];
     if (e.x === undefined) { m.dir = 0; return; } const y = e.y - this.keep?.mage; m.flip = e.x < 0; m.dir = Math.abs(e.x) > Math.abs(y) * 0.8 ? 1 : y < 0 ? 2 : 0;
   }
-  wizard(dt, foot, size) {
-    const g = this.g, m = this.mage, K = this.keep, im = img[K.img], y = K.mage, busy = m.t < m.d; if (busy) m.t += dt;
+  wizard(dt) {
+    const g = this.g, m = this.mage, K = this.keep, y = K.mage, busy = m.t < m.d; if (busy) m.t += dt;
     if (this.aiming) { m.dir = 0; m.col = GLOW[this.aiming]; }
     const big = m.d > 0.5, u = Math.min(1, m.t / m.d), flick = 2 + Math.floor(this.t * 10) % 2, col = this.aiming ? flick : !busy ? 0 : !big ? 2 + Math.floor(u * 3.9) : u < 0.12 ? 1 : u < 0.75 ? flick : 5, bob = busy || this.aiming ? 0 : Math.sin(this.t * 2) * 0.5;
     const lit = this.aiming ? 0.8 : busy ? Math.sin(u * Math.PI) * (big ? 0.9 : 0.5) : 0, sx = m.dir === 1 ? (m.flip ? -7 : 7) : -7;
+    { // the circle under him wakes when he casts
+      const rx = 19 * K.size, ry = 6.5 * K.size, a = 0.12 + 0.06 * Math.sin(this.t * 2) + lit * 0.7; g.save(); g.translate(0, K.circle); g.scale(1, ry / rx); g.fillStyle = g.strokeStyle = lit ? m.col : '#6cc4f5';
+      g.globalAlpha = a * 0.55; g.beginPath(); g.arc(0, 0, rx, 0, 7); g.fill(); g.globalAlpha = a; g.lineWidth = 2; g.stroke(); if (lit) { g.globalAlpha = lit * 0.5; g.beginPath(); g.arc(0, 0, rx * (1 + (this.t * 2) % 1 * 0.35), 0, 7); g.stroke(); } g.restore(); g.globalAlpha = 1;
+    }
     if (lit) { this.glow(sx * 0.6, y - 14, big || this.aiming ? 17 : 10, m.col, lit); if (big || this.aiming) { this.beam(this.tip.x, this.tip.y, m.col, 2.5, lit * 0.6, { x: sx, y: y - 17 }); this.beam(this.tip.x, this.tip.y, '#fff', 0.8, lit, { x: sx, y: y - 17 }); } }
-    for (const [a, b] of [[-0.8, 0], [0.8, 0], [0, -0.8]]) this.actor('mage', m.dir, true, col, a, y + 3 + bob * 0.5 + b, { flip: m.flip, tint: 'rim' }); // a pale edge, so he stands out from the roof
+    this.shadow(0, y + 1, 9);
+    for (const [a, b] of [[-0.8, 0], [0.8, 0], [0, -0.8]]) this.actor('mage', m.dir, true, col, a, y + 3 + bob * 0.5 + b, { flip: m.flip, tint: 'rim', a: 0.4 }); // a faint pale edge, so he stands out from the stone
     this.actor('mage', m.dir, true, col, 0, y + 3 + bob * 0.5, { flip: m.flip });
-    const top = im.height - (foot - y) / size, w = 26 / size; if (m.dir !== 2) g.drawImage(im, im.width / 2 - w / 2, top, w, 7, -13, y, 26, 7 * size); // the rim in front of his feet
   }
 
   absorb(events, sound) { // turn simulation events into visuals and sounds
@@ -276,7 +290,8 @@ export class View {
     const K = D.keepFor(S.land); this.tip = K.tip;
     if (this.keep && this.keep !== K && this.keepRun === run) { for (let i = 0; i < 4; i++) this.burst(i * 18 - 27, 20 - i * 22, 12, i % 2 ? '#ffd36c' : '#c79bff'); this.fx.push({ k: 'golden', t: 0, d: 1.2 }); this.grew = 1; }
     this.keep = K; this.keepRun = run; if (this.grew > 0) this.grew -= dt * 2.5; const pop = K.size * (1 + Math.max(0, this.grew || 0) * 0.15);
-    items.push([32, () => { this.shadow(0, 34, 40); this.sprite(img[K.img], 0, K.img === 'keep' ? 40 : 42, { sx: pop, sy: pop }); }]);
+    items.push([32, () => { this.shadow(0, 34, 40); this.sprite(img[K.img], 0, 42, { sx: pop, sy: pop });
+      const c = img[K.crystal], cy = 42 + (K.tip.y - 42) * pop / K.size + Math.sin(this.t * 1.7) * 1.3; this.glow(0, cy, 13, '#6cc4f5', 0.3 + 0.1 * Math.sin(this.t * 1.7)); g.drawImage(c, -c.width * pop / 2, cy - c.height * pop / 2, c.width * pop, c.height * pop); }]);
     const edge = L + 14; for (const o of scenery) if (Math.hypot(o.x, o.y) > edge) items.push([o.y, () => { this.shadow(o.x, o.y, 12); this.sprite(img[o.im], o.x, o.y + 3, { flip: o.flip }); }]);
     items.sort((a, b) => a[0] - b[0]); for (const i of items) i[1]();
 
@@ -289,7 +304,7 @@ export class View {
     }
     this.shielded = run.wardT > 0 ? [...run.grid.filter(b => b?.max), ...run.folk.filter(f => !f.in)] : null;
     this.effects(dt);
-    if (!run.planner) this.wizard(dt, K.img === 'keep' ? 40 : 42, K.size); // over the glow of his own spells
+    if (!run.planner) this.wizard(dt); // over the glow of his own spells
     if (run.wardT > 0) { g.strokeStyle = '#ffe08a'; g.fillStyle = `rgba(255,224,138,${0.3 + Math.sin(this.t * 6) * 0.08})`; g.lineWidth = 1.2; for (const b of run.grid) if (b?.max) { this.slotPath(b.c, 0); g.fill(); } for (const f of run.folk) if (!f.in) { g.beginPath(); g.arc(f.x, f.y - 4, 13, 0, 7); g.fill(); g.stroke(); } }
     if (run.goldenT > 0) { g.fillStyle = '#f2c14e1c'; g.fillRect(-900, -900, 1800, 1800); }
     if (this.flash > 0) { g.fillStyle = `rgba(200,30,30,${this.flash})`; g.fillRect(-900, -900, 1800, 1800); }

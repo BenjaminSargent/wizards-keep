@@ -2,7 +2,7 @@
 import * as D from './data.js';
 import { Run } from './sim.js';
 import { Meta } from './meta.js';
-import { View, loadArt, icon } from './render.js';
+import { View, loadArt, icon, portrait } from './render.js';
 import { Planner, planCost, samePlan } from './planner.js';
 import { info } from './info.js';
 import { sound, wake, setMuted } from './audio.js';
@@ -75,7 +75,7 @@ const lockName = D.lockText;
 const pages = {
   siege() {
     const d = meta.d, t = d.tier, best = d.best[t] || 0, next = D.MILESTONES.find(m => m.t === t && !d.claimed.includes(m.id)), s = d.snap;
-    return `<div class="hero"><h1>Wizard's Keep</h1><img class="keep" src="assets/${D.keepFor(D.STATS.land.val(meta.d.shop.land || 0)).img}.png" alt=""><img class="foe" style="left:5%" src="assets/orc.png" alt=""><img class="foe" style="left:17%;height:22%" src="assets/troll.png" alt=""><img class="foe" style="right:6%;transform:scaleX(-1)" src="assets/goblin.png" alt=""><img class="foe" style="right:18%;transform:scaleX(-1)" src="assets/wolf.png" alt=""></div>
+    return `<div class="hero"><h1>Wizard's Keep</h1><img class="keep" src="${portrait(D.keepFor(D.STATS.land.val(meta.d.shop.land || 0)).img)}" alt=""><img class="foe" style="left:5%" src="assets/orc.png" alt=""><img class="foe" style="left:17%;height:22%" src="assets/troll.png" alt=""><img class="foe" style="right:6%;transform:scaleX(-1)" src="assets/goblin.png" alt=""><img class="foe" style="right:18%;transform:scaleX(-1)" src="assets/wolf.png" alt=""></div>
     <div class="tier"><button class="btn" data-act="tier" data-v="-1" aria-label="Lower tier" ${t <= 1 ? 'disabled' : ''}>‹</button><div><strong>Tier ${t}</strong><small>Best wave ${best || '–'} · Gold ×${D.tierGold(t)}</small></div><button class="btn" data-act="tier" data-v="1" aria-label="Higher tier" ${t >= meta.maxTier() ? 'disabled' : ''}>›</button></div>
     ${s ? `<button class="btn gold big" data-act="resume">Continue siege · wave ${s.wave}</button><div style="height:8px"></div><button class="btn big" data-act="start">Start a new siege</button>` : `<button class="btn gold big" data-act="start">Defend the castle</button>`}
     <button class="btn big" style="margin-top:8px;font-size:15px" data-act="plan">Plan your defenses${d.plan.length ? ` · ${d.plan.length} piece${d.plan.length > 1 ? 's' : ''}` : ''}</button>
@@ -416,7 +416,7 @@ function showInfo(kind, v) {
   const i = kind === 'spot' ? r.grid[v] && info.build(r, r.grid[v].type, r.grid[v]) : kind === 'build' ? info.build(r, v) : info[kind](r, v, home, meta.d.cards[v] || 0); if (!i) return;
   const table = rows => rows?.length ? `<dl>${rows.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>` : '';
   wasPaused = paused; paused = true; infoOpen = true; sound('buy');
-  modal(`<div class="info">${i.img ? `<img src="${D.BUILD[i.img] ? icon(i.img) : `assets/${i.img}.png`}" alt="">` : ''}<h2>${i.title}</h2></div><p>${i.desc}</p>${table(i.rows)}${table(i.more)}${i.note ? `<p>${i.note}</p>` : ''}<button class="btn gold" data-act="closeInfo">Got it</button>`);
+  modal(`<div class="info">${i.img ? `<img src="${D.BUILD[i.img] ? icon(i.img) : i.img.startsWith('keep') ? portrait(i.img) : `assets/${i.img}.png`}" alt="">` : ''}<h2>${i.title}</h2></div><p>${i.desc}</p>${table(i.rows)}${table(i.more)}${i.note ? `<p>${i.note}</p>` : ''}<button class="btn gold" data-act="closeInfo">Got it</button>`);
 }
 function hideInfo() { infoOpen = false; paused = wasPaused; closeModal(); }
 function startHold(ev, find) {

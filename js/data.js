@@ -1,6 +1,6 @@
 // All tunable game numbers live here. No drawing, no saving.
 export const SAVE_EVERY = 3; // seconds between saves during a siege
-export const VERSION = 24; // shown in the game; tools/publish.sh raises it
+export const VERSION = 25; // shown in the game; tools/publish.sh raises it
 
 // The world is a set of rings around the wizard's tower at (0, 0). Each ring is cut into slots about CS wide.
 // Slot 0 of a ring points north and they run clockwise. Cell 0 is the castle itself; buildable rings start at 2.
@@ -43,8 +43,11 @@ export const fromSquare = c => {
 export const FRONTS = [{ name: 'north', x: 0, y: -1, w: 1 }, { name: 'east', x: 1, y: 0, w: 8 }, { name: 'west', x: -1, y: 0, w: 16 }, { name: 'south', x: 0, y: 1, w: 26 }];
 export const fronts = w => FRONTS.filter(f => f.w <= w);
 // The wizard's tower grows with the land. tip: its crystal, where bolts and specials come from.
-// mage: where the wizard stands, at the rim of its battlements.
-export const KEEPS = [[10, -58, 0.8, -21], [10, -58, 0.8, -21], [12, -64, 0.85, -27], [0, -93, 0.9, -17], [0, -92, 0.9, -51], [0, -96, 0.9, -45]].map(([x, y, size, mage], i) => ({ img: i ? 'keep' + (i + 1) : 'keep', size, tip: { x, y }, mage }));
+// Each is one open platform with a magic circle, where the wizard stands (mage), and claws that hold the crystal over his head.
+// From the picture: its height, the middle of the circle, and where the crystal hovers.
+export const KEEPS = [[125, 48, 11, 0.85, 'crystal'], [161, 55, 15, 0.8], [160, 55, 15, 0.83], [162, 55, 15, 0.86], [161, 55, 15, 0.9], [161, 55, 15, 0.94]].map(([h, floor, gem, size, crystal = 'crystal2'], i) => {
+  const at = y => 42 - (h - y) * size; return { img: i ? 'keep' + (i + 1) : 'keep', size, h, floor, gem, crystal, tip: { x: 0, y: at(gem) }, circle: at(floor), mage: at(floor + 3) };
+});
 export const keepFor = land => KEEPS[Math.max(0, Math.min(KEEPS.length - 1, land - 3))];
 export const spawnDist = land => (land + 5) * CS;
 
