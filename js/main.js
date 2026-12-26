@@ -270,7 +270,7 @@ const allIn = () => Object.values(run.inside).every(Boolean);
 function meet() {
   for (const k of new Set([...run.pending, ...run.enemies].map(p => p.type))) { const E = D.ENEMIES[k], h = meta.d.hints; if (!E.tell || h['met-' + k]) continue; h['met-' + k] = 1; toast(`<img src="assets/${E.img}.png"><span><b>New enemy: ${E.name}</b><br>It ${E.short}.</span>`, true); }
 }
-function banner(t) { const b = $('#banner'); b.textContent = t; b.classList.remove('show'); void b.offsetWidth; b.classList.add('show'); }
+function banner(t, sub = '') { const b = $('#banner'); b.innerHTML = `<b>${t}</b>${sub ? `<small>${sub}</small>` : ''}`; b.classList.toggle('won', !!sub); b.classList.remove('show'); void b.offsetWidth; b.classList.add('show'); }
 
 // A home-screen icon keeps the settings it was added with. Old icons (before version 19) draw behind the clock: iOS then blurs the top and leaves
 // a dead strip at the bottom. New ones open ?app=2 (manifest.json) and start below the clock, though some iPhones still ask for a gap there.
@@ -300,14 +300,14 @@ function easeOff(best) {
 }
 // What the achievements count, read from the siege so far.
 const sums = r => { const n = k => r.tally.slain[k] || 0; return { boss: Object.keys(D.ENEMIES).filter(k => D.ENEMIES[k].boss).reduce((a, k) => a + n(k), 0), dragon: n('dragon'), waves: r.wave - 1, casts: r.tally.casts || 0, supplies: r.tally.supplies, evolved: r.tally.evolved || 0, safe: r.lost + r.recruits + (r.tally.back || 0) ? 0 : r.wave }; };
-let counted = null, waiting = new Set();
+let waveFrom = { gold: 0, kills: 0 }, ending = null, counted = null, waiting = new Set();
 function beginDaily(snap) {
   if (!snap) { meta.d.runs++; meta.d.day.snap = null; }
   begin(snap, true); if (!snap) toast(`<img src="assets/${run.twist.img}.png"><span><b>${run.twist.name}</b><br>${run.twist.say}</span>`, true);
 }
 function begin(snap, daily) {
   if (!snap && !daily) { meta.d.kills += meta.d.snap?.kills || 0; if (meta.d.snap) meta.d.last = meta.d.snap.plan; meta.d.snap = null; meta.d.runs++; if (meta.d.fast) { meta.d.speed = meta.d.fast; meta.d.fast = 0; } } // back to the grinding speed
-  run = new Run(meta.config(snap, daily)); run.daily = daily ? meta.d.day.on : null; counted = sums(run); waiting = new Set(Object.keys(D.DEEDS).filter(id => meta.deedReady(id))); banked = { ...run.earn }; paused = erasing = false; view.fx = []; run.eased = !!snap && !!meta.d.fast; view.sel = -1; view.placing = view.aiming = null; tab = 'build'; view.showGrid = true; view.user = { z: 1, x: 0, y: 0 };
+  run = new Run(meta.config(snap, daily)); run.daily = daily ? meta.d.day.on : null; counted = sums(run); waiting = new Set(Object.keys(D.DEEDS).filter(id => meta.deedReady(id))); banked = { ...run.earn }; paused = erasing = false; view.fx = []; view.fallT = 0; waveFrom = { gold: run.earn.gold, kills: run.kills }; run.eased = !!snap && !!meta.d.fast; view.sel = -1; view.placing = view.aiming = null; tab = 'build'; view.showGrid = true; view.user = { z: 1, x: 0, y: 0 };
   $('#battle').classList.remove('planning'); $('#home').hidden = true; $('#battle').hidden = false; $('#banner').classList.remove('show'); closeModal(); layout(); easeOff(meta.d.best[run.tier] || 0); hud(); save();
   navigator.wakeLock?.request('screen').catch(() => {});
 }
@@ -439,7 +439,10 @@ const act = {
   goals(v) { goalTab = v; $('#page').scrollTop = 0; }, collect(id) { const p = meta.collect(id); if (p) { toast(`${D.DEEDS[id].name}: ${reward(p)}`); sound('loot'); } },
   startNew() { begin(); }, resume() { begin(meta.d.snap); if (!run.calm) act.pause(); }, reload() { location.reload(); },
   buyShop(v) { many(bulk, () => meta.buyShop(v)); }, buyTower(v) { many(1, () => meta.buyTowerShop(v)); },
-  draw() { const c = meta.drawCard(); if (!c) return; sound('loot'); const C = D.CARDS[c.id]; modal(`<h2>${c.isNew ? 'New card!' : c.leveled ? 'Level up!' : 'Another copy'}</h2>${cardHtml(c.id, C).replace(/data-act="equip"/, 'data-act="close"')}<button class="btn gold" data-act="close">Nice</button>`); },
+  draw() { const c = meta.drawCard(); if (!c) return; const C = D.CARDS[c.id], left = meta.d.gems >= D.CARD_COST;
+    modal(`<div class="reveal r${C.rar}"><h2>${c.isNew ? 'New card!' : c.leveled ? `Level ${D.cardLevel(meta.d.cards[c.id])}!` : 'Another copy'}</h2><div class="flip"><i class="shine"></i><div class="turner"><div class="back"><img src="assets/crystal.png" alt=""></div>${cardHtml(c.id, C).replace(/data-act="equip"/, 'data-act="close"')}</div></div>
+      <p class="rar">${D.RARITY[C.rar]}</p><div class="after">${left ? `<button class="btn gold" data-act="draw">Draw another ${cur('gem', D.CARD_COST)}</button>` : ''}<button class="btn ${left ? '' : 'gold'}" data-act="close">${left ? 'Done' : 'Nice'}</button></div></div>`);
+    sound('cast'); setTimeout(() => sound('loot'), still ? 0 : 750); },
   cardSlot() { many(1, () => meta.buyCardSlot()); }, equip(v) { if (!meta.toggleCard(v)) toast('All card slots are full. Tap an equipped card to free one.'); else sound('buy'); },
   track(v, e) { many(1, () => meta.upgradeWeapon(v, e.dataset.k)); },
   close() { closeModal(); }, closeInfo() { hideInfo(); }, info(v) { showInfo(...v.split(':')); },
@@ -551,6 +554,12 @@ const DT = 1 / 60;
 const scene = new Scene(); let sceneT = 1, coachT = 0;
 const coach = new Coach($('#app'));
 const guide = dt => coach.tick({ meta, run, page, tab, view, blocked: !$('#modal').hidden || !!view.aiming || view.gesture, pal: id => { const g = GROUPS.findIndex(g => g[1].includes(D.BUILD[id].kind)), b = document.querySelector(`[data-act=palTab][data-v="${g}"]`); return b && !b.classList.contains('on') ? `[data-act=palTab][data-v="${g}"]` : null; } }, dt);
+const still = matchMedia('(prefers-reduced-motion:reduce)').matches;
+function cheer() { // the wave just beaten, what it brought, and a bigger show after a boss
+  const w = run.wave - 1, won = run.earn.gold - waveFrom.gold, n = run.kills - waveFrom.kills, boss = w % 10 === 0 || w % run.twist.kings === 0; waveFrom = { gold: run.earn.gold, kills: run.kills };
+  banner(boss ? 'Boss beaten!' : `Wave ${w} beaten`, `${boss ? `Wave ${w} · ` : ''}${n} slain · ${fmt(Math.floor(won))} gold`); if (!still) run.fx.push({ k: 'cheer', big: boss });
+}
+addEventListener('pointerdown', () => { if (ending && view.fallT > 0.5) ending(); }, true); // tap to skip the fall
 function frame(t) {
   requestAnimationFrame(frame);
   const el = Math.min(0.1, (t - lastT) / 1000); lastT = t;
@@ -561,7 +570,7 @@ function frame(t) {
     acc += el * meta.d.speed;
     while (acc >= DT && !run.over) {
       acc -= DT; run.step(DT); if (run.fx.some(f => f.k === 'phoenix')) { acc = 0; banner('The phoenix rises!'); break; }
-      if (run.newWave) { const best = meta.d.best[run.tier] || 0; bank(false); easeOff(best); banner(`Wave ${run.wave - 1} beaten`); view.showGrid = tab === 'build'; }
+      if (run.newWave) { const best = meta.d.best[run.tier] || 0; bank(false); easeOff(best); cheer(); view.showGrid = tab === 'build'; }
     }
   }
   if (run.fx.some(f => f.k === 'horn')) { banner(!run.pending.concat(run.enemies).some(e => D.ENEMIES[e.type].boss) ? 'They are coming!' : D.ENEMIES[D.bossOf(run.tier)].name + '!'); meet(); }
@@ -569,7 +578,7 @@ function frame(t) {
   view.draw(run, paused ? 0 : el);
   if (!paused && t - savedAt > D.SAVE_EVERY * 1000) keep();
   if ((uiT += el) > 0.12) { uiT = 0; hud(); unscroll(); }
-  if (run.over && !endShown) { if (run.hp <= 0) { endShown = true; const r = run; setTimeout(() => { if (run === r) { endShown = false; finish(); } }, 900); } else finish(); }
+  if (run.over && !endShown) { if (run.hp <= 0) { endShown = true; const r = run; ending = () => { ending = null; if (run === r && endShown) { endShown = false; finish(); } }; setTimeout(() => { if (run === r) ending?.(); }, still ? 900 : 3000); } else finish(); }
 }
 // iPhones ignore a web app's wish to stay upright, and turning one there and back leaves the page scrolled up by the height of the clock, more than once
 // and only after the resize event. So the page is put back whenever it has moved, and on its side the game waits behind a cover.

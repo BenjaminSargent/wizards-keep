@@ -126,7 +126,7 @@ export class View {
     this.actor(n, m.dir, act, c, 0, y + 3, { flip: m.flip }); aura(g, K.aura, power, this.t, 0, y + 3, 1, false);
   }
 
-  absorb(events, sound) { // turn simulation events into visuals and sounds
+  absorb(events, sound) { this.sound = sound; // turn simulation events into visuals and sounds
     for (const e of events) {
       if (e.k === 'dmg') { if (this.fx.length < 70) this.fx.push({ k: 'num', x: e.x + (Math.random() - 0.5) * 10, y: e.y, t: 0, d: e.crit ? 0.8 : 0.5, s: D.fmt(e.v), crit: e.crit }); }
       else if (e.k === 'die') { this.fx.push({ ...e, t: 0, d: 0.55 }); this.burst(e.x, e.y, 5, '#7c1f1f'); sound('die'); }
@@ -157,6 +157,8 @@ export class View {
       else if (e.k === 'deposit') { this.fx.push({ k: 'num', x: e.x, y: e.y - 14, t: 0, d: 0.9, s: '+' + D.fmt(e.v), crit: true }); sound('buy'); }
       else if (e.k === 'build') { this.burst(e.x, e.y + 8, 6, '#c9b48a'); sound('build'); }
       else if (e.k === 'hurt') { this.shake = Math.max(this.shake, 3); this.flash = 0.2; sound('hurt'); }
+      else if (e.k === 'over') { this.fallT = 0.001; this.shake = 5; sound('crumble'); }
+      else if (e.k === 'cheer') { this.fx.push({ k: 'cheer', big: e.big, t: 0, d: e.big ? 2.2 : 1.3 }); sound('wave'); }
       else if (e.k === 'phoenix') { this.fx.push({ k: 'phoenix', t: 0, d: 2.9 }); this.flash = 0; this.shake = 6; sound('phoenix'); }
       else sound(e.k);
     }
@@ -281,6 +283,7 @@ export class View {
     this.run = run; for (const f of run.folk) items.push([f.y + 6, () => this.person(f)]);
     const K = D.keepFor(run.tier); this.tip = K.tip;
     this.keep = K; const pop = K.size;
+    if (this.fallT > 0) items.push([32, () => this.collapse(K, dt)]); else
     items.push([32, () => { this.shadow(0, 34, 40); g.save(); g.translate(0, 42); drawTower(g, img[K.img], this.t, pop, D.KEEPS.indexOf(K) > 3); g.restore();
       const c = img[K.crystal], cy = K.tip.y + Math.sin(this.t * 1.7) * 1.3; this.glow(0, cy, 13, '#6cc4f5', 0.3 + 0.1 * Math.sin(this.t * 1.7)); g.drawImage(c, -c.width * pop / 2, cy - c.height * pop / 2, c.width * pop, c.height * pop); }]);
     const edge = L + 14; for (const o of land.stands) if (Math.hypot(o.x, o.y) > edge) items.push([o.y, () => { this.stand(o, land); }]);
@@ -295,7 +298,7 @@ export class View {
     }
     this.shielded = run.wardT > 0 ? [...run.grid.filter(b => b?.max), ...run.folk.filter(f => !f.in)] : null;
     this.effects(dt);
-    if (!run.planner && !this.fx.some(f => f.k === 'phoenix' && f.t > 0.35 && f.t < 2.3)) this.wizard(dt); // over the glow of his own spells
+    if (!run.planner && !(this.fallT > 0.45) && !this.fx.some(f => f.k === 'phoenix' && f.t > 0.35 && f.t < 2.3)) this.wizard(dt); // over the glow of his own spells
     if (run.wardT > 0) { g.strokeStyle = '#ffe08a'; g.fillStyle = `rgba(255,224,138,${0.3 + Math.sin(this.t * 6) * 0.08})`; g.lineWidth = 1.2; for (const b of run.grid) if (b?.max) { this.slotPath(b.c, 0); g.fill(); } for (const f of run.folk) if (!f.in) { g.beginPath(); g.arc(f.x, f.y - 4, 13, 0, 7); g.fill(); g.stroke(); } }
     if (run.goldenT > 0) { g.fillStyle = '#f2c14e1c'; g.fillRect(-900, -900, 1800, 1800); }
     if (this.flash > 0) { g.fillStyle = `rgba(200,30,30,${this.flash})`; g.fillRect(-900, -900, 1800, 1800); }
@@ -413,6 +416,32 @@ export class View {
     if (t > 1.9) { const u = c1((t - 1.9) / 0.9), R = m * 0.95 * (1 - (1 - u) ** 2); g.globalAlpha = 0.75 * c1(1 - (t - 1.9) / 0.3); g.fillStyle = '#fff3d0'; g.fillRect(cx - W, cy - H, W * 2, H * 2);
       for (const [w, col] of [[26, '#ff5a1c'], [14, '#ffa62e'], [5, '#fff3c4']]) { g.globalAlpha = (1 - u) * 0.85; g.strokeStyle = col; g.lineWidth = w * (1 - u * 0.5); g.beginPath(); g.arc(0, 0, R, 0, 7); g.stroke(); } g.globalAlpha = 1; }
   }
+  // The tower's end: it cracks and shakes, the wizard vanishes in a flash, the crystal bursts, and the stones come down.
+  collapse(K, dt) {
+    const g = this.g, sound = this.sound, t = this.fallT += dt, was = t - dt, im = img[K.img], pop = K.size, c1 = v => Math.max(0, Math.min(1, v)), past = v => was < v && t >= v, p = K.tip, H = im.height * pop, cut = 42 - H * 0.48;
+    const jx = t < 2.2 ? Math.sin(t * 80) * (t < 0.8 ? 1.4 * t : 1) : 0, q = c1((t - 0.8) / 1.15) ** 2, tower = () => { g.save(); g.translate(jx, 42); drawTower(g, im, this.t, pop, D.KEEPS.indexOf(K) > 3); g.restore(); };
+    this.shadow(0, 34, 40);
+    if (past(0.45)) { this.burst(0, K.mage, 26, '#c79bff'); this.fx.push({ k: 'bloom', x: 0, y: K.mage - 8, t: 0, d: 0.6 }); sound('cast'); }
+    if (past(0.8)) { for (const c of ['#e8faff', '#6cc4f5', '#fff']) this.burst(p.x, p.y, 18, c); this.fx.push({ k: 'spark', x: p.x, y: p.y, col: '#6cc4f5', t: 0, d: 0.8 }); this.shake = 8; sound('zap'); sound('boom'); }
+    if (t > 0.8 && t < 2.1) { this.shake = Math.max(this.shake, 4); if (Math.random() < dt * 26) this.burst((Math.random() - 0.5) * 50, 40 - Math.random() * 30 * (1 - q), 5, ['#8d93a6', '#4d566e', '#b9a98a'][Math.floor(Math.random() * 3)]); }
+    if (past(1.9)) { this.shake = 9; sound('crumble'); sound('boom'); }
+    if (q < 1) {
+      g.save(); g.beginPath(); g.rect(-90, cut + H * 0.42 * q, 180, 42 - cut - H * 0.42 * q + 6); g.clip(); g.translate(0, H * 0.5 * q); tower(); g.restore(); // the lower half sinks
+      g.save(); g.globalAlpha = 1 - q ** 3; g.beginPath(); g.rect(-160, -400, 320, 446); g.clip(); g.translate(q * 20, cut + q * H * 0.56); g.rotate(q * 0.75); g.translate(0, -cut); g.beginPath(); g.rect(-90, -400, 180, cut + 400); g.clip(); tower(); g.restore(); // the top breaks away
+      if (t < 0.8) { const c = img[K.crystal]; this.glow(0, p.y, 13 + t * 40, '#6cc4f5', 0.4 + t * 0.6); g.drawImage(c, -c.width * pop / 2 + jx, p.y - c.height * pop / 2, c.width * pop, c.height * pop); }
+    }
+    const r = c1((t - 1.5) / 0.5); if (r > 0) for (let row = 0; row < 4; row++) for (let i = 0, n = 9 - row * 2; i < n; i++) { // the rubble, heaped highest in the middle
+      const h = (i * 5.7 + row * 3.1) % 1, w = 9 + h * 5, x = (i - (n - 1) / 2) * 9.5 + (h - 0.5) * 5, y = 45 - (row * 7.5 + h * 3) * r, tall = (7 + h * 3) * r;
+      g.save(); g.translate(x, y); g.rotate((h - 0.5) * 0.7); g.fillStyle = '#0d101b'; g.fillRect(-w / 2 - 1, -tall - 1, w + 2, tall + 2); g.fillStyle = ['#3d4a66', '#2c3750', '#4a5877'][(i + row) % 3]; g.fillRect(-w / 2, -tall, w, tall); g.fillStyle = '#6f80a6'; g.fillRect(-w / 2, -tall, w, 1.5); g.restore(); }
+    const dust = c1((t - 1) / 0.5) * c1((3.4 - t) / 1.2); if (dust > 0) for (let i = 0; i < 18; i++) { const a = i / 18 * Math.PI * 2, d = 18 + 46 * c1((t - 1) / 1.6) + i % 3 * 7; g.globalAlpha = dust * 0.5; g.fillStyle = i % 2 ? '#a99f90' : '#8a8378'; g.beginPath(); g.arc(Math.cos(a) * d, 36 + Math.sin(a) * d * 0.4 - 8 * c1(t - 1), 12 + i % 4 * 3, 0, 7); g.fill(); } g.globalAlpha = 1;
+  }
+  // A wave beaten: light rolls out from the tower and gold rains down; after a boss there are fireworks too.
+  cheer(f, u) {
+    const g = this.g, m = Math.min(this.w, this.h) / this.s, p = this.tip, R = m * 0.55 * (1 - (1 - Math.min(1, f.t / 0.9)) ** 2), a = Math.max(0, 1 - f.t / 0.9);
+    g.globalAlpha = a * 0.8; g.strokeStyle = '#ffe08a'; g.lineWidth = 5 * a + 1; g.beginPath(); g.arc(0, 0, R, 0, 7); g.stroke(); g.globalAlpha = 1; if (a > 0) this.rays(p.x, p.y, 26 + 60 * (1 - a), 12, f.t, '#ffe9a8', a * 0.5);
+    for (let i = 0; i < 22; i++) { const v = (i * 0.618 + f.t * 0.9) % 1, x = ((i * 0.377 % 1) - 0.5) * m * 0.95, s = 1.6 + i % 3 * 0.8; g.globalAlpha = Math.sin(v * Math.PI) * (1 - u); g.fillStyle = i % 3 ? '#ffd36c' : '#fff6d0'; g.fillRect(this.user.x + x + Math.sin(f.t * 5 + i) * 3, this.user.y + (v - 0.55) * m * 0.9, s, s); } g.globalAlpha = 1;
+    if (f.big) { const n = Math.floor(f.t / 0.26); if (n !== f.n && n < 7) { f.n = n; const x = this.user.x + ((n * 0.618 % 1) - 0.5) * m * 0.75, y = this.user.y - m * (0.12 + n * 0.37 % 0.25), c = ['#ffd36c', '#c79bff', '#6cc4f5', '#ff8a6a'][n % 4]; this.fx.push({ k: 'spark', x, y, col: c, t: 0, d: 0.9 }); this.sound('boom'); } }
+  }
   effects(dt) {
     const g = this.g;
     for (const f of this.fx) {
@@ -424,6 +453,8 @@ export class View {
       else if (f.k === 'slain') this.actor(D.JOBS[f.job].img, f.dir || 0, true, 0, f.x, f.y + 7, { flip: f.flip, rot: -Math.min(1, u * 4) * 1.5, a: 1 - u * u });
       else if (f.k === 'plus') { g.globalAlpha = 1 - u; g.fillStyle = '#0b2a12'; g.fillRect(f.x - 4, f.y - u * 10 - 2, 8, 4); g.fillRect(f.x - 2, f.y - u * 10 - 4, 4, 8); g.fillStyle = '#7dea8a'; g.fillRect(f.x - 3, f.y - u * 10 - 1, 6, 2); g.fillRect(f.x - 1, f.y - u * 10 - 3, 2, 6); g.globalAlpha = 1; }
       else if (f.k === 'jab') { const dx = f.to.x - f.x, dy = f.to.y - f.y, d = Math.hypot(dx, dy) || 1, l = Math.min(d, D.JOBS.guard.range + 4), a = 0.35 + u * 0.4; g.globalAlpha = 1 - u * 0.5; g.strokeStyle = '#eef3ff'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(f.x + dx / d * l * a, f.y + dy / d * l * a); g.lineTo(f.x + dx / d * l, f.y + dy / d * l); g.stroke(); g.globalAlpha = 1; }
+      else if (f.k === 'cheer') this.cheer(f, u);
+      else if (f.k === 'spark') { const r = 44 * (1 - (1 - u) ** 3); this.glow(f.x, f.y, 14 * (1 - u) + 1, f.col, 1 - u); g.globalAlpha = 1 - u * u; for (let i = 0; i < 20; i++) { const a = i * Math.PI / 10, l = r * (i % 2 ? 1 : 0.6); g.fillStyle = i % 3 ? f.col : '#fff'; g.fillRect(f.x + Math.cos(a) * l - 1.2, f.y + Math.sin(a) * l + u * u * 12 - 1.2, 2.4, 2.4); } g.globalAlpha = 1; }
       else if (f.k === 'boom') { g.globalAlpha = (1 - u) * 0.75; g.fillStyle = u < 0.3 ? '#fff3c4' : '#ff8a2b'; g.beginPath(); g.arc(f.x, f.y, f.r * (0.4 + u * 0.6), 0, 7); g.fill(); g.globalAlpha = 1; }
       else if (f.k === 'frost') { g.globalAlpha = (1 - u) * 0.45; g.strokeStyle = '#a8e6ff'; g.lineWidth = 3; g.beginPath(); g.arc(f.x, f.y, f.r * u, 0, 7); g.stroke(); g.globalAlpha = 1; }
       else if (f.k === 'freeze') { g.globalAlpha = (1 - u) * 0.4; g.fillStyle = '#c9f1ff'; g.beginPath(); g.arc(f.x, f.y, f.r * Math.sqrt(u), 0, 7); g.fill(); g.globalAlpha = 1 - u; g.strokeStyle = '#fff'; g.lineWidth = 2; g.stroke(); g.globalAlpha = 1; }
