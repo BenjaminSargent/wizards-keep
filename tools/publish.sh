@@ -10,5 +10,5 @@ sed -i '' "s/^export const VERSION = [0-9]*/export const VERSION = $N/" js/data.
 python3 tools/stamp.py $N
 git add -A
 git commit -q -m "v$N: $1"
-git push -q
+git -c http.postBuffer=50000000 push -q # the default is too small when there are new pictures
 echo "Pushed version $N. Live in a minute or two."
