@@ -154,7 +154,7 @@ export class View {
       else if (e.k === 'shoot') { this.conjure(e, 0.4); sound('shoot'); }
       else if (e.k === 'cast') { this.conjure(e, 0.9); const p = this.tip, c = GLOW[e.id]; this.fx.push({ k: 'flare', col: c, t: 0, d: 0.7 }); this.burst(p.x, p.y, 14, c); if (e.id === 'ward') this.fx.push({ k: e.id, t: 0, d: 0.8 }); this.shake = Math.max(this.shake, 1.5); sound('cast'); }
       else if (e.k === 'nova') this.fx.push({ ...e, t: 0, d: 0.8, spin: Math.random() * 6 });
-      else if (e.k === 'zap') { if (e.sky) { this.cloudT = 2.4; e.pts[0] = { x: Math.max(-26, Math.min(26, e.pts[1].x * 0.3)), y: this.tip.y - 30 }; const [a, b] = e.pts, l = Math.hypot(b.x - a.x, b.y - a.y), bits = []; for (let i = 1; i < 5; i++) bits.push({ x: a.x + (b.x - a.x) * i / 5 + (Math.random() - 0.5) * l * 0.16, y: a.y + (b.y - a.y) * i / 5 + (Math.random() - 0.5) * l * 0.16 }); e.pts.splice(1, 0, ...bits); } this.fx.push({ ...e, t: 0, d: e.sky ? 0.26 : 0.18 }); sound('zap'); }
+      else if (e.k === 'zap') { if (e.sky) { this.cloudT = 1; e.pts[0] = { x: Math.max(-12, Math.min(12, e.pts[1].x * 0.2)), y: this.tip.y - 14 }; const [a, b] = e.pts, l = Math.hypot(b.x - a.x, b.y - a.y), bits = []; for (let i = 1; i < 5; i++) bits.push({ x: a.x + (b.x - a.x) * i / 5 + (Math.random() - 0.5) * l * 0.16, y: a.y + (b.y - a.y) * i / 5 + (Math.random() - 0.5) * l * 0.16 }); e.pts.splice(1, 0, ...bits); } this.fx.push({ ...e, t: 0, d: e.sky ? 0.26 : 0.18 }); sound('zap'); }
       else if (e.k === 'frost') this.fx.push({ ...e, t: 0, d: 0.5 });
       else if (e.k === 'freeze') { this.fx.push({ ...e, t: 0, d: 0.6 }); sound('zap'); }
       else if (e.k === 'shatter') { this.burst(e.x, e.y, 9, '#c9f1ff'); sound('crumble'); }
@@ -303,7 +303,7 @@ export class View {
     items.push([32, () => { this.shadow(0, 34, 40); g.save(); g.translate(0, 42); drawTower(g, img[K.img], this.t, pop, D.KEEPS.indexOf(K) > 3); g.restore();
       const c = img[K.crystal], cy = K.tip.y + Math.sin(this.t * 1.7) * 1.3; this.glow(0, cy, 13, '#6cc4f5', 0.3 + 0.1 * Math.sin(this.t * 1.7)); g.drawImage(c, -c.width * pop / 2, cy - c.height * pop / 2, c.width * pop, c.height * pop); }]);
     const edge = L + 14; for (const o of land.stands) if (Math.hypot(o.x, o.y) > edge) items.push([o.y, () => { this.stand(o, land); }]);
-    items.sort((a, b) => a[0] - b[0]); for (const i of items) i[1]();
+    this.cloud(dt); items.sort((a, b) => a[0] - b[0]); for (const i of items) i[1]();
 
     if (run.planner) run.plan.forEach((p, i) => { const q = D.cellPos(p.c); this.text(i + 1, q.x, q.y + 6, 10, '#ffe9a8'); }); // building order
     if (land.embers) this.embers(land); else this.leaves(land); this.crystal(run);
@@ -316,7 +316,7 @@ export class View {
     this.effects(dt);
     if (!run.planner && !(this.fallT > 0.45) && !this.fx.some(f => f.k === 'phoenix' && f.t > 0.35 && f.t < 2.3)) this.wizard(dt); // over the glow of his own spells
     if (run.wardT > 0) { g.strokeStyle = '#ffe08a'; g.fillStyle = `rgba(255,224,138,${0.3 + Math.sin(this.t * 6) * 0.08})`; g.lineWidth = 1.2; for (const b of run.grid) if (b?.max) { this.slotPath(b.c, 0); g.fill(); } for (const f of run.folk) if (!f.in) { g.beginPath(); g.arc(f.x, f.y - 4, 13, 0, 7); g.fill(); g.stroke(); } }
-    this.cloud(dt); this.moon(run, dt);
+    this.moon(run, dt);
     if (this.flash > 0) { g.fillStyle = `rgba(200,30,30,${this.flash})`; g.fillRect(-900, -900, 1800, 1800); }
   }
   enemy(e) {
@@ -376,10 +376,10 @@ export class View {
     g.restore(); this.glow(v.x, v.y, v.r * 0.7, '#8c4be0', 0.22 * open);
     for (let i = 0, m = v.hold ? 18 : 8; i < m; i++) { const u = (this.t * (0.8 + R(i + 60) * 0.6) + R(i + 70)) % 1, a = R(i + 80) * 6.3, d = v.r * 1.15 * (1 - u * u), s = 1.5 + R(i + 90) * 2.2; g.globalAlpha = Math.min(1, u * 4) * open * 0.9; g.fillStyle = i % 3 ? '#4b4038' : '#c79bff'; g.fillRect(v.x + Math.cos(a) * d, v.y + Math.sin(a) * d * 0.8, s, s); } g.globalAlpha = 1;
   }
-  cloud(dt) { // Stormcall: a thundercloud over the tower while lightning keeps coming
-    const up = (this.cloudT = Math.max(0, (this.cloudT || 0) - dt)) > 0; this.cloudA = Math.max(0, Math.min(1, (this.cloudA || 0) + (up ? 5 : -1.2) * dt)); const a = this.cloudA; if (!a) return;
-    const g = this.g, y = this.tip.y - 40, lit = this.fx.some(f => f.k === 'zap' && f.sky); if (lit) this.glow(0, y + 6, 52, '#7fb0ff', 0.7 * a);
-    for (const [dx, dy, w, s] of [[-24, -7, 66, 1.1], [22, -9, 72, 0.8], [0, 0, 92, 0.6]]) { g.globalAlpha = 0.86 * a; g.drawImage(img.cloud, dx * (2 - a) - w / 2 + Math.sin(this.t * s + dx) * 3, y + dy - w / 4, w, w / 2); } g.globalAlpha = 1;
+  cloud(dt) { // Stormcall: a wisp of storm at the crystal while lightning keeps coming. Small, see-through and behind everyone, so it never hides the battle
+    const up = (this.cloudT = Math.max(0, (this.cloudT || 0) - dt)) > 0; this.cloudA = Math.max(0, Math.min(1, (this.cloudA || 0) + (up ? 5 : -1.8) * dt)); const a = this.cloudA; if (!a) return;
+    const g = this.g, y = this.tip.y - 17, lit = this.fx.some(f => f.k === 'zap' && f.sky); if (lit) this.glow(0, y + 3, 24, '#7fb0ff', 0.5 * a);
+    for (const [dx, w, s] of [[-10, 34, 1.1], [9, 38, 0.7]]) { g.globalAlpha = (lit ? 0.5 : 0.36) * a; g.drawImage(img.cloud, dx * (2 - a) - w / 2 + Math.sin(this.t * s + dx) * 2, y - w / 4, w, w / 2); } g.globalAlpha = 1;
   }
   moon(run, dt) { // Harvest Moon: it climbs out from behind the bottom of the field, then hangs in the corner while the gold rains
     const up = run.goldenT > 0; if (up && !this.moonA) this.moonT = 0; this.moonA = Math.max(0, Math.min(1, (this.moonA || 0) + (up ? 3 : -1.6) * dt)); const a = this.moonA; if (!a) return;
