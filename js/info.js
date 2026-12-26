@@ -32,7 +32,7 @@ const EFFECTS = {
   land: r => [['Building spots', D.SLOTS.slice(2, r.S.land + 1).reduce((a, b) => a + b, 0)]],
   manaKill: r => [['With cards and shrines', '×' + r.S.manaMult.toFixed(2)], ['A goblin drops', fmt(D.waveMana(r.wave) * r.S.manaMult)], ['A troll drops', fmt(D.ENEMIES.troll.mana * D.waveMana(r.wave) * r.S.manaMult)]],
   manaWave: r => [['With cards', fmt(r.S.manaWave * (1 + r.card('tome')))]],
-  goldKill: r => [['With tier, cards and shrines', '×' + r.S.goldMult.toFixed(2)]],
+  goldKill: r => [['With the land, cards and shrines', '×' + r.S.goldMult.toFixed(2)]],
   interest: r => [['Next payout', '+' + fmt(Math.min(r.mana * r.S.interest, 500 * r.tier))], ['Most per wave', 500 * r.tier]],
 };
 const NOTES = {

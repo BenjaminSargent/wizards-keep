@@ -31,7 +31,7 @@ const cloud = new Cloud(() => JSON.stringify(meta.d)); cloud.tidied(localStorage
 function retire() { stale = true; paused = true; modal('<h2>Open somewhere else</h2><p>The game was opened in another tab, and your newest progress is there.</p><button class="btn gold big" data-act="reload">Play here instead</button>'); }
 setMuted(meta.d.mute);
 
-let run = null, banked = null, paused = false, page = 'siege', room = null, picks = {}, msTier = 0, tab = 'build', goalTab = 'waves', bulk = 1, view, acc = 0, lastT = 0, uiT = 0, erasing = false, cleared = null;
+let run = null, banked = null, paused = false, page = 'siege', mapOpen = false, room = null, picks = {}, msTier = 0, tab = 'build', goalTab = 'waves', bulk = 1, view, acc = 0, lastT = 0, uiT = 0, erasing = false, cleared = null;
 
 const cur = (k, v) => `<span class="cur"><img src="assets/${k}.png" alt="${{ gold: 'Gold', gem: 'Gems', rune: 'Runes', supply: 'Supplies' }[k]}">${v}</span>`;
 const reward = m => [m.name && `<b>${m.name}</b>`, m.also && `<b class="head">${m.alsoName}</b>`, m.gems && cur('gem', m.gems), m.runes && cur('rune', m.runes)].filter(Boolean).join(' ');
@@ -86,13 +86,14 @@ const shut = { shop: () => !meta.d.vet && !meta.d.kills && meta.d.gold < 10 && !
 
 const pages = {
   siege() {
+    if (mapOpen) return roadMap();
     const d = meta.d, t = d.tier, best = d.best[t] || 0, next = D.MILESTONES.find(m => m.t === t && !d.claimed.includes(m.id)), s = d.snap;
-    return `<div class="hero"><canvas id="scene" aria-label="Your tower in Tier ${t}"></canvas><h1>Wizard's Keep</h1>${meta.past(5) ? giftBtn() : ''}</div>
-    <div class="tier"><button class="btn" data-act="tier" data-v="-1" aria-label="Lower tier" ${t <= 1 ? 'disabled' : ''}>‹</button><div><strong>Tier ${t}</strong><small>Best wave ${best || '–'} · Gold ×${D.tierGold(t)}</small></div><button class="btn" data-act="tier" data-v="1" aria-label="Higher tier" ${t >= meta.maxTier() ? 'disabled' : ''}>›</button></div>
+    return `<div class="hero"><canvas id="scene" aria-label="Your tower in ${D.landName(t)}"></canvas><h1>Wizard's Keep</h1>${meta.past(5) ? giftBtn() : ''}</div>
+    <button class="place" data-act="map"><span class="pic" style="background-image:url(assets/scene${t}.png)"></span><span><b>${D.landName(t)}</b><small>${best ? `Best wave ${best}` : 'Not defended yet'} · Gold ×${D.tierGold(t)}</small></span><em>Map</em></button>
     ${s ? `<button class="btn gold big" data-act="resume">Continue siege · wave ${s.wave}</button><div style="height:8px"></div><button class="btn big" data-act="start">Start a new siege</button>` : `<button class="btn gold big" data-act="start">Defend the castle</button>`}
     ${meta.past(D.DAILY_AFTER) ? dailyBtn() : ''}${meta.past(10) ? `<button class="btn big" style="margin-top:8px;font-size:15px" data-act="plan">Plan your defenses${d.plan.length ? ` · ${d.plan.length} piece${d.plan.length > 1 ? 's' : ''}` : ''}</button>` : ''}
     ${next ? `<div style="margin-top:14px"><small>Next reward at wave ${next.w}: ${reward(next)}</small><div class="meter"><i style="width:${Math.min(100, best / next.w * 100)}%"></i></div></div>` : ''}
-    ${t === meta.maxTier() && t < D.TIERS ? `<p style="margin-top:10px">Reach wave ${D.tierWave(t)} here to open Tier ${t + 1}${D.keepFor(t + 1) !== D.keepFor(t) ? ', where your wizard and tower grow mightier' : ''}.</p>` : ''}${cloud.on || meta.past(10) ? `<button class="btn" style="margin:16px auto 0;display:block;font-size:13.5px" data-act="cloud">Cloud save: ${cloudState()}</button>` : ''}${offline.fresh ? `<button class="btn gold" style="margin:16px auto 0;display:block" data-act="update">A new version is ready: load it</button>` : ''}<p class="ver">Version ${D.VERSION}</p>`;
+    ${t === meta.maxTier() && t < D.TIERS ? `<p style="margin-top:10px">Hold out to wave ${D.tierWave(t)} here to travel on to ${D.landName(t + 1)}${D.keepFor(t + 1) !== D.keepFor(t) ? ', where your wizard and tower grow mightier' : ''}.</p>` : ''}${cloud.on || meta.past(10) ? `<button class="btn" style="margin:16px auto 0;display:block;font-size:13.5px" data-act="cloud">Cloud save: ${cloudState()}</button>` : ''}${offline.fresh ? `<button class="btn gold" style="margin:16px auto 0;display:block" data-act="update">A new version is ready: load it</button>` : ''}<p class="ver">Version ${D.VERSION}</p>`;
   },
   shop() { return room ? roomPage() : keepPage(); },
   cards() {
@@ -115,7 +116,7 @@ const pages = {
     const d = meta.d, t = msTier || d.tier;
     const seg = meta.past(5) ? `<div class="seg"><button data-act="goals" data-v="waves" class="${goalTab === 'waves' ? 'on' : ''}">Waves</button><button data-act="goals" data-v="deeds" class="${goalTab === 'deeds' ? 'on' : ''}">Achievements</button></div>` : '';
     if (goalTab === 'deeds' && seg) return `<h2>Rewards</h2>${seg}` + Object.keys(D.DEEDS).filter(deedOpen).sort((a, b) => meta.deedReady(b) - meta.deedReady(a)).map(deedRow).join('');
-    return `<h2>Rewards</h2>${seg}<p>Collected the moment you reach the wave.</p><div class="tier"><button class="btn" data-act="msTier" data-v="-1" aria-label="Lower tier" ${t <= 1 ? 'disabled' : ''}>‹</button><strong>Tier ${t}</strong><button class="btn" data-act="msTier" data-v="1" aria-label="Higher tier" ${t >= D.TIERS ? 'disabled' : ''}>›</button></div>` +
+    return `<h2>Rewards</h2>${seg}<p>Collected the moment you reach the wave.</p><div class="lands">${D.LANDS.map((L, i) => `<button data-act="msTier" data-v="${i + 1}" class="${t === i + 1 ? 'on' : ''} ${i + 1 > meta.maxTier() ? 'far' : ''}" aria-label="${L.name}"><span class="pic" style="background-image:url(assets/scene${i + 1}.png)"></span></button>`).join('')}</div><h3>${D.landName(t)}</h3>` +
       D.MILESTONES.filter(m => m.t === t).map(m => `<div class="ms ${d.claimed.includes(m.id) ? 'got' : ''}" ${m.info ? `data-info="${m.info}" data-act="info" data-v="${m.info}"` : ''}><small>Wave ${m.w}</small><span>${reward(m)}</span><span>${d.claimed.includes(m.id) ? '✓' : ''}</span></div>`).join('');
   },
 };
@@ -142,6 +143,15 @@ function roomPage() {
   return head + `<div class="meds four">${list.map(x => { const lv = d.shop[x] || 0, top = lv >= D.STATS[x].max, open = openStat(x); return medal(x, lv, `button class="med ${x === id ? 'sel' : ''} ${open ? '' : 'lock'} ${canStudy(x) ? 'can' : ''}" data-act="pick" data-v="${x}"`, top, `<small>${open ? top ? 'MAX' : 'Level ' + lv : 'Locked'}</small>`); }).join('')}</div>
     <div class="desk" data-info="stat:${id}"><div class="top"><img src="assets/${D.STAT_IMG[id]}.png" alt=""><div><b>${S.name}</b>${infoDot('stat:' + id, S.name)}<p>${S.desc}</p></div></div>${!openStat(id) ? `<p class="mid">Unlock: ${lockName(S.lock)}</p>` : `<p class="mid">${S.f(S.val(l))}${l < S.max ? ` <i>→</i> <b>${S.f(S.val(l + 1))}</b>` : ' · as good as it gets'}</p>${l < S.max ? `<div class="buys">${steps.map(buy).join('')}</div>` : ''}`}</div>`;
 }
+// The Long Road: every tier as a land, from the green valley at the bottom to the Demon's Door at the top.
+const DECOR = [['pine', 'pine', 'rock'], ['pine', 'deadtree', 'rock'], ['wreck', 'deadtree', 'rock'], ['deadtree', 'bones', 'deadtree'], ['burnt', 'vent', 'bones'], ['vent', 'burnt', 'vent'], ['bones', 'burnt', 'vent'], ['burnt', 'vent', 'bones'], ['corrupt', 'corrupt', 'bones'], ['corrupt', 'corrupt', 'corrupt']];
+function roadMap() {
+  const top = meta.maxTier(), t = meta.d.tier, step = 138, H = D.TIERS * step + 40, at = i => ({ x: i % 2 ? 69 : 29, y: H - 90 - i * step }); let road = '';
+  for (let i = 1; i < D.TIERS; i++) { const a = at(i - 1), b = at(i), m = (a.y + b.y) / 2; road += `<path class="${i < top ? '' : 'far'}" d="M${a.x} ${a.y}C${a.x} ${m} ${b.x} ${m} ${b.x} ${b.y}"/>`; }
+  return `<div class="road" style="height:${H}px"><svg viewBox="0 0 100 ${H}" preserveAspectRatio="none">${road}</svg>${D.LANDS.map((L, i) => { const p = at(i), n = i + 1, best = meta.d.best[n] || 0, side = i % 2 ? 1 : -1;
+    return DECOR[i].map((d, k) => `<img class="deco" src="assets/${d}.png" alt="" style="left:${50 - side * [31, 14, 40][k]}%;top:${p.y + [4, 26, 50][k]}px">`).join('') + `<button class="land ${n === t ? 'cur' : ''} ${n > top ? 'far' : ''}" data-act="tier" data-v="${n}" style="left:${p.x}%;top:${p.y}px"><span class="pic" style="background-image:url(assets/scene${n}.png)"></span>${n === t ? `<img class="me" src="${faceOf('spire')}" alt="You are here">` : n <= top ? '' : '<i></i>'}<b>${L.name}</b><small>${n > top + 1 ? '' : n > top ? `Reach wave ${D.tierWave(top)} in ${D.landName(top)}` : best ? `Best wave ${best}` : 'Not defended yet'}</small></button>`; }).join('')}</div>
+    <div class="maphead"><button class="sq" data-act="map" aria-label="Back">‹</button><div><h2>The Long Road</h2><p>${D.LANDS[t - 1].say}</p></div></div>`;
+}
 // Goals from later in the game stay out of sight until they can be met.
 const deedOpen = id => ({ evolver: 3, dragon: 7 }[id] || 1) <= meta.maxTier() && (id !== 'daily' || meta.past(D.DAILY_AFTER));
 const whole = n => n < 1e6 ? Math.floor(n).toLocaleString('en-US') : fmt(n);
@@ -163,7 +173,7 @@ function giftCard() {
 }
 function dailyCard() {
   const y = meta.daily(), T = D.TWISTS[y.twist], end = new Date(); end.setHours(24, 0, 0, 0); const h = Math.ceil((end - Date.now()) / 36e5);
-  modal(`<h2>${T.name}</h2><div class="felled"><img src="assets/${T.img}.png" alt=""><span>${T.say}</span></div><p>Today's siege is fought in Tier ${y.tier}. Your upgrades, cards and plan come with you, and the gold is yours to keep. Try as often as you like: a new one comes in ${h > 1 ? h + ' hours' : 'less than an hour'}.</p>
+  modal(`<h2>${T.name}</h2><div class="felled"><img src="assets/${T.img}.png" alt=""><span>${T.say}</span></div><p>Today's siege is fought in ${D.landName(y.tier)}. Your upgrades, cards and plan come with you, and the gold is yours to keep. Try as often as you like: a new one comes in ${h > 1 ? h + ' hours' : 'less than an hour'}.</p>
     ${D.DAILY.map((p, i) => `<div class="ms ${i < y.got ? 'got' : ''}"><small>Wave ${p.w}</small><span>${reward(p)}</span><span>${i < y.got ? '✓' : ''}</span></div>`).join('')}${y.best ? `<p><small>Best today: wave ${y.best}</small></p>` : ''}
     ${y.snap ? `<button class="btn gold big" data-act="dailyOn">Continue · wave ${y.snap.wave}</button><button class="btn" data-act="dailyGo">Start it again</button>` : '<button class="btn gold big" data-act="dailyGo">Begin</button>'}<button class="btn" data-act="close">Not now</button>`);
 }
@@ -187,7 +197,7 @@ const homeBtn = '<button class="sq" data-act="goHome" aria-label="Save and go to
 function hud() {
   if (run.planner) return planHud();
   const d = meta.d, left = run.enemies.length + run.pending.length;
-  paint($('#hud'), `${homeBtn}<div class="wv">Wave ${run.wave}<br><small>${run.daily ? 'Daily' : `Tier ${run.tier}`} · ${run.calm ? 'building' : left + ' left'}</small></div>${cur('supply', fmt(run.mana))}${cur('gold', fmt(Math.floor(run.earn.gold)))}<span class="sp"></span><button class="sq" data-act="speed">×${d.speed}</button><button class="sq" data-act="pause" aria-label="Pause">❚❚</button>`);
+  paint($('#hud'), `${homeBtn}<div class="wv">Wave ${run.wave}<br><small>${run.calm ? run.daily ? 'Daily siege' : D.landName(run.tier) : left + ' left'}</small></div>${cur('supply', fmt(run.mana))}${cur('gold', fmt(Math.floor(run.earn.gold)))}<span class="sp"></span><button class="sq" data-act="speed">×${d.speed}</button><button class="sq" data-act="pause" aria-label="Pause">❚❚</button>`);
   $('#hp i').style.transform = `scaleX(${Math.max(0, run.hp / run.S.health)})`;
   const ph = run.card('phoenix'); paint($('#hp b'), ph ? `<em data-info="phoenix" class="${run.usedPhoenix ? 'burning' : ''}" aria-label="Phoenix ${run.usedPhoenix ? 'burning' : 'ready'}">${run.usedPhoenix ? `<u>+${Math.round(run.fervor() * 100)}%</u>` : ''}<img src="assets/phoenix.png" alt=""></em>` : ''); $('#hp').classList.toggle('reborn', run.rebornT > 0);
   $('#hp span').textContent = run.rebornT > 0 ? `Reborn! Safe for ${Math.ceil(run.rebornT)}s` : `Castle ${fmt(Math.min(run.S.health, Math.ceil(Math.max(0, run.hp))))} / ${fmt(run.S.health)}`;
@@ -349,7 +359,7 @@ function bank(ended) {
   savedAt = performance.now(); save(); if (ended) sync(); return got;
 }
 function tierOpen(t) {
-  paused = true; modal(`<h2>Tier ${t} is open!</h2><div class="felled"><img src="${portrait(D.keepFor(t).img)}" alt=""><span>${t === 2 ? 'You know how to hold a siege. Now the real war begins.' : 'A harder war awaits.'}</span></div>
+  paused = true; modal(`<h2>The road goes on!</h2><div class="felled"><img src="${portrait(D.keepFor(t).img)}" alt=""><span>${t === 2 ? 'You know how to hold a siege. Now the real war begins.' : 'A harder war awaits.'} <b>${D.landName(t)}</b> lies ahead.</span></div>
     <p>Enemies are far tougher there, but gold is worth ×${D.tierGold(t)} and there are new rewards to win. What you learned in the Keep, your cards and specials come with you.</p><button class="btn gold big" data-act="unpause">Keep fighting here</button><button class="btn" data-act="goHome">Save and go home</button>`);
 }
 let endShown = false, savedAt = 0;
@@ -367,7 +377,7 @@ function finish() {
   const early = !meta.d.vet && meta.d.runs <= 3, nx = run.daily ? D.DAILY[meta.d.day.got] : D.MILESTONES.find(m => m.t === run.tier && !meta.d.claimed.includes(m.id));
   const fell = run.hp <= 0 && D.ENEMIES[run.killer], T = run.tally, an = n => (/^[AEIOU]/.test(n) ? 'an ' : 'a ') + n;
   modal(`<h2>${run.hp <= 0 ? 'The tower has fallen' : 'You retreat'}</h2>${fell ? `<div class="felled"><img src="assets/${fell.img}.png" alt=""><span>The final blow came from <b>${an(fell.name)}</b></span></div>` : ''}
-    <div>${run.daily ? `${run.twist.name}, ` : ''}Tier ${run.tier}, wave ${run.wave}${r ? ' · best yet' : ` · best ${before}`}</div><div class="won">${cur('gold', '+' + fmt(Math.floor(run.earn.gold)))}${run.earn.gems ? cur('gem', '+' + run.earn.gems) : ''}${run.earn.runes ? cur('rune', '+' + run.earn.runes) : ''}</div>
+    <div>${run.daily ? `${run.twist.name}, ` : ''}${D.landName(run.tier)}, wave ${run.wave}${r ? ' · best yet' : ` · best ${before}`}</div><div class="won">${cur('gold', '+' + fmt(Math.floor(run.earn.gold)))}${run.earn.gems ? cur('gem', '+' + run.earn.gems) : ''}${run.earn.runes ? cur('rune', '+' + run.earn.runes) : ''}</div>
     ${early ? `<p>${fell ? 'Every tower falls in the end. ' : ''}Your gold is yours to keep: make your wizard stronger, then go farther.</p>` : ''}${nx ? `<p><small>Next reward at wave ${nx.w}: ${reward(nx)}</small></p>` : ''}
     ${recap(fell ? 'What brought it down (last wave)' : 'Damage to your tower', shares(fell ? T.last : T.tower, k => D.ENEMIES[k].name, 3))}
     ${run.card('phoenix') ? recap('Phoenix', !run.usedPhoenix ? [['Not needed', 'Still waiting']] : T.phoenix ? [['Brought your tower back', `Wave ${T.phoenix.wave}`], ['After a blow from', an(D.ENEMIES[T.phoenix.by].name)], ['Kept you going for', run.wave > T.phoenix.wave ? `${run.wave - T.phoenix.wave} more wave${run.wave - T.phoenix.wave > 1 ? 's' : ''}` : 'The same wave'], ['Extra damage it left you', `+${Math.round(run.fervor() * 100)}%`], ['Enemies slain since', fmt(run.kills - T.phoenix.kills)]] : [['Brought your tower back', 'Earlier this siege']]) : ''}
@@ -388,7 +398,7 @@ function leave(p) { run = null; endShown = false; page = p; $('#battle').hidden 
 // --- cloud saves ---------------------------------------------------------------------
 // clash: { remote, code? } when this device and the cloud both have progress and you have to choose.
 let clash = null, told = false;
-const about = d => { const t = Math.max(1, ...Object.keys(d.best || {}).map(Number)); return [['Furthest', `Tier ${t}, wave ${d.best?.[t] || 1}`], ['Gold', fmt(d.gold)], ['Gems and runes', `${fmt(d.gems)} and ${fmt(d.runes)}`], ['Levels in the Keep', fmt(Object.values(d.shop || {}).reduce((a, b) => a + b, 0))], ['Siege under way', d.snap ? `Wave ${d.snap.wave}` : 'None']]; };
+const about = d => { const t = Math.max(1, ...Object.keys(d.best || {}).map(Number)); return [['Furthest', `${D.landName(t)}, wave ${d.best?.[t] || 1}`], ['Gold', fmt(d.gold)], ['Gems and runes', `${fmt(d.gems)} and ${fmt(d.runes)}`], ['Levels in the Keep', fmt(Object.values(d.shop || {}).reduce((a, b) => a + b, 0))], ['Siege under way', d.snap ? `Wave ${d.snap.wave}` : 'None']]; };
 const when = at => at ? new Date(at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
 function takeCloud(r, code) { // play on from the cloud's save
   try { localStorage.setItem(KEY + '-before', JSON.stringify(meta.d)); const s = r.data.save; if (s.gifts) s.gifts.days = [...new Set([...s.gifts.days, ...meta.d.gifts.days])].sort().slice(-60); /* days played on either device count */ localStorage.setItem(KEY, JSON.stringify(s)); cloud.use(code, r, true); } catch { toast('This browser could not store the cloud save.'); return; }
@@ -450,8 +460,9 @@ const act = {
   update() { run ? keep() : save(); location.reload(); }, hints() { const d = meta.d; d.hintsOff = !d.hintsOff; if (!d.hintsOff) d.hints = {}; settings(); }, muteSet() { act.mute(); settings(); },
   erase1() { modal(`<h2>Start from the beginning?</h2><p>This erases your gold, upgrades, cards, specials and tiers on this device. It cannot be undone.</p>${cloud.on ? `<p>Your cloud save stays as it is. Keep its code to get it back:</p><div class="code">${pretty(cloud.link.code)}</div>` : ''}<button class="btn gold" data-act="close">Keep my progress</button><button class="btn red" data-act="erase2">Erase everything</button>`); },
   erase2() { if (cloud.on) cloud.off(); stale = true; try { localStorage.removeItem(KEY); localStorage.removeItem(BAK); } catch { /* nothing to erase */ } location.reload(); },
-  page(v) { const why = shut[v]?.(); if (why) { sound('no'); toast(`${PAGES[v][0]} opens ${why}.`); return; } page = v; room = null; $('#page').scrollTop = 0; }, room(v) { if (v && $(`.floor.${v}`)?.classList.contains('shut')) { sound('no'); return; } room = v || null; $('#page').scrollTop = 0; }, pick(v) { picks[room] = v; }, bulk(v) { bulk = +v; },
-  tier(v) { meta.d.tier = Math.max(1, Math.min(meta.maxTier(), meta.d.tier + +v)); msTier = 0; }, msTier(v) { msTier = Math.max(1, Math.min(D.TIERS, (msTier || meta.d.tier) + +v)); },
+  page(v) { const why = shut[v]?.(); if (why) { sound('no'); toast(`${PAGES[v][0]} opens ${why}.`); return; } page = v; room = null; mapOpen = false; $('#page').scrollTop = 0; }, room(v) { if (v && $(`.floor.${v}`)?.classList.contains('shut')) { sound('no'); return; } room = v || null; $('#page').scrollTop = 0; }, pick(v) { picks[room] = v; }, bulk(v) { bulk = +v; },
+  map() { mapOpen = !mapOpen; home(); $('#page').scrollTop = mapOpen ? $('.land.cur').offsetTop - $('#page').clientHeight / 2 + 60 : 0; },
+  tier(v) { if (+v > meta.maxTier()) { sound('no'); toast(`Reach wave ${D.tierWave(v - 1)} in ${D.landName(v - 1)} to get here.`); return; } meta.d.tier = +v; msTier = 0; mapOpen = false; $('#page').scrollTop = 0; }, msTier(v) { msTier = +v; },
   mute() { meta.d.mute = !meta.d.mute; setMuted(meta.d.mute); },
   start() { if (meta.d.snap) modal(`<h2>Start over?</h2><p>Your siege at wave ${meta.d.snap.wave} will end. Gold earned so far is already yours.</p><button class="btn gold big" data-act="startNew">Start a new siege</button><button class="btn" data-act="close">Cancel</button>`); else begin(); },
   gifts() { meta.visit(); giftCard(); }, gift(k) { const p = meta.openGift(k); if (p) { toast(`${p.gold ? cur('gold', fmt(p.gold)) + ' ' : ''}${reward(p)}`); sound('loot'); } giftCard(); },

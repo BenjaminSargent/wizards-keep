@@ -1,7 +1,7 @@
 // All tunable game numbers live here. No drawing, no saving.
 export const SAVE_EVERY = 3; // seconds between saves during a siege
-export const VERSION = '1.42'; // shown in the game; tools/publish.sh raises it
-export const RELEASE = 42; // counts every update ever: cloud saves and file addresses compare this one
+export const VERSION = '1.43'; // shown in the game; tools/publish.sh raises it
+export const RELEASE = 43; // counts every update ever: cloud saves and file addresses compare this one
 
 // The world is a set of rings around the wizard's tower at (0, 0). Each ring is cut into slots about CS wide.
 // Slot 0 of a ring points north and they run clockwise. Cell 0 is the castle itself; buildable rings start at 2.
@@ -104,7 +104,7 @@ export const STATS = {
   manaKill: { tab: 'vault', name: 'Plunder', desc: 'How much every enemy drops.', max: 150, val: l => 1 + 0.03 * l, f: v => '×' + v.toFixed(2), run: [8, 1.1], shop: [15, 1.1], lock: 'up-supply' },
   manaWave: { tab: 'vault', name: 'Wave Supplies', desc: 'Supplies when a wave is beaten.', max: 150, val: l => 6 + 5 * l, f: num, run: [10, 1.1], shop: [15, 1.1], lock: 'up-supply' },
   goldKill: { tab: 'vault', name: 'Tribute', desc: 'Multiplies all gold you earn.', max: 150, val: l => 1 + 0.02 * l, f: v => '×' + v.toFixed(2), run: [15, 1.12], shop: [25, 1.1], lock: 'up-gold' },
-  interest: { tab: 'vault', name: 'Moneylender', desc: 'Extra supplies after each wave, as a share of what you hold (up to 500 × tier).', max: 40, val: l => 0.0025 * l, f: pct, run: [30, 1.13], shop: [120, 1.13], lock: 'interest' },
+  interest: { tab: 'vault', name: 'Moneylender', desc: 'Extra supplies after each wave, as a share of what you hold (the most you can get grows with each land).', max: 40, val: l => 0.0025 * l, f: pct, run: [30, 1.13], shop: [120, 1.13], lock: 'interest' },
 };
 
 export const cost = ([b, g], n) => Math.ceil(b * Math.pow(g, n));
@@ -286,6 +286,12 @@ export const START_SUPPLIES = 45;
 
 export const CASTLE_HIT = 3; // enemies at the tower do real damage, so stop them at the walls
 export const TIERS = 10;
+// The Long Road: each tier is a land on the way to the Demon's Door.
+export const LANDS = [
+  ['Greenvale', 'A quiet valley, until the goblins came.'], ['Trampled Fields', 'The harvest is gone. The warbands are not.'], ["Wreckers' Moor", 'Broken siege engines, and the trolls who broke them.'], ['Gravewood', 'Nothing grows here, but plenty moves.'], ['Cinder Pass', 'The ground is warm, and the dead walk on it.'],
+  ['The Burning Mile', 'Every step is hotter than the last.'], ['Dragonscar', 'Something with wings made these marks.'], ['Emberfall', 'It rains ash. Watch the sky.'], ['The Violet Waste', 'The stones hum. The demons listen.'], ["The Demon's Door", 'The end of the road. Hold it.'],
+].map(([name, say]) => ({ name, say }));
+export const landName = t => LANDS[t - 1].name;
 // Tiers 1 to 3 climb steeply, because upgrades are still cheap. After that each tier asks for about 2 to 2.5 times the strength and pays about
 // 2.8 times the gold, which is what keeps every tier roughly as long as the one before. Check with FROM=<tier> SHOP=<levels> in tools/balance.mjs.
 export const tierHp = t => [0, 1, 9, 81, 250, 600, 1400, 3100, 6600, 13500, 27000][t];
@@ -337,7 +343,7 @@ export const MILESTONES = (() => {
     { t: 2, w: 5, unlock: 'barracks', name: 'Barracks', info: 'build:barracks' },
     { t: 2, w: 28, unlock: 'den', name: "Alchemist's Den", info: 'build:den' },
     { t: 2, w: 45, unlock: 'evo-spikes', name: 'Spike Pit evolves: Molten Pit', info: 'evo:spikes' },
-    { t: 1, w: 40, unlock: 'tier2', name: 'Tier 2', gems: 40, runes: 10 },
+    { t: 1, w: 40, unlock: 'tier2', name: 'Trampled Fields', gems: 40, runes: 10 },
     { t: 1, w: 60, gems: 20, runes: 5 },
     { t: 1, w: 80, unlock: 'bounce', name: 'Leaping Bolt upgrade', runes: 10 },
     { t: 1, w: 100, gems: 60, runes: 15 },
@@ -347,12 +353,12 @@ export const MILESTONES = (() => {
     { t: 2, w: 30, unlock: 'slot', name: 'Fourth tower permit', gems: 30 },
     { t: 2, w: 40, unlock: 'steal', name: 'Soul Siphon upgrade', runes: 10 },
     { t: 2, w: 50, unlock: 'obelisk', name: 'Storm Obelisk tower', gems: 30 },
-    { t: 2, w: 60, unlock: 'tier3', name: 'Tier 3', gems: 50, runes: 15 },
+    { t: 2, w: 60, unlock: 'tier3', name: "Wreckers' Moor", gems: 50, runes: 15 },
     { t: 2, w: 80, gems: 40, runes: 15 }, { t: 2, w: 100, gems: 60, runes: 20 },
     { t: 3, w: 10, gems: 25 },
     { t: 3, w: 25, unlock: 'slot', name: 'Fifth tower permit', runes: 10 },
     { t: 3, w: 40, gems: 40, runes: 10 },
-    { t: 3, w: 60, unlock: 'tier4', name: 'Tier 4', gems: 50, runes: 20 },
+    { t: 3, w: 60, unlock: 'tier4', name: 'Gravewood', gems: 50, runes: 20 },
     { t: 3, w: 80, gems: 50, runes: 20 }, { t: 3, w: 100, gems: 80, runes: 25 },
     { t: 4, w: 25, unlock: 'slot', name: 'Sixth tower permit', runes: 15 },
   ];
@@ -360,7 +366,7 @@ export const MILESTONES = (() => {
   const HEAD = { 3: 'ballista', 4: 'frost', 5: 'banner', 6: 'bombard', 7: 'cauldron', 8: 'obelisk', 9: 'shrine', 10: 'colossus' };
   for (let t = 4; t <= TIERS; t++) {
     m.push({ t, w: 10, gems: 25 + t * 5 }, { t, w: 40, gems: 30 + t * 5, runes: 5 + t * 3 });
-    m.push(t < TIERS ? { t, w: 60, unlock: 'tier' + (t + 1), name: 'Tier ' + (t + 1), gems: 50, runes: 15 + t * 3 } : { t, w: 60, gems: 300, runes: 100 });
+    m.push(t < TIERS ? { t, w: 60, unlock: 'tier' + (t + 1), name: landName(t + 1), gems: 50, runes: 15 + t * 3 } : { t, w: 60, gems: 300, runes: 100 });
     m.push({ t, w: 100, gems: 100, runes: 20 + t * 5 });
   }
   for (const x of m) { const id = x.unlock?.startsWith('tier') && HEAD[x.unlock.slice(4)]; if (id) Object.assign(x, EVOLVE[id] ? { also: 'evo-' + id, alsoName: `${BUILD[id].name} evolves: ${EVOLVE[id].name}`, info: 'evo:' + id } : { also: id, alsoName: BUILD[id].name + ' tower', info: 'build:' + id }); }
@@ -369,7 +375,7 @@ export const MILESTONES = (() => {
 // What Tier 1 hands out that older saves (before 1.31) always had.
 export const STARTERS = ['ballista', ...new Set(Object.values(STATS).map(S => S.lock).filter(l => l?.startsWith('up-')))];
 // Where something is unlocked, in words.
-export const lockText = l => { const m = MILESTONES.find(m => m.unlock === l || m.also === l); return !m ? '' : m.also === l ? `open ${m.name}` : `Tier ${m.t}, wave ${m.w}`; };
+export const lockText = l => { const m = MILESTONES.find(m => m.unlock === l || m.also === l); return !m ? '' : m.also === l ? `open ${m.name}` : `${landName(m.t)}, wave ${m.w}`; };
 
 // --- goals ----------------------------------------------------------------------------
 // Achievements: each has several steps; a step pays once, when you collect it.
@@ -378,7 +384,7 @@ export const DEEDS = {
   slayer: { name: 'Goblin Bane', img: 'goblin', say: n => `Slay ${n} enemies`, at: [100, 1000, 10000, 50000, 250000] },
   boss: { name: 'Kingbreaker', img: 'boss', say: n => `Defeat ${n} boss${n === '1' ? '' : 'es'}`, at: [1, 10, 50, 200, 1000] },
   waves: { name: 'Unbroken', img: 'keep', say: n => `Beat ${n} waves`, at: [25, 250, 1000, 5000, 20000] },
-  tiers: { name: 'Into the Fire', img: 'orc', say: n => `Open Tier ${n}`, at: [2, 3, 5, 7, 10] },
+  tiers: { name: 'Into the Fire', img: 'orc', say: n => `Reach ${landName(n)}`, at: [2, 3, 5, 7, 10] },
   caster: { name: 'Spellslinger', img: 'fireball', say: n => `Cast ${n} specials`, at: [10, 100, 1000, 5000, 20000] },
   shepherd: { name: 'Shepherd', img: 'gatherer', say: n => `Reach wave ${n} without losing anyone`, at: [10, 20, 30, 45, 60] },
   supplies: { name: 'Full Stores', img: 'sack', say: n => `Carry home ${n} supplies`, at: [500, 10000, 100000, 1e6, 1e7] },
