@@ -132,10 +132,11 @@ function home() {
 
 // --- battle screen --------------------------------------------------------------
 const TABS = { build: 'Build', folk: 'People', attack: 'Attack', defense: 'Defense', utility: 'Utility' };
+const homeBtn = '<button class="sq" data-act="goHome" aria-label="Save and go to the home screen"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M12 3 2 12h3v9h5v-6h4v6h5v-9h3z"/></svg></button>';
 function hud() {
   if (run.planner) return planHud();
   const d = meta.d, left = run.enemies.length + run.pending.length;
-  paint($('#hud'), `<div class="wv">Wave ${run.wave}<br><small>Tier ${run.tier} · ${run.calm ? 'build and gather' : left + ' left'}</small></div>${cur('supply', fmt(run.mana))}${cur('gold', fmt(run.earn.gold))}<span class="sp"></span><button class="sq" data-act="speed">×${d.speed}</button><button class="sq" data-act="pause" aria-label="Pause">❚❚</button>`);
+  paint($('#hud'), `${homeBtn}<div class="wv">Wave ${run.wave}<br><small>Tier ${run.tier} · ${run.calm ? 'building' : left + ' left'}</small></div>${cur('supply', fmt(run.mana))}${cur('gold', fmt(run.earn.gold))}<span class="sp"></span><button class="sq" data-act="speed">×${d.speed}</button><button class="sq" data-act="pause" aria-label="Pause">❚❚</button>`);
   $('#hp i').style.transform = `scaleX(${Math.max(0, run.hp / run.S.health)})`;
   $('#hp span').textContent = `Castle ${fmt(Math.min(run.S.health, Math.ceil(Math.max(0, run.hp))))} / ${fmt(run.S.health)}`;
   $('#horn').hidden = !run.calm; $('#bell').hidden = $('#spells').hidden = run.calm;
@@ -161,7 +162,7 @@ function evoBtn(b) { // on a chosen tower: evolve it, or say what is still missi
 // The plan editor's controls, in the places the battle's normally sit.
 function planHud() {
   const n = run.plan.length, last = meta.d.last;
-  paint($('#hud'), `<div class="wv">Your plan<br><small>${n} piece${n === 1 ? '' : 's'}</small></div>${cur('supply', fmt(planCost(run.plan)))}<span class="sp"></span><button class="btn gold" data-act="planDone">Done</button>`);
+  paint($('#hud'), `${homeBtn}<div class="wv">Your plan<br><small>${n} piece${n === 1 ? '' : 's'}</small></div>${cur('supply', fmt(planCost(run.plan)))}<span class="sp"></span><button class="btn gold" data-act="planDone">Done</button>`);
   $('#horn').hidden = false; $('#bell').hidden = $('#spells').hidden = $('#aimhint').hidden = true;
   paint($('#horn'), `<button class="sq" data-act="planView" data-v="-1" aria-label="Show less land" ${run.view <= 3 ? 'disabled' : ''}>−</button><small>${run.view - 1} rings</small><button class="sq" data-act="planView" data-v="1" aria-label="Show more land" ${run.view >= D.MAXLAND ? 'disabled' : ''}>+</button><button class="chip ${erasing ? 'on' : ''}" data-act="erase">Eraser</button>${cleared ? '<button class="chip" data-act="undoClear">Undo clear</button>' : `<button class="chip" data-act="clearPlan" ${n ? '' : 'disabled'}>Clear all</button>`}`);
   $('#foes').hidden = run.view <= run.startLand; $('#foes').textContent = 'Outside the green circle waits until you buy that land';
@@ -330,6 +331,7 @@ const act = {
   track(v, e) { many(1, () => meta.upgradeWeapon(v, e.dataset.k)); },
   close() { closeModal(); }, closeInfo() { hideInfo(); }, info(v) { showInfo(...v.split(':')); },
   // the plan
+  goHome() { if (run.over) return; if (run.planner) keepPlan(); else { keep(); sync(); toast('Siege saved. Continue whenever you like.'); } leave('siege'); },
   plan() { openPlan(); }, planDone() { keepPlan(); leave('siege'); }, planView(v) { run.setView(run.view + +v); },
   erase() { erasing = !erasing; view.placing = null; view.sel = view.hover = -1; },
   clearPlan() { cleared = run.plan; run.load([]); view.sel = view.hover = -1; erasing = false; keepPlan(); sound('crumble'); },
@@ -354,7 +356,7 @@ const act = {
   recruit() { many(1, () => run.recruit()); }, job(v) { sound(run.assign(v) ? 'buy' : 'no'); },
   buy(v) { many(bulk, () => run.buy(v)); }, upTower() { many(1, () => run.upgrade(view.sel)); }, first() { const b = run.grid[view.sel], v = !b.first; for (const o of run.grid) if (o) o.first = false; b.first = v; sound('buy'); }, evolve() { many(1, () => run.evolve(view.sel)); }, remove() { run.remove(view.sel); view.sel = -1; cleared = null; keepPlan(); sound('crumble'); },
   speed() { meta.d.speed = meta.d.speed % D.MAX_SPEED + 1; meta.d.fast = 0; },
-  pause() { paused = true; modal(`<h2>Paused</h2><button class="btn gold big" data-act="unpause">Keep fighting</button><button class="btn" data-act="mute">Sound on or off</button><button class="btn red" data-act="retreat">Retreat and keep the gold</button><p class="ver">Version ${D.VERSION}</p>`); },
+  pause() { paused = true; modal(`<h2>Paused</h2><button class="btn gold big" data-act="unpause">Keep fighting</button><button class="btn" data-act="goHome">Save and go home</button><button class="btn" data-act="mute">Sound on or off</button><button class="btn red" data-act="retreat">End the siege, keep the gold</button><p class="ver">Version ${D.VERSION}</p>`); },
   unpause() { paused = false; closeModal(); }, retreat() { paused = false; run.over = true; finish(); }, home(v) { leave(v); }, again() { endShown = false; begin(); },
   ...cloudActs,
 };
