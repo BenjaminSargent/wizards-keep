@@ -42,3 +42,7 @@ Art: PixelLab. Characters walk and attack from sheets in `assets/anim/`, packed 
 ## People
 
 Jobs live in `JOBS` in `js/data.js`: builders, archers, gatherers, guards, apprentices, healers and alchemists. Apprentices are stationed in magic towers (`CREW`: how much stronger the tower gets). Archer towers and bunkers are `kind: 'post'` buildings; `f.at` is the building someone is inside, `f.goal` the one they are heading to. People who live through enough waves of a siege rise through `RANKS`. The `mage` sheet is the wizard on the tower; `KEEPS[].mage` is where he stands.
+
+## Saving
+
+Progress is kept in the browser's `localStorage`: every few seconds during a siege (mid-battle too, `Run.battle()`), after every tap, and when the game is hidden or closed. Only the copy opened last may write. `tools/stamp.py` puts the version on the script and style addresses.

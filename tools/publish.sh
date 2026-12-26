@@ -7,6 +7,7 @@ cd "${0:A:h}/.."
 for f in js/*.js; do node --check $f; done
 N=$(( $(sed -n 's/^export const VERSION = \([0-9]*\).*/\1/p' js/data.js) + 1 ))
 sed -i '' "s/^export const VERSION = [0-9]*/export const VERSION = $N/" js/data.js
+python3 tools/stamp.py $N
 git add -A
 git commit -q -m "v$N: $1"
 git push -q

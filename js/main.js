@@ -8,8 +8,22 @@ import { info } from './info.js';
 import { sound, wake, setMuted } from './audio.js';
 
 const KEY = 'wizards-keep-save2', $ = s => document.querySelector(s), fmt = D.fmt;
-const load = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } };
-const meta = new Meta(load()), save = () => { try { localStorage.setItem(KEY, JSON.stringify(meta.d)); } catch { /* storage full or blocked */ } };
+const BAK = KEY + '-bak', OWN = KEY + '-owner', me = `${Date.now()}-${Math.random()}`;
+const read = k => { try { const d = JSON.parse(localStorage.getItem(k)); return d && typeof d === 'object' ? d : null; } catch { return null; } };
+const load = () => read(KEY) || read(BAK); // the backup is the last save that opened properly
+const meta = new Meta(load());
+let stale = false, warned = false;
+try { if (read(KEY)) localStorage.setItem(BAK, localStorage.getItem(KEY)); localStorage.setItem(OWN, me); } catch { /* save() will say so */ }
+navigator.storage?.persist?.().catch(() => {}); // ask the browser not to clear the save
+// Only the copy of the game opened last may save, so an old tab can never write over newer progress.
+function save() {
+  if (stale) return;
+  try {
+    if (localStorage.getItem(OWN) !== me) return retire();
+    localStorage.setItem(KEY, JSON.stringify(meta.d));
+  } catch { if (!warned) { warned = true; toast('<b>Your progress is not being saved.</b> This browser is blocking storage, or it is full.'); } }
+}
+function retire() { stale = true; paused = true; modal('<h2>Open somewhere else</h2><p>The game was opened in another tab, and your newest progress is there.</p><button class="btn gold big" data-act="reload">Play here instead</button>'); }
 setMuted(meta.d.mute);
 
 let run = null, banked = null, paused = false, page = 'siege', shopTab = 'attack', msTier = 0, tab = 'build', bulk = 1, view, acc = 0, lastT = 0, uiT = 0, erasing = false, cleared = null;
@@ -221,9 +235,10 @@ function bank(ended) {
     for (const m of got) toast(`Wave ${m.w}! ${reward(m)}`); sound('loot');
   }
   if (ended) d.kills += run.kills;
-  d.snap = ended ? null : run.snapshot(); save(); return got;
+  d.snap = ended ? null : run.snapshot(); savedAt = performance.now(); save(); return got;
 }
-let endShown = false;
+let endShown = false, savedAt = 0;
+const keep = () => { if (run && !run.over && !run.planner && !stale) bank(false); }; // between waves and mid-battle alike
 // The end-of-siege recap: each source's amount and its share, biggest first; small ones are added up.
 function shares(o, name, n) {
   const all = Object.entries(o).filter(e => e[1] > 0).sort((a, b) => b[1] - a[1]), sum = all.reduce((t, e) => t + e[1], 0), rest = all.slice(n).reduce((t, e) => t + e[1], 0);
@@ -254,7 +269,7 @@ const act = {
   tier(v) { meta.d.tier = Math.max(1, Math.min(meta.maxTier(), meta.d.tier + +v)); msTier = 0; }, msTier(v) { msTier = Math.max(1, Math.min(D.TIERS, (msTier || meta.d.tier) + +v)); },
   mute() { meta.d.mute = !meta.d.mute; setMuted(meta.d.mute); },
   start() { if (meta.d.snap) modal(`<h2>Start over?</h2><p>Your siege at wave ${meta.d.snap.wave} will end. Gold earned so far is already yours.</p><button class="btn gold big" data-act="startNew">Start a new siege</button><button class="btn" data-act="close">Cancel</button>`); else begin(); },
-  startNew() { begin(); }, resume() { begin(meta.d.snap); },
+  startNew() { begin(); }, resume() { begin(meta.d.snap); if (!run.calm) act.pause(); }, reload() { location.reload(); },
   buyShop(v) { many(bulk, () => meta.buyShop(v)); }, buyTower(v) { many(1, () => meta.buyTowerShop(v)); },
   draw() { const c = meta.drawCard(); if (!c) return; sound('loot'); const C = D.CARDS[c.id]; modal(`<h2>${c.isNew ? 'New card!' : c.leveled ? 'Level up!' : 'Another copy'}</h2>${cardHtml(c.id, C).replace(/data-act="equip"/, 'data-act="close"')}<button class="btn gold" data-act="close">Nice</button>`); },
   cardSlot() { many(1, () => meta.buyCardSlot()); }, equip(v) { if (!meta.toggleCard(v)) toast('All card slots are full. Tap an equipped card to free one.'); else sound('buy'); },
@@ -323,7 +338,7 @@ document.addEventListener('click', ev => {
   wake(); if (swallow) { swallow = false; return; }
   if (infoOpen && ev.target.id === 'modal') return hideInfo(); const b = ev.target.closest('[data-act]'); if (!b || b.disabled) return;
   act[b.dataset.act]?.(b.dataset.v, b);
-  if (run) hud(); else { save(); home(); }
+  if (stale) return; if (run) { hud(); keep(); } else { save(); home(); }
 });
 document.addEventListener('pointerdown', wake);
 
@@ -375,11 +390,17 @@ function frame(t) {
   if (run.fx.some(f => f.k === 'horn')) banner(run.wave % 10 ? 'They are coming!' : 'Orc Warlord!');
   view.absorb(run.fx, sound); run.fx.length = 0;
   view.draw(run, paused ? 0 : el);
+  if (!paused && t - savedAt > D.SAVE_EVERY * 1000) keep();
   if ((uiT += el) > 0.12) { uiT = 0; hud(); }
   if (run.over && !endShown) { if (run.hp <= 0) { endShown = true; const r = run; setTimeout(() => { if (run === r) { endShown = false; finish(); } }, 900); } else finish(); }
 }
 addEventListener('resize', layout);
-document.addEventListener('visibilitychange', () => { if (!document.hidden || !run || run.over || run.planner) return; if (run.calm) bank(false); if ($('#modal').hidden) act.pause(); });
+const newer = () => { try { return !stale && localStorage.getItem(OWN) !== me; } catch { return false; } };
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) { if (newer()) location.reload(); return; } // another copy was played meanwhile: pick up its progress
+  if (!run) return save(); keep(); if (!run.over && !run.planner && $('#modal').hidden) act.pause();
+});
+addEventListener('pagehide', () => { if (!newer()) run ? keep() : save(); });
 
 view = new View($('#cv')); wireCanvas($('#cv'));
 if (location.hostname === 'localhost') window.game = { meta, get run() { return run; }, view, save, home };

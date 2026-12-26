@@ -36,10 +36,23 @@ export class Run {
     if (s) for (const b of s.grid) { const o = this.make(b.c, b.type, b.evo); o.lvl = b.lvl; o.first = b.first; o.prog = b.prog; o.hp = o.max * b.hp; this.grid[b.c] = o; }
     this.recalc();
     this.hp = s ? Math.min(s.hp, this.S.health) : this.S.health;
+    if (s?.fight) this.rejoin(s.fight);
+  }
+  // Saved in the middle of a wave: everyone goes back to where they were. Shots in the air are not kept.
+  battle() {
+    const pick = (o, ks) => Object.fromEntries(ks.filter(k => o[k]).map(k => [k, o[k]]));
+    return { waveT: this.waveT, wardT: this.wardT, goldenT: this.goldenT, pending: this.pending.map(p => ({ ...p })), fires: this.fires.map(f => ({ ...f })), rifts: this.rifts.map(v => ({ ...v })),
+      enemies: this.enemies.filter(e => !e.dead).map(e => pick(e, ['type', 'x', 'y', 'ox', 'oy', 'hp', 'max', 'dmg', 't', 'wave', 'dir', 'flip', 'frozen', 'stun', 'shatter'])),
+      folk: this.folk.map(f => ({ ...(f.at || f.in ? { in: true } : { x: f.x, y: f.y }), salve: f.salve })) };
+  }
+  rejoin(b) {
+    this.calm = false; Object.assign(this, { waveT: b.waveT, wardT: b.wardT, goldenT: b.goldenT, pending: b.pending.map(p => ({ ...p })), fires: b.fires.map(f => ({ ...f })), rifts: b.rifts.map(v => ({ ...v })) });
+    this.enemies = b.enemies.filter(e => D.ENEMIES[e.type]).map(e => ({ x: 0, y: 0, ox: 0, oy: 0, t: 0.4, dir: 0, slow: 0, weak: 0, flash: 0, ph: Math.random() * 40, ...e, E: D.ENEMIES[e.type] }));
+    this.folk.forEach((f, i) => Object.assign(f, b.folk[i]));
   }
 
   snapshot() {
-    return { tally: structuredClone(this.tally), tier: this.tier, wave: this.wave, mana: this.mana, hp: this.hp, kills: this.kills, usedPhoenix: this.usedPhoenix, auto: this.auto,
+    return { ...(this.calm ? {} : { fight: this.battle() }), tally: structuredClone(this.tally), tier: this.tier, wave: this.wave, mana: this.mana, hp: this.hp, kills: this.kills, usedPhoenix: this.usedPhoenix, auto: this.auto,
       lv: { ...this.lv }, earn: { ...this.earn }, jobs: { ...this.jobs }, lost: this.lost, timers: { ...this.timers }, recruits: this.recruits, fell: { ...this.fell }, inside: { ...this.inside }, folk: this.folk.map(f => ({ job: f.job, waves: f.waves, wound: 1 - f.hp / this.maxOf(f) })), plan: this.plan.map(p => ({ ...p })), drops: [...this.drops, ...this.folk.filter(f => f.load).map(f => ({ x: f.x, y: f.y, v: f.load }))].map(({ x, y, v }) => ({ x, y, v })),
       grid: this.grid.filter(Boolean).map(b => ({ c: b.c, type: b.type, evo: b.evo, first: b.first, lvl: b.lvl, prog: b.prog, hp: b.max ? b.hp / b.max : 1 })) };
   }
