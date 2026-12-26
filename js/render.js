@@ -52,12 +52,21 @@ function wallArt(kind) {
     for (let r = 0; r < 4; r++) for (let x = r % 2 ? -5 : 0; x < 32; x += 11) {
       const y = 15 + r * 7.5 | 0; px(x + 1, y, 10, 6, C[1]); px(x + 1, y, 10, 1, C[3]); px(x + 1, y + 5, 10, 1, C[4]);
     }
-    if (rune) for (const [x, y] of [[5, 19], [15, 24], [25, 19]]) { px(x, y, 1, 9, '#6ff0ff'); px(x - 2, y + 2, 5, 1, '#6ff0ff'); px(x + 1, y + 5, 2, 1, '#6ff0ff'); px(x - 1, y - 1, 3, 1, '#c9fbff'); }
+    if (rune) { px(0, 10, 32, 1, '#3fa9c9'); for (const [x, y, w, h] of [[16, 21, 1, 1], [15, 22, 1, 1], [17, 22, 1, 1], [14, 23, 1, 2], [18, 23, 1, 2], [15, 25, 1, 1], [17, 25, 1, 1], [16, 26, 1, 2], [15, 28, 1, 1], [17, 28, 1, 1], [14, 29, 1, 2], [18, 29, 1, 2]]) px(x, y, w, h, '#58d6ee'); px(16, 23, 1, 2, '#e2fdff'); } // one rune to a stretch of wall, so a full ring stays calm
   }
   return c;
 }
 export const walls = {};
 for (const k of ['palisade', 'timber', 'stone', 'runewall']) walls[k] = wallArt(k);
+// Damage shows on the wall itself: cracks first, then gaps along the top.
+function wornArt(kind, bad) {
+  const c = document.createElement('canvas'); c.width = 32; c.height = 46; const g = c.getContext('2d'), wood = kind === 'palisade' || kind === 'timber'; g.drawImage(walls[kind], 0, 0);
+  const bite = (x, w, h) => { g.clearRect(x, 0, w, h); g.fillStyle = wood ? '#d9b27c' : '#8fa9c4'; g.fillRect(x, h, w, 1); g.fillStyle = '#0b0d15'; g.fillRect(x, h + 1, w, 1); };
+  if (bad) { for (const [x, w, h] of wood ? [[0, 6, 12], [6, 7, 18], [13, 6, 9], [19, 7, 15], [26, 6, 11]] : [[0, 11, 9], [11, 11, 16], [22, 10, 11]]) bite(x, w, h); } else for (const [x, w, h] of wood ? [[6, 4, 9], [26, 3, 10]] : [[12, 5, 6], [28, 4, 8]]) bite(x, w, h);
+  g.fillStyle = '#07090f'; const crack = (x, y, n) => { for (let i = 0; i < n; i++) { g.fillRect(x, y + i * 2, 1 + (i % 3 === 0), 2); x += [1, 1, -1, 1, -1, -1, 1][(i + n) % 7]; } }; crack(5, 18, 9); crack(25, 22, 8); if (bad) { crack(15, 24, 9); g.fillRect(8, 30, 4, 3); g.fillRect(22, 35, 5, 3); }
+  return c;
+}
+for (const k of ['palisade', 'timber', 'stone', 'runewall']) { walls[k + 1] = wornArt(k, false); walls[k + 2] = wornArt(k, true); }
 export const icon = (t, evo) => walls[t] ? walls[t].toDataURL() : `assets/${D.formOf(t, evo).img}.png`;
 
 // A wall is drawn as separate logs or stones standing along its curve, so rings look round from every side.
@@ -183,8 +192,8 @@ export class View {
   shadow(x, y, r) { const g = this.g; g.fillStyle = '#0006'; g.beginPath(); g.ellipse(x, y - 1, r, r * 0.35, 0, 0, 7); g.fill(); }
   bar(x, y, w, f, col) { const g = this.g; g.fillStyle = '#000'; g.fillRect(x - w / 2 - 1, y - 1, w + 2, 4); g.fillStyle = col; g.fillRect(x - w / 2, y, w * Math.max(0, f), 2); }
 
-  post(type, p, up = 1, dx = 0) { // one log or stone; up: how far it has risen
-    const [sx, w] = p.cut, h = WALL_H * up; this.g.drawImage(walls[type], sx, 0, w, 46 * up, p.x + dx - w * 0.56, p.y + 9 - h, w * 1.12, h);
+  post(type, p, up = 1, dx = 0, worn = '') { // one log or stone; up: how far it has risen
+    const [sx, w] = p.cut, h = WALL_H * up; this.g.drawImage(walls[type + worn], sx, 0, w, 46 * up, p.x + dx - w * 0.56, p.y + 9 - h, w * 1.12, h);
   }
   wall(type, c, alpha) { const g = this.g; g.globalAlpha = alpha; for (const p of wallPosts(type, c)) this.post(type, p); g.globalAlpha = 1; }
   slotPath(c, m = 1) { // the curved outline of a slot
@@ -194,11 +203,7 @@ export class View {
   wallMarks(b) { // cracks, health and progress, over the finished wall
     const g = this.g, x = b.x, y = b.y;
     if (b.prog < 1) return this.bar(x, y + 6, 24, b.prog, '#f2c14e');
-    if (b.hp < b.max * 0.66) {
-      g.strokeStyle = '#100c10'; g.lineWidth = 1; g.beginPath(); g.moveTo(x - 4, y - 18); g.lineTo(x, y - 11); g.lineTo(x - 4, y - 4);
-      if (b.hp < b.max * 0.33) { g.moveTo(x + 5, y - 17); g.lineTo(x + 2, y - 8); g.lineTo(x + 6, y - 2); g.lineTo(x + 1, y + 5); } g.stroke();
-    }
-    if (b.hp < b.max * 0.99) this.bar(x, y + 6, 24, b.hp / b.max, b.hp > b.max * 0.4 ? '#74b85a' : '#d8504a');
+    if (b.hp < b.max * 0.35 || b.hp < b.max * 0.99 && b.c === this.sel) this.bar(x, y + 6, 24, b.hp / b.max, b.hp > b.max * 0.35 ? '#74b85a' : '#d8504a'); // only walls about to fall: the cracks tell the rest
   }
   building(b, run) {
     const x = b.x + (b.shake > 0 ? Math.sin(this.t * 90) * 1.5 : 0), foot = b.y + 16, done = b.prog >= 1, g = this.g;
@@ -215,7 +220,7 @@ export class View {
     if (b.type === 'shrine' && b.evo && !run.shots.some(p => p.k === 'dragon' && p.c === b.c)) this.dragon(x, foot - 36, 30, false, 0); // home on its nest
     this.crew(b, run, x, foot);
     if (b.B.kind !== 'trap' && run.canEvolve(b)) { const y = foot - H - 6 + Math.sin(this.t * 5) * 2; g.fillStyle = '#000'; g.beginPath(); g.moveTo(b.x, y - 9); g.lineTo(b.x + 8, y + 1); g.lineTo(b.x - 8, y + 1); g.fill(); g.fillStyle = '#ffd36c'; g.beginPath(); g.moveTo(b.x, y - 7); g.lineTo(b.x + 5.5, y); g.lineTo(b.x - 5.5, y); g.fill(); }
-    if (b.max && b.hp < b.max * 0.99) this.bar(b.x, foot - 3, 24, b.hp / b.max, b.hp > b.max * 0.4 ? '#74b85a' : '#d8504a');
+    if (b.max && b.hp < b.max * (b.c === this.sel ? 0.99 : 0.8)) this.bar(b.x, foot - 3, 24, b.hp / b.max, b.hp > b.max * 0.4 ? '#74b85a' : '#d8504a');
     if (b.B.kind !== 'trap' && b.lvl > 1) this.text('Lv' + b.lvl, b.x, foot + 4, 7, '#ffe9a8');
   }
   crew(b, run, x, foot) { // whoever is on or in this building
@@ -276,7 +281,7 @@ export class View {
     for (const b of run.grid) if (b) { if (b.kick > 0) b.kick -= dt; if (b.slam > 0) b.slam -= dt;
       if (b.B.kind !== 'wall') { items.push([b.B.kind === 'trap' ? b.y - 20 : b.y + 15, () => this.building(b, run)]); continue; }
       const dx = b.shake > 0 ? Math.sin(this.t * 90) * 1.5 : 0, ps = wallPosts(b.type, b.c); if (b.prog < 1) this.wall(b.type, b.c, 0.25);
-      for (const p of ps) items.push([p.y + 8, () => this.post(b.type, p, Math.max(0.05, b.prog), dx)]);
+      for (const p of ps) items.push([p.y + 8, () => this.post(b.type, p, Math.max(0.05, b.prog), dx, b.prog < 1 || b.hp > b.max * 0.7 ? '' : b.hp > b.max * 0.35 ? 1 : 2)]);
       items.push([ps[ps.length - 1].y + 8.5, () => this.wallMarks(b)]);
     }
     for (const e of run.enemies) items.push([e.y + e.E.r * 0.6, () => this.enemy(e)]);

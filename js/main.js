@@ -134,11 +134,11 @@ const deedOpen = id => ({ evolver: 3, dragon: 7 }[id] || 1) <= meta.maxTier() &&
 const whole = n => n < 1e6 ? Math.floor(n).toLocaleString('en-US') : fmt(n);
 function deedRow(id) {
   const A = D.DEEDS[id], l = meta.d.deeds[id] || 0, n = meta.count(id), all = l >= A.at.length, goal = A.at[Math.min(l, A.at.length - 1)], ready = meta.deedReady(id);
-  return `<div class="item deed ${ready ? 'ready' : ''}"><img src="assets/${A.img}.png" alt=""><div><b>${A.name}</b> <span class="pips" aria-label="${l} of ${A.at.length} steps">${A.at.map((_, i) => `<i class="${i < l ? 'on' : ''}"></i>`).join('')}</span><p>${A.say(whole(goal))}</p><div class="meter"><i style="width:${Math.min(100, n / goal * 100)}%"></i></div><small>${all ? 'Complete' : `${whole(Math.min(n, goal))} of ${whole(goal)}`}</small></div>${all ? '<b class="ok">✓</b>' : ready ? `<button class="btn gold" data-act="collect" data-v="${id}">Collect<br>${reward(D.DEED_PAY[l])}</button>` : `<span class="pay">${reward(D.DEED_PAY[l])}</span>`}</div>`;
+  return `<div class="item deed ${ready ? 'ready' : ''}"><img src="assets/${A.img}.png" alt=""><div><b>${A.name}</b> <span class="steps" aria-label="${l} of ${A.at.length} steps">${A.at.map((_, i) => `<i class="${i < l ? 'on' : ''}"></i>`).join('')}</span><p>${A.say(whole(goal))}</p><div class="meter"><i style="width:${Math.min(100, n / goal * 100)}%"></i></div><small>${all ? 'Complete' : `${whole(Math.min(n, goal))} of ${whole(goal)}`}</small></div>${all ? '<b class="ok">✓</b>' : ready ? `<button class="btn gold" data-act="collect" data-v="${id}">Collect<br>${reward(D.DEED_PAY[l])}</button>` : `<span class="pay">${reward(D.DEED_PAY[l])}</span>`}</div>`;
 }
 function dailyBtn() {
   const y = meta.daily(), T = D.TWISTS[y.twist];
-  return `<button class="daily" data-act="daily"><img src="assets/${T.img}.png" alt=""><span><small>Daily siege</small><b>${T.name}</b></span><span class="pips">${D.DAILY.map((_, i) => `<i class="${i < y.got ? 'on' : ''}"></i>`).join('')}</span></button>`;
+  return `<button class="daily" data-act="daily"><img src="assets/${T.img}.png" alt=""><span><small>Daily siege</small><b>${T.name}</b></span><span class="steps">${D.DAILY.map((_, i) => `<i class="${i < y.got ? 'on' : ''}"></i>`).join('')}</span></button>`;
 }
 function dailyCard() {
   const y = meta.daily(), T = D.TWISTS[y.twist], end = new Date(); end.setHours(24, 0, 0, 0); const h = Math.ceil((end - Date.now()) / 36e5);
@@ -171,7 +171,7 @@ function hud() {
   $('#hp span').textContent = run.rebornT > 0 ? `Reborn! Safe for ${Math.ceil(run.rebornT)}s` : `Castle ${fmt(Math.min(run.S.health, Math.ceil(Math.max(0, run.hp))))} / ${fmt(run.S.health)}`;
   const lead = run.cfg.unlocks.has('up-folk'); $('#horn').hidden = !run.calm; $('#spells').hidden = run.calm; $('#bell').hidden = run.calm || !lead;
   const out = run.folk.filter(f => !f.in).length;
-  paint($('#bell'), `<button class="chip ${allIn() ? 'on' : ''}" data-act="bell">${allIn() ? 'Send them back out' : 'Everyone inside!'}</button><small>${run.folk.length} people${run.calm ? '' : `, ${out} outside`}</small>`);
+  paint($('#bell'), allIn() ? `<button class="chip on" data-act="bell"><img src="assets/up-folk.png" alt=""><span>Send out</span></button>` : `<button class="chip" data-act="bell" aria-label="Everyone inside: ${out} of ${run.folk.length} people are outside"><img src="assets/up-folk.png" alt=""><span>All inside!</span>${out ? `<b>${out}</b>` : ''}</button>`);
   const w = run.wave, F = D.fronts(w), nf = w > 1 && F.find(f => f.w === w);
   paint($('#horn'), `<button class="btn gold" data-act="horn">Sound the horn · wave ${w}</button>${meta.past(5) ? `<button class="chip ${run.autoHorn ? 'on' : ''}" data-act="autoHorn">Auto ${run.autoHorn ? 'on' : 'off'}</button>` : ''}`);
   $('#foes').hidden = !run.calm; $('#foes').textContent = nf ? `New attack from the ${nf.name}!` : `Attack from the ${F.map(f => f.name).join(', ')}`;
