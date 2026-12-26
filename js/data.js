@@ -1,7 +1,7 @@
 // All tunable game numbers live here. No drawing, no saving.
 export const SAVE_EVERY = 3; // seconds between saves during a siege
-export const VERSION = '1.33'; // shown in the game; tools/publish.sh raises it
-export const RELEASE = 33; // counts every update ever: cloud saves and file addresses compare this one
+export const VERSION = '1.34'; // shown in the game; tools/publish.sh raises it
+export const RELEASE = 34; // counts every update ever: cloud saves and file addresses compare this one
 
 // The world is a set of rings around the wizard's tower at (0, 0). Each ring is cut into slots about CS wide.
 // Slot 0 of a ring points north and they run clockwise. Cell 0 is the castle itself; buildable rings start at 2.
@@ -266,9 +266,11 @@ export const START_SUPPLIES = 45;
 
 export const CASTLE_HIT = 3; // enemies at the tower do real damage, so stop them at the walls
 export const TIERS = 10;
-export const tierHp = t => Math.pow(9, t - 1);
-export const tierDmg = t => Math.pow(6, t - 1);
-export const tierGold = t => [0, 1, 1.9, 3.2, 5, 7.5, 11, 16, 23, 33, 48][t];
+// Tiers 1 to 3 climb steeply, because upgrades are still cheap. After that each tier asks for about 2 to 2.5 times the strength and pays about
+// 2.8 times the gold, which is what keeps every tier roughly as long as the one before. Check with FROM=<tier> SHOP=<levels> in tools/balance.mjs.
+export const tierHp = t => [0, 1, 9, 81, 250, 600, 1400, 3100, 6600, 13500, 27000][t];
+export const tierDmg = t => [0, 1, 6, 36, 90, 190, 400, 760, 1400, 2500, 4400][t];
+export const tierGold = t => [0, 1, 1.9, 3.2, 8, 22, 60, 165, 450, 1250, 3500][t];
 export const tierWave = t => t === 1 ? 40 : 60; // reach this wave to open the next tier. Tier 1 is the way in, so it is shorter
 
 // Rewards for reaching a wave. unlock ids: stats/towers use their `lock` id; 'slot' adds a tower permit.

@@ -4,6 +4,7 @@ import * as D from '../js/data.js';
 import { Run } from '../js/sim.js';
 import { Meta } from '../js/meta.js';
 
+const LIMIT = Date.now() + 1000 * (process.env.SECS || 1e9); // stop measuring after this many real seconds
 const HOURS = +(process.argv[2] || 20), PLAYERS = +(process.argv[3] || 1);
 const DT = 1 / 15;
 const LAYOUT_M = process.argv[4] === 'none' ? 0.1 : 2;
@@ -115,8 +116,13 @@ if (process.env.ARENA) {
   console.log(LAYOUT.padEnd(5), (process.env.ORDERS || 'careless').padEnd(8), process.env.NOCAST ? 'no-specials' : 'specials   ', 'trained', process.env.FOLK || 0, 'shop', String(lv).padStart(2), ' median wave', runs[runs.length >> 1].wave, ' avg', avg(r => r.wave).toFixed(1), ' fight s/wave', avg(r => (r.time - r.calmAll) / r.wave).toFixed(0), ' calm s/wave', avg(r => r.calmAll / r.wave).toFixed(0), ' people lost', avg(r => r.fallen).toFixed(1), ' pits', (avg(r => ((r.tally.dealt.spikes || 0) + (r.tally.dealt.lava || 0)) / Object.values(r.tally.dealt).reduce((a, b) => a + b, 1)) * 100).toFixed(0) + '%',' spent on building', (avg(r => r.spentBuild) ).toFixed(0), ' last hits by', JSON.stringify(runs.reduce((o, r) => { o[r.killer] = (o[r.killer] || 0) + 1; return o; }, {})));
 } else for (let p = 0; p < PLAYERS; p++) {
   const meta = new Meta(); let t = 0, n = 0, lastPrint = -1;
+  if (process.env.FROM) { // start as someone who has just opened this tier: FROM=3 SHOP=60
+    const f = +process.env.FROM; for (let k = 1; k < f; k++) { const got = meta.reach(k, D.tierWave(k)); void got; } meta.d.tier = f;
+    for (const id of ['damage', 'masonry', 'health', 'grit', 'speed', 'regen', 'manaKill', 'manaWave', 'crit', 'goldKill']) meta.d.shop[id] = Math.min(D.STATS[id].max, Math.round(+process.env.SHOP * (['damage', 'masonry', 'health'].includes(id) ? 1 : 0.6)));
+    meta.d.shop.folk = 6; meta.d.shop.land = 2; spend(meta);
+  }
   console.log(`\nplayer ${p + 1}   (hours are at ×1 speed; ×2 halves them)`);
-  while (t < HOURS * 3600) {
+  while (t < HOURS * 3600 && Date.now() < LIMIT) {
     const run = battle(meta); n++; t += run.time;
     const g = run.earn.gold; meta.d.gold += g; meta.d.gems += run.earn.gems; meta.d.runes += run.earn.runes;
     const got = meta.reach(run.tier, run.wave);
