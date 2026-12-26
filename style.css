@@ -126,3 +126,8 @@ body{position:fixed;inset:0;width:100%}
 .sets { display:grid; gap:6px; } .set { display:flex; justify-content:space-between; align-items:center; padding:13px 14px; border-radius:8px; background:var(--card); border:1px solid var(--edge); font-size:15px; } .set b { color:var(--dim); } .set b.on { color:var(--green); }
 @media (prefers-reduced-motion:reduce) { #coach .ring { animation:none; } }
 .toast.slow:has(> img) { display:flex; align-items:center; gap:10px; text-align:left; } .toast > img { width:44px; height:44px; object-fit:contain; image-rendering:pixelated; flex:none; }
+
+.deed .meter { height:5px; margin:6px 0 3px; } .deed .btn { padding:8px 10px; font-size:13px; line-height:1.5; } .deed.ready { outline:2px solid var(--gold,#f2c14e); outline-offset:-2px; } .deed .pay { font-size:13px; color:var(--dim); display:grid; gap:4px; } .deed .ok { color:#8fd18a; font-size:18px; }
+.pips { display:inline-flex; gap:4px; margin-left:6px; } .pips i { width:8px; height:8px; transform:rotate(45deg); background:#0006; border:1px solid #8b80a8; } .pips i.on { background:#f2c14e; border-color:#f2c14e; }
+.daily { display:grid; grid-template-columns:40px 1fr auto; gap:10px; align-items:center; width:100%; margin-top:8px; padding:8px 14px 8px 10px; text-align:left; border-radius:8px; background:#2b2145; border:1px solid #7a5cb8; } .daily img { width:40px; height:36px; object-fit:contain; } .daily small { display:block; color:var(--dim); } .daily b { font-size:16px; } .daily .pips i { width:10px; height:10px; }
+.deed .cur img { width:16px; height:16px; }

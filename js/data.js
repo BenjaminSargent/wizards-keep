@@ -1,7 +1,7 @@
 // All tunable game numbers live here. No drawing, no saving.
 export const SAVE_EVERY = 3; // seconds between saves during a siege
-export const VERSION = '1.35'; // shown in the game; tools/publish.sh raises it
-export const RELEASE = 35; // counts every update ever: cloud saves and file addresses compare this one
+export const VERSION = '1.36'; // shown in the game; tools/publish.sh raises it
+export const RELEASE = 36; // counts every update ever: cloud saves and file addresses compare this one
 
 // The world is a set of rings around the wizard's tower at (0, 0). Each ring is cut into slots about CS wide.
 // Slot 0 of a ring points north and they run clockwise. Cell 0 is the castle itself; buildable rings start at 2.
@@ -362,3 +362,34 @@ export const MILESTONES = (() => {
 export const STARTERS = ['ballista', ...new Set(Object.values(STATS).map(S => S.lock).filter(l => l?.startsWith('up-')))];
 // Where something is unlocked, in words.
 export const lockText = l => { const m = MILESTONES.find(m => m.unlock === l || m.also === l); return !m ? '' : m.also === l ? `open ${m.name}` : `Tier ${m.t}, wave ${m.w}`; };
+
+// --- goals ----------------------------------------------------------------------------
+// Achievements: each has several steps; a step pays once, when you collect it.
+export const DEED_PAY = [{ gems: 5 }, { gems: 10, runes: 1 }, { gems: 20, runes: 2 }, { gems: 35, runes: 4 }, { gems: 60, runes: 8 }];
+export const DEEDS = {
+  slayer: { name: 'Goblin Bane', img: 'goblin', say: n => `Slay ${n} enemies`, at: [100, 1000, 10000, 50000, 250000] },
+  boss: { name: 'Kingbreaker', img: 'boss', say: n => `Defeat ${n} boss${n === '1' ? '' : 'es'}`, at: [1, 10, 50, 200, 1000] },
+  waves: { name: 'Unbroken', img: 'keep', say: n => `Beat ${n} waves`, at: [25, 250, 1000, 5000, 20000] },
+  tiers: { name: 'Into the Fire', img: 'orc', say: n => `Open Tier ${n}`, at: [2, 3, 5, 7, 10] },
+  caster: { name: 'Spellslinger', img: 'fireball', say: n => `Cast ${n} specials`, at: [10, 100, 1000, 5000, 20000] },
+  shepherd: { name: 'Shepherd', img: 'gatherer', say: n => `Reach wave ${n} without losing anyone`, at: [10, 20, 30, 45, 60] },
+  supplies: { name: 'Full Stores', img: 'sack', say: n => `Carry home ${n} supplies`, at: [500, 10000, 100000, 1e6, 1e7] },
+  smith: { name: 'Master Smith', img: 'builder', say: n => `Own ${n} Workshop levels`, at: [10, 100, 400, 1000, 2000] },
+  evolver: { name: 'Greater Works', img: 'tempest', say: n => `Evolve ${n} building${n === '1' ? '' : 's'}`, at: [1, 10, 50, 200, 1000] },
+  cards: { name: 'Collector', img: 'phoenix', say: n => `Own ${n} different cards`, at: [3, 6, 9, 12] },
+  dragon: { name: 'Dragonslayer', img: 'drake', say: n => `Defeat ${n} dragon${n === '1' ? '' : 's'}`, at: [1, 10, 50] },
+  daily: { name: 'Every Morning', img: 'bowman', say: n => `Win every reward in ${n} daily siege${n === '1' ? '' : 's'}`, at: [1, 7, 30, 100, 365] },
+};
+// The daily siege: one twist a day, the same for everybody, at the highest tier you can handle.
+export const TWISTS = {
+  flood: { name: 'Goblin Flood', img: 'goblin', say: 'Twice as many enemies, each with little more than half the health.', count: 2, hp: 0.6, dmg: 0.6 },
+  kings: { name: 'Night of Kings', img: 'boss', say: 'A boss leads every fifth wave.', kings: 5 },
+  storm: { name: 'Arcane Storm', img: 'vortex', say: 'Your specials recharge more than twice as fast, but your bolts are weaker.', cd: 0.4, damage: 0.65 },
+  march: { name: 'Forced March', img: 'wolf', say: 'Enemies move much faster, and drop half again as many supplies.', spd: 1.4, mana: 1.5 },
+  giants: { name: 'Giants Walk', img: 'troll', say: 'Half as many enemies, each more than twice as tough.', count: 0.5, hp: 2.2, dmg: 1.6 },
+  fog: { name: 'Thick Fog', img: 'wraith', say: 'Your wizard cannot see as far, but hits half again as hard.', range: 0.75, damage: 1.5 },
+  stores: { name: 'Last Stores', img: 'sack', say: 'Start with 220 supplies, but enemies drop far fewer.', start: 220, mana: 0.55 },
+};
+export const DAILY = [{ w: 10, gems: 10 }, { w: 20, gems: 15, runes: 1 }, { w: 30, gems: 25, runes: 2 }], DAILY_AFTER = 20;
+export const today = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+export const twistOf = day => { const k = Object.keys(TWISTS), n = Math.round(Date.parse(day + 'T00:00:00Z') / 864e5); return k[(n % 7 + 2 * Math.floor(n / 7)) % k.length]; };

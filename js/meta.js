@@ -1,7 +1,7 @@
 // Everything that lasts between runs: gold, gems, runes, and what they bought.
 import * as D from './data.js';
 
-export const fresh = () => ({ v: 6, vet: false, hints: {}, hintsOff: false, fresh: [], gold: 0, gems: 0, runes: 0, shop: {}, towers: {}, cards: {}, equip: [], cardSlots: 1, weapons: {}, best: {}, claimed: [], plan: [], last: [], auto: true, autoWall: true, autoHorn: false, autoCast: false, autoRecruit: false, jobs: { builder: 1, bowman: 1, gatherer: 1 }, tier: 1, runs: 0, kills: 0, speed: 1, fast: 0, mute: false, snap: null });
+export const fresh = () => ({ v: 6, vet: false, hints: {}, hintsOff: false, fresh: [], gold: 0, gems: 0, runes: 0, shop: {}, towers: {}, cards: {}, equip: [], cardSlots: 1, weapons: {}, best: {}, claimed: [], plan: [], last: [], auto: true, autoWall: true, autoHorn: false, autoCast: false, autoRecruit: false, jobs: { builder: 1, bowman: 1, gatherer: 1 }, tier: 1, runs: 0, kills: 0, speed: 1, fast: 0, mute: false, snap: null, tot: {}, deeds: {}, day: null });
 
 export class Meta {
   constructor(data) {
@@ -51,10 +51,10 @@ export class Meta {
   permits() { return 2 + D.MILESTONES.filter(m => m.unlock === 'slot' && this.d.claimed.includes(m.id)).length; }
   maxTier() { let t = 1; const u = this.unlocks(); while (u.has('tier' + (t + 1))) t++; return t; }
 
-  config(snap) {
+  config(snap, daily) {
     const d = this.d;
-    return { tier: snap ? snap.tier : d.tier, shop: { ...d.shop }, unlocks: this.unlocks(), towers: { ...d.towers, ...Object.fromEntries(D.WALLS.map(k => [k, d.towers.palisade || 0])) }, permits: this.permits(), plan: d.plan, auto: d.auto, autoHorn: d.autoHorn, autoCast: d.autoCast, autoWall: d.autoWall, autoRecruit: d.autoRecruit, jobs: { ...d.jobs },
-      cards: Object.fromEntries(d.equip.map(id => [id, D.cardLevel(d.cards[id])])), weapons: this.specials(), snap };
+    return { tier: snap ? snap.tier : daily ? d.day.tier : d.tier, shop: { ...d.shop }, unlocks: this.unlocks(), towers: { ...d.towers, ...Object.fromEntries(D.WALLS.map(k => [k, d.towers.palisade || 0])) }, permits: this.permits(), plan: d.plan, auto: d.auto, autoHorn: d.autoHorn, autoCast: d.autoCast, autoWall: d.autoWall, autoRecruit: d.autoRecruit, jobs: { ...d.jobs },
+      twist: daily ? d.day.twist : null, cards: Object.fromEntries(d.equip.map(id => [id, D.cardLevel(d.cards[id])])), weapons: this.specials(), snap };
   }
 
   // Record the wave reached; hands out any milestones and returns them.
@@ -62,6 +62,28 @@ export class Meta {
     const d = this.d; if (wave > (d.best[tier] || 0)) d.best[tier] = wave;
     const got = D.MILESTONES.filter(m => m.t === tier && m.w <= wave && !d.claimed.includes(m.id));
     for (const m of got) { d.claimed.push(m.id); d.gems += m.gems || 0; d.runes += m.runes || 0; }
+    return got;
+  }
+
+  // --- goals ---
+  count(id) { // how far along an achievement is
+    const d = this.d, t = d.tot, under = (d.snap?.kills || 0) + (d.day?.snap?.kills || 0);
+    return { slayer: d.kills + under, boss: t.boss || 0, dragon: t.dragon || 0, waves: Math.max(t.waves || 0, Object.values(d.best).reduce((a, b) => a + b, 0)), tiers: this.maxTier(), caster: t.casts || 0, shepherd: t.safe || 0, supplies: Math.floor(t.supplies || 0),
+      smith: Object.values(d.shop).reduce((a, b) => a + b, 0) + Object.values(d.towers).reduce((a, b) => a + b, 0), evolver: t.evolved || 0, cards: Object.values(d.cards).filter(Boolean).length, daily: t.daily || 0 }[id];
+  }
+  deedReady(id) { const D1 = D.DEEDS[id], l = this.d.deeds[id] || 0; return l < D1.at.length && this.count(id) >= D1.at[l]; }
+  collect(id) { if (!this.deedReady(id)) return null; const l = this.d.deeds[id] || 0, p = D.DEED_PAY[l]; this.d.deeds[id] = l + 1; this.d.gems += p.gems || 0; this.d.runes += p.runes || 0; return p; }
+  addUp(now, was) { // add what happened since the last save to the lifetime totals
+    const t = this.d.tot; for (const k of ['boss', 'dragon', 'waves', 'casts', 'supplies', 'evolved']) t[k] = (t[k] || 0) + Math.max(0, now[k] - was[k]);
+    t.safe = Math.max(t.safe || 0, now.safe);
+  }
+  daily(day = D.today()) { // today's siege; a new day brings a new one
+    const d = this.d; if (d.day?.on !== day) { let t = this.maxTier(); while (t > 1 && (d.best[t] || 0) < 15) t--; d.day = { on: day, twist: D.twistOf(day), tier: t, best: 0, got: 0, snap: null }; }
+    return d.day;
+  }
+  reachDaily(wave) { // hands out the day's rewards
+    const y = this.d.day, got = []; y.best = Math.max(y.best, wave);
+    while (y.got < D.DAILY.length && wave >= D.DAILY[y.got].w) { const p = D.DAILY[y.got++]; this.d.gems += p.gems || 0; this.d.runes += p.runes || 0; got.push(p); if (y.got === D.DAILY.length) this.d.tot.daily = (this.d.tot.daily || 0) + 1; }
     return got;
   }
 

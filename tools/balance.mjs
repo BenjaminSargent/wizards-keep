@@ -43,7 +43,7 @@ function plan(meta, wave = 1) {
 const WANT = { damage: 3, speed: 2, crit: 1, critMult: 0.9, range: 0.7, multi: 1.2, bounce: 1, health: 1.8, masonry: LAYOUT_M, drill: 1, folk: 6, grit: 1.2, land: LAYOUT === 'far' ? 12 : 0.4, regen: 1.6, armor: 1.4, thorns: 0.7, steal: 0.5, manaKill: 1.6, manaWave: 1.2, goldKill: 1.2, interest: 0.4 };
 if (process.env.NOGRIT) delete WANT.grit; // never raise Villager Health
 function battle(meta, cap = 400) {
-  const run = new Run({ ...meta.config(), plan: plan(meta), quiet: true, autoHorn: true, autoCast: !process.env.NOCAST }); run.horn(); let pw = 1;
+  const run = new Run({ ...meta.config(), twist: process.env.TWIST, plan: plan(meta), quiet: true, autoHorn: true, autoCast: !process.env.NOCAST }); run.horn(); let pw = 1;
   if (process.env.ORDERS === 'careful') run.inside.gatherer = true; if (process.env.ORDERS === 'hide') for (const k in run.inside) run.inside[k] = true;
   let think = 0; const share = (process.env.CREW || 'builder,bowman,gatherer,apprentice,guard,healer,bowman,apprentice,bomber,builder,guard,gatherer,bowman,apprentice,bomber').split(',').filter(k => run.hasJob(k));
   while (!run.over && run.wave < cap) {

@@ -31,7 +31,7 @@ const cloud = new Cloud(() => JSON.stringify(meta.d)); cloud.tidied(localStorage
 function retire() { stale = true; paused = true; modal('<h2>Open somewhere else</h2><p>The game was opened in another tab, and your newest progress is there.</p><button class="btn gold big" data-act="reload">Play here instead</button>'); }
 setMuted(meta.d.mute);
 
-let run = null, banked = null, paused = false, page = 'siege', shopTab = 'attack', msTier = 0, tab = 'build', bulk = 1, view, acc = 0, lastT = 0, uiT = 0, erasing = false, cleared = null;
+let run = null, banked = null, paused = false, page = 'siege', shopTab = 'attack', msTier = 0, tab = 'build', goalTab = 'waves', bulk = 1, view, acc = 0, lastT = 0, uiT = 0, erasing = false, cleared = null;
 
 const cur = (k, v) => `<span class="cur"><img src="assets/${k}.png" alt="${{ gold: 'Gold', gem: 'Gems', rune: 'Runes', supply: 'Supplies' }[k]}">${v}</span>`;
 const reward = m => [m.name && `<b>${m.name}</b>`, m.also && `<b class="head">${m.alsoName}</b>`, m.gems && cur('gem', m.gems), m.runes && cur('rune', m.runes)].filter(Boolean).join(' ');
@@ -87,7 +87,7 @@ const pages = {
     return `<div class="hero"><canvas id="scene" aria-label="Your tower in Tier ${t}"></canvas><h1>Wizard's Keep</h1></div>
     <div class="tier"><button class="btn" data-act="tier" data-v="-1" aria-label="Lower tier" ${t <= 1 ? 'disabled' : ''}>‹</button><div><strong>Tier ${t}</strong><small>Best wave ${best || '–'} · Gold ×${D.tierGold(t)}</small></div><button class="btn" data-act="tier" data-v="1" aria-label="Higher tier" ${t >= meta.maxTier() ? 'disabled' : ''}>›</button></div>
     ${s ? `<button class="btn gold big" data-act="resume">Continue siege · wave ${s.wave}</button><div style="height:8px"></div><button class="btn big" data-act="start">Start a new siege</button>` : `<button class="btn gold big" data-act="start">Defend the castle</button>`}
-    ${meta.past(10) ? `<button class="btn big" style="margin-top:8px;font-size:15px" data-act="plan">Plan your defenses${d.plan.length ? ` · ${d.plan.length} piece${d.plan.length > 1 ? 's' : ''}` : ''}</button>` : ''}
+    ${meta.past(D.DAILY_AFTER) ? dailyBtn() : ''}${meta.past(10) ? `<button class="btn big" style="margin-top:8px;font-size:15px" data-act="plan">Plan your defenses${d.plan.length ? ` · ${d.plan.length} piece${d.plan.length > 1 ? 's' : ''}` : ''}</button>` : ''}
     ${next ? `<div style="margin-top:14px"><small>Next reward at wave ${next.w}: ${reward(next)}</small><div class="meter"><i style="width:${Math.min(100, best / next.w * 100)}%"></i></div></div>` : ''}
     ${t === meta.maxTier() && t < D.TIERS ? `<p style="margin-top:10px">Reach wave ${D.tierWave(t)} here to open Tier ${t + 1}${D.keepFor(t + 1) !== D.keepFor(t) ? ', where your wizard and tower grow mightier' : ''}.</p>` : ''}${cloud.on || meta.past(10) ? `<button class="btn" style="margin:16px auto 0;display:block;font-size:13.5px" data-act="cloud">Cloud save: ${cloudState()}</button>` : ''}${offline.fresh ? `<button class="btn gold" style="margin:16px auto 0;display:block" data-act="update">A new version is ready: load it</button>` : ''}<p class="ver">Version ${D.VERSION}</p>`;
   },
@@ -123,10 +123,29 @@ const pages = {
   },
   rewards() {
     const d = meta.d, t = msTier || d.tier;
-    return `<h2>Rewards</h2><p>Collected the moment you reach the wave.</p><div class="tier"><button class="btn" data-act="msTier" data-v="-1" aria-label="Lower tier" ${t <= 1 ? 'disabled' : ''}>‹</button><strong>Tier ${t}</strong><button class="btn" data-act="msTier" data-v="1" aria-label="Higher tier" ${t >= D.TIERS ? 'disabled' : ''}>›</button></div>` +
+    const seg = meta.past(5) ? `<div class="seg"><button data-act="goals" data-v="waves" class="${goalTab === 'waves' ? 'on' : ''}">Waves</button><button data-act="goals" data-v="deeds" class="${goalTab === 'deeds' ? 'on' : ''}">Achievements</button></div>` : '';
+    if (goalTab === 'deeds' && seg) return `<h2>Rewards</h2>${seg}` + Object.keys(D.DEEDS).filter(deedOpen).sort((a, b) => meta.deedReady(b) - meta.deedReady(a)).map(deedRow).join('');
+    return `<h2>Rewards</h2>${seg}<p>Collected the moment you reach the wave.</p><div class="tier"><button class="btn" data-act="msTier" data-v="-1" aria-label="Lower tier" ${t <= 1 ? 'disabled' : ''}>‹</button><strong>Tier ${t}</strong><button class="btn" data-act="msTier" data-v="1" aria-label="Higher tier" ${t >= D.TIERS ? 'disabled' : ''}>›</button></div>` +
       D.MILESTONES.filter(m => m.t === t).map(m => `<div class="ms ${d.claimed.includes(m.id) ? 'got' : ''}" ${m.info ? `data-info="${m.info}" data-act="info" data-v="${m.info}"` : ''}><small>Wave ${m.w}</small><span>${reward(m)}</span><span>${d.claimed.includes(m.id) ? '✓' : ''}</span></div>`).join('');
   },
 };
+// Goals from later in the game stay out of sight until they can be met.
+const deedOpen = id => ({ evolver: 3, dragon: 7 }[id] || 1) <= meta.maxTier() && (id !== 'daily' || meta.past(D.DAILY_AFTER));
+const whole = n => n < 1e6 ? Math.floor(n).toLocaleString('en-US') : fmt(n);
+function deedRow(id) {
+  const A = D.DEEDS[id], l = meta.d.deeds[id] || 0, n = meta.count(id), all = l >= A.at.length, goal = A.at[Math.min(l, A.at.length - 1)], ready = meta.deedReady(id);
+  return `<div class="item deed ${ready ? 'ready' : ''}"><img src="assets/${A.img}.png" alt=""><div><b>${A.name}</b> <span class="pips" aria-label="${l} of ${A.at.length} steps">${A.at.map((_, i) => `<i class="${i < l ? 'on' : ''}"></i>`).join('')}</span><p>${A.say(whole(goal))}</p><div class="meter"><i style="width:${Math.min(100, n / goal * 100)}%"></i></div><small>${all ? 'Complete' : `${whole(Math.min(n, goal))} of ${whole(goal)}`}</small></div>${all ? '<b class="ok">✓</b>' : ready ? `<button class="btn gold" data-act="collect" data-v="${id}">Collect<br>${reward(D.DEED_PAY[l])}</button>` : `<span class="pay">${reward(D.DEED_PAY[l])}</span>`}</div>`;
+}
+function dailyBtn() {
+  const y = meta.daily(), T = D.TWISTS[y.twist];
+  return `<button class="daily" data-act="daily"><img src="assets/${T.img}.png" alt=""><span><small>Daily siege</small><b>${T.name}</b></span><span class="pips">${D.DAILY.map((_, i) => `<i class="${i < y.got ? 'on' : ''}"></i>`).join('')}</span></button>`;
+}
+function dailyCard() {
+  const y = meta.daily(), T = D.TWISTS[y.twist], end = new Date(); end.setHours(24, 0, 0, 0); const h = Math.ceil((end - Date.now()) / 36e5);
+  modal(`<h2>${T.name}</h2><div class="felled"><img src="assets/${T.img}.png" alt=""><span>${T.say}</span></div><p>Today's siege is fought in Tier ${y.tier}. Your upgrades, cards and plan come with you, and the gold is yours to keep. Try as often as you like: a new one comes in ${h > 1 ? h + ' hours' : 'less than an hour'}.</p>
+    ${D.DAILY.map((p, i) => `<div class="ms ${i < y.got ? 'got' : ''}"><small>Wave ${p.w}</small><span>${reward(p)}</span><span>${i < y.got ? '✓' : ''}</span></div>`).join('')}${y.best ? `<p><small>Best today: wave ${y.best}</small></p>` : ''}
+    ${y.snap ? `<button class="btn gold big" data-act="dailyOn">Continue · wave ${y.snap.wave}</button><button class="btn" data-act="dailyGo">Start it again</button>` : '<button class="btn gold big" data-act="dailyGo">Begin</button>'}<button class="btn" data-act="close">Not now</button>`);
+}
 function cardHtml(id, C) {
   const n = meta.d.cards[id] || 0, l = D.cardLevel(n), need = D.CARD_COPIES[l];
   if (!n) return `<div class="card unk r${C.rar}"><img src="assets/${C.img}.png" alt="" style="filter:brightness(0)"><b>???</b><small>${D.RARITY[C.rar]}</small></div>`;
@@ -135,7 +154,7 @@ function cardHtml(id, C) {
 function home() {
   const d = meta.d;
   paint($('#purse'), cur('gold', fmt(Math.floor(d.gold))) + cur('gem', d.gems) + cur('rune', d.runes) + `<span class="sp"></span><button class="sq" data-act="settings" aria-label="Settings"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="5.5" stroke-width="3.5"/><circle cx="12" cy="12" r="9" stroke-width="3.5" stroke-dasharray="3.53 3.54"/></svg></button>`);
-  const dots = { shop: Object.keys(D.STATS).some(id => (!D.STATS[id].lock || meta.unlocks().has(D.STATS[id].lock)) && (d.shop[id] || 0) < D.STATS[id].max && d.gold >= meta.shopCost(id)), cards: d.gems >= D.CARD_COST, arcana: Object.entries(meta.specials()).some(([id, o]) => Object.keys(D.WEAPONS[id].tracks).some(k => (o[k] || 0) < D.WEAPON_MAX && d.runes >= D.weaponCost(o[k] || 0))) };
+  const dots = { rewards: Object.keys(D.DEEDS).some(id => meta.deedReady(id)), shop: Object.keys(D.STATS).some(id => (!D.STATS[id].lock || meta.unlocks().has(D.STATS[id].lock)) && (d.shop[id] || 0) < D.STATS[id].max && d.gold >= meta.shopCost(id)), cards: d.gems >= D.CARD_COST, arcana: Object.entries(meta.specials()).some(([id, o]) => Object.keys(D.WEAPONS[id].tracks).some(k => (o[k] || 0) < D.WEAPON_MAX && d.runes >= D.weaponCost(o[k] || 0))) };
   paint($('#nav'), Object.entries(PAGES).map(([k, [n, i]]) => `<button data-act="page" data-v="${k}" class="${page === k ? 'on' : ''} ${shut[k]?.() ? 'shut' : dots[k] ? 'dot' : ''}"><img src="assets/${i}.png" alt="">${n}</button>`).join(''));
   paint($('#page'), pages[page]());
 }
@@ -146,7 +165,7 @@ const homeBtn = '<button class="sq" data-act="goHome" aria-label="Save and go to
 function hud() {
   if (run.planner) return planHud();
   const d = meta.d, left = run.enemies.length + run.pending.length;
-  paint($('#hud'), `${homeBtn}<div class="wv">Wave ${run.wave}<br><small>Tier ${run.tier} · ${run.calm ? 'building' : left + ' left'}</small></div>${cur('supply', fmt(run.mana))}${cur('gold', fmt(Math.floor(run.earn.gold)))}<span class="sp"></span><button class="sq" data-act="speed">×${d.speed}</button><button class="sq" data-act="pause" aria-label="Pause">❚❚</button>`);
+  paint($('#hud'), `${homeBtn}<div class="wv">Wave ${run.wave}<br><small>${run.daily ? 'Daily' : `Tier ${run.tier}`} · ${run.calm ? 'building' : left + ' left'}</small></div>${cur('supply', fmt(run.mana))}${cur('gold', fmt(Math.floor(run.earn.gold)))}<span class="sp"></span><button class="sq" data-act="speed">×${d.speed}</button><button class="sq" data-act="pause" aria-label="Pause">❚❚</button>`);
   $('#hp i').style.transform = `scaleX(${Math.max(0, run.hp / run.S.health)})`;
   const ph = run.card('phoenix'); paint($('#hp b'), ph ? `<em data-info="phoenix" class="${run.usedPhoenix ? 'burning' : ''}" aria-label="Phoenix ${run.usedPhoenix ? 'burning' : 'ready'}">${run.usedPhoenix ? `<u>+${Math.round(run.fervor() * 100)}%</u>` : ''}<img src="assets/phoenix.png" alt=""></em>` : ''); $('#hp').classList.toggle('reborn', run.rebornT > 0);
   $('#hp span').textContent = run.rebornT > 0 ? `Reborn! Safe for ${Math.ceil(run.rebornT)}s` : `Castle ${fmt(Math.min(run.S.health, Math.ceil(Math.max(0, run.hp))))} / ${fmt(run.S.health)}`;
@@ -279,9 +298,16 @@ function easeOff(best) {
   if (run.eased || run.wave <= best) return; run.eased = true;
   if (meta.d.speed > D.EASE_TO) { meta.d.fast = meta.d.speed; meta.d.speed = D.EASE_TO; toast(`<b>Wave ${run.wave} is new to you.</b> Slowed to ×${D.EASE_TO}.`); }
 }
-function begin(snap) {
-  if (!snap) { if (meta.d.snap) meta.d.last = meta.d.snap.plan; meta.d.snap = null; meta.d.runs++; if (meta.d.fast) { meta.d.speed = meta.d.fast; meta.d.fast = 0; } } // back to the grinding speed
-  run = new Run(meta.config(snap)); banked = { ...run.earn }; paused = erasing = false; view.fx = []; run.eased = !!snap && !!meta.d.fast; view.sel = -1; view.placing = view.aiming = null; tab = 'build'; view.showGrid = true; view.user = { z: 1, x: 0, y: 0 };
+// What the achievements count, read from the siege so far.
+const sums = r => { const n = k => r.tally.slain[k] || 0; return { boss: Object.keys(D.ENEMIES).filter(k => D.ENEMIES[k].boss).reduce((a, k) => a + n(k), 0), dragon: n('dragon'), waves: r.wave - 1, casts: r.tally.casts || 0, supplies: r.tally.supplies, evolved: r.tally.evolved || 0, safe: r.lost + r.recruits + (r.tally.back || 0) ? 0 : r.wave }; };
+let counted = null, waiting = new Set();
+function beginDaily(snap) {
+  if (!snap) { meta.d.runs++; meta.d.day.snap = null; }
+  begin(snap, true); if (!snap) toast(`<img src="assets/${run.twist.img}.png"><span><b>${run.twist.name}</b><br>${run.twist.say}</span>`, true);
+}
+function begin(snap, daily) {
+  if (!snap && !daily) { meta.d.kills += meta.d.snap?.kills || 0; if (meta.d.snap) meta.d.last = meta.d.snap.plan; meta.d.snap = null; meta.d.runs++; if (meta.d.fast) { meta.d.speed = meta.d.fast; meta.d.fast = 0; } } // back to the grinding speed
+  run = new Run(meta.config(snap, daily)); run.daily = daily ? meta.d.day.on : null; counted = sums(run); waiting = new Set(Object.keys(D.DEEDS).filter(id => meta.deedReady(id))); banked = { ...run.earn }; paused = erasing = false; view.fx = []; run.eased = !!snap && !!meta.d.fast; view.sel = -1; view.placing = view.aiming = null; tab = 'build'; view.showGrid = true; view.user = { z: 1, x: 0, y: 0 };
   $('#battle').classList.remove('planning'); $('#home').hidden = true; $('#battle').hidden = false; $('#banner').classList.remove('show'); closeModal(); layout(); easeOff(meta.d.best[run.tier] || 0); hud(); save();
   navigator.wakeLock?.request('screen').catch(() => {});
 }
@@ -290,14 +316,18 @@ function bank(ended) {
   const d = meta.d;
   d.gold += run.earn.gold - banked.gold; d.gems += run.earn.gems - banked.gems; d.runes += run.earn.runes - banked.runes; banked = { ...run.earn };
   if (ended) d.last = run.plan.map(p => ({ ...p })); d.jobs = Object.fromEntries(Object.keys(run.jobs).map(k => [k, run.jobs[k] + run.fell[k]])); d.auto = run.auto;
-  const got = meta.reach(run.tier, run.wave);
+  const c = sums(run); meta.addUp(c, counted); counted = c;
+  if (run.daily) for (const p of meta.reachDaily(run.wave)) { toast(`<b>Daily siege, wave ${p.w}!</b> ${reward(p)}`); sound('loot'); }
+  const got = run.daily ? [] : meta.reach(run.tier, run.wave);
   if (got.length) {
     run.cfg.unlocks = meta.unlocks(); run.cfg.permits = meta.permits(); run.cfg.weapons = meta.specials(); run.recalc();
     for (const m of got) { meta.d.fresh.push(...[m.unlock, m.also].filter(Boolean)); toast(`Wave ${m.w}! ${reward(m)}${m.why && !meta.d.vet ? `<br><small>${m.why}</small>` : ''}`, !!m.why); } sound('loot');
     const up = got.find(m => m.unlock?.startsWith('tier')); if (up && !ended) tierOpen(+up.unlock.slice(4));
   }
   if (ended) d.kills += run.kills;
-  d.snap = ended ? null : run.snapshot(); savedAt = performance.now(); save(); if (ended) sync(); return got;
+  const snap = ended ? null : run.snapshot(); if (run.daily) d.day.snap = snap; else d.snap = snap;
+  for (const id in D.DEEDS) if (!waiting.has(id) && meta.deedReady(id)) { waiting.add(id); toast(`<img src="assets/${D.DEEDS[id].img}.png"><span><b>Achievement: ${D.DEEDS[id].name}</b><br>Collect it under Rewards.</span>`, true); }
+  savedAt = performance.now(); save(); if (ended) sync(); return got;
 }
 function tierOpen(t) {
   paused = true; modal(`<h2>Tier ${t} is open!</h2><div class="felled"><img src="${portrait(D.keepFor(t).img)}" alt=""><span>${t === 2 ? 'You know how to hold a siege. Now the real war begins.' : 'A harder war awaits.'}</span></div>
@@ -313,12 +343,12 @@ function shares(o, name, n) {
 const recap = (title, rows) => rows.length ? `<section><h3>${title}</h3><dl>${rows.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl></section>` : '';
 function finish() {
   if (endShown) return; endShown = true;
-  const before = meta.d.best[run.tier] || 0; bank(true);
-  const r = run.wave > before || run.wave === meta.d.best[run.tier];
-  const early = !meta.d.vet && meta.d.runs <= 3, nx = D.MILESTONES.find(m => m.t === run.tier && !meta.d.claimed.includes(m.id));
+  const before = (run.daily ? meta.d.day.best : meta.d.best[run.tier]) || 0; bank(true); const top = run.daily ? meta.d.day.best : meta.d.best[run.tier];
+  const r = run.wave > before || run.wave === top;
+  const early = !meta.d.vet && meta.d.runs <= 3, nx = run.daily ? D.DAILY[meta.d.day.got] : D.MILESTONES.find(m => m.t === run.tier && !meta.d.claimed.includes(m.id));
   const fell = run.hp <= 0 && D.ENEMIES[run.killer], T = run.tally, an = n => (/^[AEIOU]/.test(n) ? 'an ' : 'a ') + n;
   modal(`<h2>${run.hp <= 0 ? 'The tower has fallen' : 'You retreat'}</h2>${fell ? `<div class="felled"><img src="assets/${fell.img}.png" alt=""><span>The final blow came from <b>${an(fell.name)}</b></span></div>` : ''}
-    <div>Tier ${run.tier}, wave ${run.wave}${r ? ' · best yet' : ` · best ${before}`}</div><div class="won">${cur('gold', '+' + fmt(Math.floor(run.earn.gold)))}${run.earn.gems ? cur('gem', '+' + run.earn.gems) : ''}${run.earn.runes ? cur('rune', '+' + run.earn.runes) : ''}</div>
+    <div>${run.daily ? `${run.twist.name}, ` : ''}Tier ${run.tier}, wave ${run.wave}${r ? ' · best yet' : ` · best ${before}`}</div><div class="won">${cur('gold', '+' + fmt(Math.floor(run.earn.gold)))}${run.earn.gems ? cur('gem', '+' + run.earn.gems) : ''}${run.earn.runes ? cur('rune', '+' + run.earn.runes) : ''}</div>
     ${early ? `<p>${fell ? 'Every tower falls in the end. ' : ''}Your gold is yours to keep: make your wizard stronger, then go farther.</p>` : ''}${nx ? `<p><small>Next reward at wave ${nx.w}: ${reward(nx)}</small></p>` : ''}
     ${recap(fell ? 'What brought it down (last wave)' : 'Damage to your tower', shares(fell ? T.last : T.tower, k => D.ENEMIES[k].name, 3))}
     ${run.card('phoenix') ? recap('Phoenix', !run.usedPhoenix ? [['Not needed', 'Still waiting']] : T.phoenix ? [['Brought your tower back', `Wave ${T.phoenix.wave}`], ['After a blow from', an(D.ENEMIES[T.phoenix.by].name)], ['Kept you going for', run.wave > T.phoenix.wave ? `${run.wave - T.phoenix.wave} more wave${run.wave - T.phoenix.wave > 1 ? 's' : ''}` : 'The same wave'], ['Extra damage it left you', `+${Math.round(run.fervor() * 100)}%`], ['Enemies slain since', fmt(run.kills - T.phoenix.kills)]] : [['Brought your tower back', 'Earlier this siege']]) : ''}
@@ -405,6 +435,8 @@ const act = {
   tier(v) { meta.d.tier = Math.max(1, Math.min(meta.maxTier(), meta.d.tier + +v)); msTier = 0; }, msTier(v) { msTier = Math.max(1, Math.min(D.TIERS, (msTier || meta.d.tier) + +v)); },
   mute() { meta.d.mute = !meta.d.mute; setMuted(meta.d.mute); },
   start() { if (meta.d.snap) modal(`<h2>Start over?</h2><p>Your siege at wave ${meta.d.snap.wave} will end. Gold earned so far is already yours.</p><button class="btn gold big" data-act="startNew">Start a new siege</button><button class="btn" data-act="close">Cancel</button>`); else begin(); },
+  daily() { if (page === 'siege' && !run) dailyCard(); }, dailyGo() { meta.daily(); beginDaily(); }, dailyOn() { const y = meta.daily(); beginDaily(y.snap); if (!run.calm) act.pause(); },
+  goals(v) { goalTab = v; $('#page').scrollTop = 0; }, collect(id) { const p = meta.collect(id); if (p) { toast(`${D.DEEDS[id].name}: ${reward(p)}`); sound('loot'); } },
   startNew() { begin(); }, resume() { begin(meta.d.snap); if (!run.calm) act.pause(); }, reload() { location.reload(); },
   buyShop(v) { many(bulk, () => meta.buyShop(v)); }, buyTower(v) { many(1, () => meta.buyTowerShop(v)); },
   draw() { const c = meta.drawCard(); if (!c) return; sound('loot'); const C = D.CARDS[c.id]; modal(`<h2>${c.isNew ? 'New card!' : c.leveled ? 'Level up!' : 'Another copy'}</h2>${cardHtml(c.id, C).replace(/data-act="equip"/, 'data-act="close"')}<button class="btn gold" data-act="close">Nice</button>`); },
@@ -440,7 +472,7 @@ const act = {
   first() { const b = run.grid[view.sel], v = !b.first; for (const o of run.grid) if (o) o.first = false; b.first = v; sound('buy'); }, remove() { run.remove(view.sel); view.sel = -1; cleared = null; keepPlan(); sound('crumble'); },
   speed() { meta.d.speed = meta.d.speed % D.MAX_SPEED + 1; meta.d.fast = 0; },
   pause() { paused = true; modal(`<h2>Paused</h2><button class="btn gold big" data-act="unpause">Keep fighting</button><button class="btn" data-act="goHome">Save and go home</button><button class="btn" data-act="mute">Sound on or off</button><button class="btn red" data-act="retreat">End the siege, keep the gold</button><p class="ver">Version ${D.VERSION}</p>`); },
-  unpause() { paused = false; closeModal(); }, retreat() { paused = false; run.over = true; finish(); }, home(v) { leave(v); }, again() { endShown = false; begin(); },
+  unpause() { paused = false; closeModal(); }, retreat() { paused = false; run.over = true; finish(); }, home(v) { leave(v); }, again() { endShown = false; if (run.daily) { meta.daily(); beginDaily(); } else begin(); },
   ...cloudActs, ...fitActs,
 };
 
@@ -532,7 +564,7 @@ function frame(t) {
       if (run.newWave) { const best = meta.d.best[run.tier] || 0; bank(false); easeOff(best); banner(`Wave ${run.wave - 1} beaten`); view.showGrid = tab === 'build'; }
     }
   }
-  if (run.fx.some(f => f.k === 'horn')) { banner(run.wave % 10 ? 'They are coming!' : D.ENEMIES[D.bossOf(run.tier)].name + '!'); meet(); }
+  if (run.fx.some(f => f.k === 'horn')) { banner(!run.pending.concat(run.enemies).some(e => D.ENEMIES[e.type].boss) ? 'They are coming!' : D.ENEMIES[D.bossOf(run.tier)].name + '!'); meet(); }
   view.absorb(run.fx, sound); run.fx.length = 0;
   view.draw(run, paused ? 0 : el);
   if (!paused && t - savedAt > D.SAVE_EVERY * 1000) keep();

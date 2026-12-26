@@ -21,9 +21,9 @@ export class Run {
     this.earn = { gold: 0, gems: 0, runes: 0 };
     this.enemies = []; this.shots = []; this.fx = []; this.timers = {}; this.rifts = []; this.goldenT = 0; this.fires = []; this.towers = [];
     this.atkT = 0; this.pending = []; this.newWave = false; this.drops = []; this.calm = true; this.calmT = 0; this.autoHorn = !!cfg.autoHorn; this.started = !!cfg.snap; this.folk = []; this.dirty = true;
-    this.tally = { dealt: {}, slain: {}, tower: {}, last: {}, ruined: 0, supplies: 0 }; // for the recap: damage by source, kills, and what hit the tower (whole siege, latest wave)
+    this.tally = { dealt: {}, slain: {}, tower: {}, last: {}, ruined: 0, supplies: 0, casts: 0, evolved: 0 }; // for the recap: damage by source, kills, and what hit the tower (whole siege, latest wave)
     const each = v => Object.fromEntries(Object.keys(D.JOBS).map(k => [k, v])); this.jobs = { ...each(0), ...cfg.jobs }; this.lost = 0; this.recruits = 0; this.fell = each(0); this.inside = each(false);
-    const s = cfg.snap;
+    const s = cfg.snap; this.twist = D.TWISTS[cfg.twist] || {}; if (this.twist.start) this.mana = this.twist.start; // the daily siege's twist
     if (s) {
       Object.assign(this, { wave: s.wave, mana: s.mana, kills: s.kills, usedPhoenix: s.usedPhoenix, auto: s.auto });
       Object.assign(this.lv, s.lv); Object.assign(this.earn, s.earn); Object.assign(this.jobs, s.jobs);
@@ -60,7 +60,7 @@ export class Run {
   emit(e) { if (!this.cfg.quiet) this.fx.push(e); }
   fervor() { const l = this.card('phoenix'); return l && this.usedPhoenix ? D.PHOENIX.might(l) : 0; } // what the phoenix leaves behind
   card(id) { const l = this.cfg.cards[id]; return l ? D.CARDS[id].v(l) : 0; }
-  weapon(id, track) { const w = this.cfg.weapons[id]; return w ? D.WEAPONS[id].tracks[track].val(w[track] || 0) : 0; }
+  weapon(id, track) { const w = this.cfg.weapons[id]; return w ? D.WEAPONS[id].tracks[track].val(w[track] || 0) * (track === 'cd' && this.twist.cd || 1) : 0; }
   level(id) { return Math.min(D.STATS[id].max, (this.cfg.shop[id] || 0) + this.lv[id]); }
   available(id) { const l = D.STATS[id].lock; return !l || this.cfg.unlocks.has(l); }
 
@@ -74,10 +74,11 @@ export class Run {
     S.crit += this.card('eye');
     S.range *= 1 + this.card('glass');
     S.multi += this.card('volley');
+    S.damage *= this.twist.damage || 1; S.range *= this.twist.range || 1;
     let shrine = 0;
     for (const b of this.grid) if (b?.type === 'shrine' && b.prog >= 1) shrine += D.shrineBonus(b.lvl, this.cfg.towers.shrine || 0) * (b.B.income || 1) * (1 + (b.boost || 0));
     this.towers = this.grid.filter(b => b?.B.kind === 'tower' && b.prog >= 1);
-    S.manaMult = S.manaKill * (1 + this.card('tome')) * (1 + shrine);
+    S.manaMult = (this.twist.mana || 1) * S.manaKill * (1 + this.card('tome')) * (1 + shrine);
     S.goldMult = S.goldKill * (1 + this.card('sack')) * (1 + shrine) * D.tierGold(this.tier);
     this.S = S;
     if (old && S.health > old) this.hp += S.health - old; // buying health also heals by the amount gained
@@ -158,7 +159,7 @@ export class Run {
   evolve(c) {
     const b = this.grid[c]; if (!this.canEvolve(b)) return false;
     this.mana -= D.evolveCost(b.type); Object.assign(b, { evo: true, B: D.EVOLVE[b.type], t: 0, tick: 0 }); this.recalc();
-    this.emit({ k: 'evolve', x: b.x, y: b.y, name: b.B.name }); return true;
+    this.emit({ k: 'evolve', x: b.x, y: b.y, name: b.B.name }); this.tally.evolved = (this.tally.evolved || 0) + 1; return true;
   }
   of(type) { return this.towers.filter(b => b.type === type); } // the finished ones
   bannerAt(p, f) { let v = 0; for (const b of this.towers) if (b.type === 'banner' && b !== p && dist(b, p) < b.B.range) v = Math.max(v, f(b.lvl, this.cfg.towers.banner || 0) * (1 + (b.boost || 0))); return v; } // two banners do not add up
@@ -450,7 +451,7 @@ export class Run {
     this.emit({ k: 'wave', w: this.wave });
   }
   queueWave() {
-    const w = this.wave, n = Math.ceil(D.waveCount(w) * D.soft(w, this.tier)), bursts = D.BURSTS;
+    const w = this.wave, n = Math.ceil(D.waveCount(w) * D.soft(w, this.tier) * (this.twist.count || 1)), bursts = D.BURSTS;
     this.pending = [];
     for (let i = 0; i < n; i++) {
       const r = Math.random();
@@ -464,16 +465,16 @@ export class Run {
     }
     if (w % 5 === 0 && w >= 5 && w % 10) this.pending.push({ type: 'troll', at: 2 });
     if (w >= 14 && w % 3 === 2) for (let i = 0; i < 1 + Math.floor(w / 40); i++) this.pending.push({ type: 'ram', at: 5 + i * 2 });
-    if (w % 10 === 0) this.pending.push({ type: D.bossOf(this.tier), at: 3 });
+    if (w % 10 === 0 || w % this.twist.kings === 0) this.pending.push({ type: D.bossOf(this.tier), at: 3 });
     for (const k of D.NEWCOMERS) if (this.tier === D.ENEMIES[k].t && w === D.ENEMIES[k].w && !this.pending.some(p => p.type === k)) this.pending.push({ type: k, at: 2 }); // the first one always turns up
     this.pending.sort((a, b) => a.at - b.at);
   }
 
   spawn(type, by) { // by: the boss who called it, or nobody
-    const E = D.ENEMIES[type], soft = D.soft(this.wave, this.tier), hp = E.hp * D.waveHp(this.wave) * D.tierHp(this.tier) * soft;
+    const E = D.ENEMIES[type], soft = D.soft(this.wave, this.tier), hp = E.hp * D.waveHp(this.wave) * D.tierHp(this.tier) * soft * (E.boss ? 1 : this.twist.hp || 1);
     const F = D.fronts(this.wave), f = F[E.boss ? 0 : Math.floor(Math.random() * F.length)], d = D.spawnDist(this.S.land), a = (Math.random() - 0.5) * 2 * Math.min(110 / d, 0.5), c = Math.cos(a) * d, l = Math.sin(a) * d;
     this.enemies.push({ type, E, x: f.x * c + f.y * l, y: f.y * c + f.x * l, ox: (Math.random() - 0.5) * 18, oy: (Math.random() - 0.5) * 14, hp, max: hp,
-      dmg: E.dmg * D.waveDmg(this.wave) * D.tierDmg(this.tier) * soft, t: 0.4, wave: this.wave, slow: 0, weak: 0, flash: 0, ph: Math.random() * 40, dir: 0 });
+      dmg: E.dmg * D.waveDmg(this.wave) * D.tierDmg(this.tier) * soft * (E.boss ? 1 : this.twist.dmg || 1), t: 0.4, wave: this.wave, slow: 0, weak: 0, flash: 0, ph: Math.random() * 40, dir: 0 });
     const e = this.enemies.at(-1); if (E.every) e.cool = E.every * 0.6; if (by) { const a = Math.random() * 6.3; e.x = by.x + Math.cos(a) * 26; e.y = by.y + Math.sin(a) * 22; const c = D.cellAt(e.x, e.y); if (c >= 0 && this.solid(c) && !E.ghost) { e.x = by.x; e.y = by.y; } e.called = true; }
     return e;
   }
@@ -747,7 +748,7 @@ export class Run {
       }
     }
     if (!foe) {
-      const dx = tx - e.x, dy = ty - e.y, d = Math.hypot(dx, dy) || 1, m = Math.min(d, E.spd * (1 - Math.min(0.75, e.slow)) * dt);
+      const dx = tx - e.x, dy = ty - e.y, d = Math.hypot(dx, dy) || 1, m = Math.min(d, E.spd * (this.twist.spd || 1) * (1 - Math.min(0.75, e.slow)) * dt);
       e.x += dx / d * m; e.y += dy / d * m; e.ph += m; if (d > 2) turn(e, dx, dy);
       e.busy = false; return;
     }
@@ -836,7 +837,7 @@ export class Run {
       const a = Math.random() * 6.3, d = i ? Math.sqrt(Math.random()) * 50 : 0;
       this.shots.push({ k: 'meteor', by: id, size: 36, ...this.tip(), tx: x + Math.cos(a) * d, ty: y + Math.sin(a) * d, t: -i * 0.22, dur: 0.85, r: 40, dmg: S.damage * w('power') });
     }
-    this.timers[id] = w('cd'); this.emit({ k: 'cast', id, x, y }); this.join(id, x, y); return true;
+    this.timers[id] = w('cd'); this.tally.casts = (this.tally.casts || 0) + 1; this.emit({ k: 'cast', id, x, y }); this.join(id, x, y); return true;
   }
   join(id, x, y) { // towers paired with this special take part
     const spots = [{ x, y }], w = k => this.weapon(id, k);
