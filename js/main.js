@@ -226,11 +226,12 @@ function fit() {
   if (document.activeElement?.tagName === 'INPUT') return; // the keyboard makes the page short too
   const z = sizes(); let by = null; try { by = localStorage.getItem(FIT); } catch { /* fine */ }
   raised = z.app && z.upright && z.gap > 0 && (by ? by === 'up' : newIcon);
-  const st = document.documentElement.style; st.setProperty('--top', raised ? '0px' : 'env(safe-area-inset-top)'); st.setProperty('--h', raised ? `${Math.min(z.high, z.tall - z.gap)}px` : '100dvh');
+  const st = document.documentElement.style; st.setProperty('--fade', navigator.standalone && z.upright ? '22px' : '0px'); // iOS blurs the first 28 points or so below the clock in home-screen apps: keep text out of it
+  st.setProperty('--top', raised ? '0px' : 'env(safe-area-inset-top)'); st.setProperty('--h', raised ? `${Math.min(z.high, z.tall - z.gap)}px` : '100dvh');
 }
 function layout() {
   fit(); if (!run) return; const a = $('#app'), H = a.clientHeight - parseFloat(getComputedStyle($('#battle')).paddingTop);
-  view.resize(a.clientWidth, Math.round(Math.min(H * 0.6, a.clientWidth * 0.97 + 60)) - $('#actions').offsetHeight); acc = 0; // a square map is plenty: the rest goes to the upgrades
+  view.resize(a.clientWidth, Math.round(Math.min(H * 0.6, a.clientWidth * (navigator.standalone ? 0.92 : 0.97) + 60)) - $('#actions').offsetHeight); acc = 0; // a square map is plenty: the rest goes to the upgrades
 }
 // The first time a siege goes past your best wave, drop to a speed you can react at. Once per siege; the button still works after.
 function easeOff(best) {
