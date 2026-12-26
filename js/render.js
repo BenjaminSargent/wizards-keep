@@ -99,6 +99,7 @@ export class View {
   }
   fit(run) { return Math.min(this.w, this.h) / ((run.S.land * 2 + 3.4) * D.CS); }
   clampUser(run) { const u = this.user, m = run.S.land * D.CS; u.z = Math.max(1, Math.min(4, u.z)); if (u.z < 1.02) u.x = u.y = 0; u.x = Math.max(-m, Math.min(m, u.x)); u.y = Math.max(-m, Math.min(m, u.y)); }
+  toScreen(p) { const b = this.cv.getBoundingClientRect(); return { x: (p.x - this.user.x) * this.s + this.w / 2 + b.left, y: (p.y - this.user.y + 12) * this.s + this.h / 2 + b.top }; }
   toWorld(ev) { const b = this.cv.getBoundingClientRect(); return { x: (ev.clientX - b.left - this.w / 2) / this.s + this.user.x, y: (ev.clientY - b.top - this.h / 2) / this.s + this.user.y - 12 }; }
 
   // The wizard himself, on the battlements: he turns to his target, a quick flick for a bolt, a grand sweep for a special.

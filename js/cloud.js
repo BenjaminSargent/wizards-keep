@@ -1,5 +1,5 @@
 // Cloud saves, shared between devices by a private code. The device's own save always comes first; this keeps a copy online. No DOM here.
-import { VERSION } from './data.js';
+import { RELEASE } from './data.js';
 
 const URL = 'https://orrrlulfgqysrwxqpzzp.supabase.co/rest/v1/rpc/', PUBLIC_KEY = 'sb_publishable_eeDfG0UzMEv-tHUZzTtBgA_mPHfySTB'; // made to be public: it can only call tools/supabase_saves.sql
 const KEY = 'wizards-keep-cloud', LETTERS = '23456789ABCDEFGHJKMNPQRSTUVWXYZ', LEN = 12;
@@ -32,7 +32,7 @@ export class Cloud {
     const L = this.link;
     const own = (L.tries || []).find(t => t[0] === r.data.sync);
     if (own) { Object.assign(L, { rev: r.rev, at: r.at, synced: own[1] }); this.keep(); return { state: 'same' }; }
-    return { state: r.data.ver > VERSION ? 'update' : this.dirty() ? 'conflict' : 'newer', remote: r };
+    return { state: r.data.ver > RELEASE ? 'update' : this.dirty() ? 'conflict' : 'newer', remote: r };
   }
   check() {
     return this.one(() => this.guard(async () => {
@@ -46,7 +46,7 @@ export class Cloud {
     const send = async again => {
       if (!this.dirty()) return { state: 'same' };
       const L = this.link, text = this.text(), sync = newCode(), sum = hash(text); L.tries = [...(L.tries || []), [sync, sum]].slice(-12); this.keep();
-      const r = await rpc('keep_save', { p_code: L.code, p_base: L.rev, p_data: { sync, ver: VERSION, save: JSON.parse(text) } }, keepalive && text.length < 55000); if (this.link !== L) return { state: 'off' };
+      const r = await rpc('keep_save', { p_code: L.code, p_base: L.rev, p_data: { sync, ver: RELEASE, save: JSON.parse(text) } }, keepalive && text.length < 55000); if (this.link !== L) return { state: 'off' };
       if (!r.ok) { const a = this.settle(r); return a.state === 'same' && again ? send(false) : a; } // it was our own earlier upload: now send what came after
       Object.assign(L, { rev: r.rev, at: r.at, synced: sum, tries: [] }); this.keep(); return { state: 'same' };
     };
@@ -56,7 +56,7 @@ export class Cloud {
     this.link = { code: newCode(), rev: 0, synced: '' }; const r = await this.push();
     if (r.state !== 'same') { this.link = null; this.keep(); return false; } return true;
   }
-  find(code) { return this.one(() => this.guard(async () => { const r = code.length === LEN && await rpc('keep_load', { p_code: code, p_known: 0 }); return r ? { state: r.data.ver > VERSION ? 'update' : 'found', remote: r } : { state: 'none' }; })); }
+  find(code) { return this.one(() => this.guard(async () => { const r = code.length === LEN && await rpc('keep_load', { p_code: code, p_known: 0 }); return r ? { state: r.data.ver > RELEASE ? 'update' : 'found', remote: r } : { state: 'none' }; })); }
   use(code, r, theirs) { this.link = { code, rev: r.rev, at: r.at, synced: theirs ? hash(JSON.stringify(r.data.save)) : '' }; this.keep(); } // theirs: this device takes the cloud's save
   off() { this.link = null; this.keep(); }
 }

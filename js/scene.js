@@ -1,7 +1,7 @@
 // The living picture at the top of the Siege page: the chosen tier's land, with its tower, wind, weather and lights.
 import * as D from './data.js';
 import { ANIMS } from './anims.js';
-import { img, sheets, SCALE, FEET, PACE, idleCol } from './render.js';
+import { img, sheets, SCALE, FEET } from './render.js';
 import { aura, drawTower, waves, shine, wind, WAVES, LAVA_PX, VOID_PX } from './alive.js';
 // air: what drifts through it. grass: colours of the swaying blades. clouds: shadows passing over. light: which pixels glow. edge: what grows in front, swaying.
 const SCENES = [
@@ -19,9 +19,12 @@ const AIR = {
 };
 const W = 320, H = 416, frac = v => v - Math.floor(v), pics = {};
 const pic = t => pics[t] ||= (() => { const p = { im: new Image(), ok: false }; p.im.onload = () => { p.ok = true; }; p.im.onerror = () => { delete pics[t]; }; p.im.src = `assets/scene${t}.png`; return p; })();
-// Who waits below the tower. x: across the picture. tall: share of its height. rest: idle breaths before the habit (a roar, a scratch, a sniff). at: how far into that they start.
-const FOES = [{ n: 'troll', x: 0.215, tall: 0.23, rest: 2, at: 4, foot: 0.8 }, { n: 'orc', x: 0.075, tall: 0.165, rest: 3, at: 7, foot: 0.835 }, { n: 'wolf', x: 0.78, tall: 0.14, rest: 4, at: 2, foot: 0.8, flip: true }, { n: 'goblin', x: 0.925, tall: 0.13, rest: 5, at: 5, foot: 0.835, flip: true }];
-const HABIT = { troll: 5.5, orc: 7, wolf: 7, goblin: 9 }; // frames a second
+// Who waits below the tower: just passing the time until the siege. x: across the picture. tall: share of its height.
+// breath: seconds for one slow breath. at: where in it they start, so they never move together. habit: the one small thing they do, once in a long while.
+const FOES = [{ n: 'troll', x: 0.215, tall: 0.23, breath: 5.6, at: 0, foot: 0.8, habit: 4 }, { n: 'orc', x: 0.075, tall: 0.165, breath: 4.4, at: 1.7, foot: 0.835 }, { n: 'wolf', x: 0.78, tall: 0.14, breath: 3.8, at: 2.9, foot: 0.8, flip: true, habit: 5 }, { n: 'goblin', x: 0.925, tall: 0.13, breath: 3.6, at: 0.8, foot: 0.835, flip: true }];
+const HABIT_EVERY = 38, CAST_EVERY = 45; // seconds between habits (one character at a time), and between the wizard's idle spells
+// A resting breath: mostly still, then in and out over the first three drawings.
+const breathe = (t, len) => { const u = (t % len) / len; return u < 0.46 ? 0 : u < 0.58 ? 1 : u < 0.8 ? 2 : u < 0.92 ? 1 : 0; };
 const still = matchMedia('(prefers-reduced-motion: reduce)');
 
 export class Scene {
@@ -58,7 +61,7 @@ export class Scene {
     g.imageSmoothingEnabled = false;
     for (const f of FOES) {
       const n = f.n + '_m', im = sheets[n], A = ANIMS[n]; if (!im?.width) continue;
-      const breath = (A.idle[0] * 2 - 2) / PACE[f.n], rest = breath * f.rest, q = (t + f.at) % (rest + 13 / HABIT[f.n]), busy = q >= rest, col = busy ? Math.min(12, Math.floor((q - rest) * HABIT[f.n])) : idleCol(f.n, 0, q), k = h * f.tall / A.tall;
+      const turn = Math.floor(t / HABIT_EVERY), q = (t % HABIT_EVERY) * (f.habit || 0), busy = f.habit && turn > 0 && FOES.filter(o => o.habit)[turn % 2] === f && q < 13, col = busy ? Math.floor(q) : breathe(t + f.at, f.breath), k = h * f.tall / A.tall;
       g.setTransform(d, 0, 0, d, w * f.x * d, h * f.foot * d); g.fillStyle = '#0006'; g.beginPath(); g.ellipse(0, -1, A.tall * 0.42 * k, A.tall * 0.11 * k, 0, 0, 7); g.fill(); if (f.flip) g.scale(-1, 1);
       g.drawImage(im, col * A.w, busy ? A.h : 0, A.w, A.h, -A.w * k / 2, (FEET - A.h) * k, A.w * k, A.h * k);
     }
@@ -70,8 +73,8 @@ export class Scene {
     drawTower(g, im, t, 1, D.KEEPS.indexOf(K) > 3);
     const cy = K.gem - im.height + Math.sin(t * 1.7) * 1.6, r = 24 + Math.sin(t * 1.7) * 3, c = g.createRadialGradient(0, cy, 0, 0, cy, r); c.addColorStop(0, '#dff4ff'); c.addColorStop(0.3, '#6cc4f5'); c.addColorStop(1, '#6cc4f500'); g.globalAlpha = 0.42; g.fillStyle = c; g.fillRect(-r, cy - r, r * 2, r * 2); g.globalAlpha = 1;
     g.drawImage(gem, -gem.width / 2, cy - gem.height / 2);
-    // He stands and breathes, and now and then raises his staff to the crystal.
-    const rest = 16 / PACE[K.who] * 2, q = t % (rest + 1.8), u = q - rest, cast = u > 0, col = !cast ? idleCol(K.who, 0, q) : u < 0.3 ? 1 : u < 1.4 ? 2 + Math.floor(t * 8) % 2 : u < 1.65 ? 5 : 8, k = SCALE[K.who] / K.size, y = K.floor - im.height + 3 + 3 / K.size;
+    // He stands and breathes, and once in a while raises his staff to the crystal.
+    const rest = CAST_EVERY - 1.8, q = t % CAST_EVERY, u = q - rest, cast = u > 0, col = !cast ? breathe(t, 4.8) : u < 0.3 ? 1 : u < 1.4 ? 2 + Math.floor(t * 8) % 2 : u < 1.65 ? 5 : 8, k = SCALE[K.who] / K.size, y = K.floor - im.height + 3 + 3 / K.size;
     aura(g, K.aura, pow, t, 0, y, k / 0.8, true);
     if (cast) { const a = Math.sin(u / 1.8 * Math.PI), sx = -7 / K.size, sy = y - 20 / K.size; g.strokeStyle = '#8fdcff'; g.lineCap = 'round'; for (const [lw, b] of [[3.5, 0.45], [1.2, 1]]) { g.lineWidth = lw; g.globalAlpha = a * b; g.beginPath(); g.moveTo(sx, sy); g.quadraticCurveTo(sx - 5 + Math.sin(t * 20) * 2, (sy + cy) / 2, 0, cy); g.stroke(); } g.globalAlpha = 1; }
     g.drawImage(m, col * A.w, (cast ? 3 : 6) * A.h, A.w, A.h, -A.w * k / 2, y + (FEET - A.h) * k, A.w * k, A.h * k); aura(g, K.aura, pow, t, 0, y, k / 0.8, false);

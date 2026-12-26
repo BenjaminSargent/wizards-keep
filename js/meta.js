@@ -1,7 +1,7 @@
 // Everything that lasts between runs: gold, gems, runes, and what they bought.
 import * as D from './data.js';
 
-export const fresh = () => ({ v: 5, gold: 0, gems: 0, runes: 0, shop: {}, towers: {}, cards: {}, equip: [], cardSlots: 1, weapons: {}, best: {}, claimed: [], plan: [], last: [], auto: true, autoWall: true, autoHorn: false, autoCast: false, autoRecruit: false, jobs: { builder: 1, bowman: 1, gatherer: 1 }, tier: 1, runs: 0, kills: 0, speed: 1, fast: 0, mute: false, snap: null });
+export const fresh = () => ({ v: 6, vet: false, hints: {}, hintsOff: false, fresh: [], gold: 0, gems: 0, runes: 0, shop: {}, towers: {}, cards: {}, equip: [], cardSlots: 1, weapons: {}, best: {}, claimed: [], plan: [], last: [], auto: true, autoWall: true, autoHorn: false, autoCast: false, autoRecruit: false, jobs: { builder: 1, bowman: 1, gatherer: 1 }, tier: 1, runs: 0, kills: 0, speed: 1, fast: 0, mute: false, snap: null });
 
 export class Meta {
   constructor(data) {
@@ -9,6 +9,7 @@ export class Meta {
     if (this.d.v < 3) this.toRings();
     if (this.d.v < 4) this.oneWall();
     if (this.d.v < 5) this.dropGoldWave();
+    if (this.d.v < 6) { this.d.vet = this.d.runs > 0 || this.d.claimed.length > 0; this.d.hintsOff = this.d.vet; this.d.v = 6; } // played before Tier 1 became a tutorial: nothing is locked again
     for (const t in this.d.best) this.reach(+t, this.d.best[t]); // rewards added in an update, for waves already reached
   }
   toRings() { // older saves: move square tiles onto the rings, towers first; supplies back for any that no longer fit
@@ -44,7 +45,9 @@ export class Meta {
     return o;
   }
 
-  unlocks() { return new Set(D.MILESTONES.filter(m => m.unlock && this.d.claimed.includes(m.id)).flatMap(m => m.also ? [m.unlock, m.also] : [m.unlock])); }
+  // Has the player got this far in Tier 1? Screens and extras a newcomer does not need yet wait for it.
+  past(w) { return this.d.vet || (this.d.best[1] || 0) >= w || this.maxTier() > 1; }
+  unlocks() { return new Set((this.d.vet ? D.STARTERS : []).concat(D.MILESTONES.filter(m => m.unlock && this.d.claimed.includes(m.id)).flatMap(m => m.also ? [m.unlock, m.also] : [m.unlock]))); }
   permits() { return 2 + D.MILESTONES.filter(m => m.unlock === 'slot' && this.d.claimed.includes(m.id)).length; }
   maxTier() { let t = 1; const u = this.unlocks(); while (u.has('tier' + (t + 1))) t++; return t; }
 

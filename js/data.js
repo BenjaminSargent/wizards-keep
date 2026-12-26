@@ -1,6 +1,7 @@
 // All tunable game numbers live here. No drawing, no saving.
 export const SAVE_EVERY = 3; // seconds between saves during a siege
-export const VERSION = 30; // shown in the game; tools/publish.sh raises it
+export const VERSION = '1.31'; // shown in the game; tools/publish.sh raises it
+export const RELEASE = 31; // counts every update ever: cloud saves and file addresses compare this one
 
 // The world is a set of rings around the wizard's tower at (0, 0). Each ring is cut into slots about CS wide.
 // Slot 0 of a ring points north and they run clockwise. Cell 0 is the castle itself; buildable rings start at 2.
@@ -73,28 +74,28 @@ export function fmt(v) {
 // The value depends on Workshop level + levels bought in the run.
 export const STATS = {
   damage:   { tab: 'attack', name: 'Damage', desc: 'Damage of each of the wizard\'s bolts. Archers, towers and specials all scale from it too.', max: 999, val: l => 3 * (1 + 0.3 * l) * Math.pow(1.015, l), f: num, run: [5, 1.085], shop: [10, 1.085] },
-  speed:    { tab: 'attack', name: 'Attack Speed', desc: 'Bolts fired per second.', max: 80, val: l => 1 + 0.04 * l, f: v => v.toFixed(2) + '/s', run: [8, 1.12], shop: [15, 1.115] },
-  crit:     { tab: 'attack', name: 'Critical Chance', desc: 'Chance for a bolt to hit critically.', max: 60, val: l => 0.02 + 0.01 * l, f: pct, run: [8, 1.11], shop: [20, 1.11] },
-  critMult: { tab: 'attack', name: 'Critical Power', desc: 'How hard critical hits land.', max: 150, val: l => 1.5 + 0.06 * l, f: v => '×' + v.toFixed(2), run: [8, 1.09], shop: [20, 1.09] },
-  range:    { tab: 'attack', name: 'Range', desc: 'How far the wizard can shoot.', max: 50, val: l => 150 + 1.8 * l, f: v => v.toFixed(0), run: [10, 1.1], shop: [25, 1.12] },
+  speed:    { tab: 'attack', name: 'Attack Speed', desc: 'Bolts fired per second.', max: 80, val: l => 1 + 0.04 * l, f: v => v.toFixed(2) + '/s', run: [8, 1.12], shop: [15, 1.115], lock: 'up-speed' },
+  crit:     { tab: 'attack', name: 'Critical Chance', desc: 'Chance for a bolt to hit critically.', max: 60, val: l => 0.02 + 0.01 * l, f: pct, run: [8, 1.11], shop: [20, 1.11], lock: 'up-crit' },
+  critMult: { tab: 'attack', name: 'Critical Power', desc: 'How hard critical hits land.', max: 150, val: l => 1.5 + 0.06 * l, f: v => '×' + v.toFixed(2), run: [8, 1.09], shop: [20, 1.09], lock: 'up-crit' },
+  range:    { tab: 'attack', name: 'Range', desc: 'How far the wizard can shoot.', max: 50, val: l => 150 + 1.8 * l, f: v => v.toFixed(0), run: [10, 1.1], shop: [25, 1.12], lock: 'up-drill' },
   multi:    { tab: 'attack', name: 'Multishot', desc: 'Chance to shoot 3 targets at once.', max: 50, val: l => 0.01 * l, f: pct, run: [25, 1.12], shop: [80, 1.12], lock: 'multi' },
   bounce:   { tab: 'attack', name: 'Ricochet', desc: 'Chance for a bolt to bounce to 2 more enemies.', max: 50, val: l => 0.01 * l, f: pct, run: [40, 1.12], shop: [150, 1.12], lock: 'bounce' },
 
-  drill:    { tab: 'attack', name: 'Combat Training', desc: 'Damage of your archers, guards, alchemists and apprentices, as a share of the wizard\'s.', max: 60, val: l => 0.4 + 0.02 * l, f: pct, run: [10, 1.1], shop: [20, 1.11] },
+  drill:    { tab: 'attack', name: 'Combat Training', desc: 'Damage of your archers, guards, alchemists and apprentices, as a share of the wizard\'s.', max: 60, val: l => 0.4 + 0.02 * l, f: pct, run: [10, 1.1], shop: [20, 1.11], lock: 'up-drill' },
 
   health:   { tab: 'defense', name: 'Castle Health', desc: 'How much punishment the castle can take once the enemy reaches the tower.', max: 999, val: l => 25 * (1 + 0.6 * l) * Math.pow(1.025, l), f: num, run: [5, 1.085], shop: [10, 1.085] },
-  masonry:  { tab: 'defense', name: 'Masonry', desc: 'Strength of every wall and tower you place.', max: 999, val: l => (1 + 0.3 * l) * Math.pow(1.015, l), f: v => '×' + v.toFixed(2), run: [6, 1.085], shop: [10, 1.085] },
-  grit:     { tab: 'defense', name: 'Villager Health', desc: 'How many blows your people can take. Wounds last until someone mends them.', max: 999, val: l => 8 * (1 + 0.25 * l), f: num, run: [5, 1.085], shop: [10, 1.085] },
-  regen:    { tab: 'defense', name: 'Castle Repair', desc: 'Castle health restored every second.', max: 999, val: l => 0.3 * l * Math.pow(1.03, l), f: v => num(v) + '/s', run: [6, 1.09], shop: [12, 1.09] },
-  armor:    { tab: 'defense', name: 'Armor', desc: 'Percentage of damage blocked by the castle, walls and towers.', max: 100, val: l => 0.006 * l, f: pct, run: [12, 1.08], shop: [30, 1.08] },
+  masonry:  { tab: 'defense', name: 'Masonry', desc: 'Strength of every wall and tower you place.', max: 999, val: l => (1 + 0.3 * l) * Math.pow(1.015, l), f: v => '×' + v.toFixed(2), run: [6, 1.085], shop: [10, 1.085], lock: 'up-mason' },
+  grit:     { tab: 'defense', name: 'Villager Health', desc: 'How many blows your people can take. Wounds last until someone mends them.', max: 999, val: l => 8 * (1 + 0.25 * l), f: num, run: [5, 1.085], shop: [10, 1.085], lock: 'up-folk' },
+  regen:    { tab: 'defense', name: 'Castle Repair', desc: 'Castle health restored every second.', max: 999, val: l => 0.3 * l * Math.pow(1.03, l), f: v => num(v) + '/s', run: [6, 1.09], shop: [12, 1.09], lock: 'up-mason' },
+  armor:    { tab: 'defense', name: 'Armor', desc: 'Percentage of damage blocked by the castle, walls and towers.', max: 100, val: l => 0.006 * l, f: pct, run: [12, 1.08], shop: [30, 1.08], lock: 'up-armor' },
   thorns:   { tab: 'defense', name: 'Thorns', desc: 'Attackers lose this much of their full health per hit. Bosses take a quarter.', max: 50, val: l => 0.01 * l, f: pct, run: [30, 1.12], shop: [80, 1.12], lock: 'thorns' },
   steal:    { tab: 'defense', name: 'Life Drain', desc: 'Heals the castle by this share of the damage your bolts do. It does not mend walls, towers or people.', max: 50, val: l => 0.005 * l, f: v => (v * 100).toFixed(1) + '%', run: [40, 1.12], shop: [200, 1.12], lock: 'steal' },
 
-  folk:     { tab: 'utility', name: 'Villagers', desc: 'People you can put to work, as builders, archers, guards and more.', max: 17, val: l => 3 + l, f: v => v, run: [50, 1.75], shop: [120, 1.9] },
-  land:     { tab: 'utility', name: 'Land', desc: 'How far from the tower you can build. The view widens with it.', max: MAXLAND - 3, val: l => 3 + l, f: v => v - 1 + ' rings', run: [45, 2], shop: [250, 3.2] },
-  manaKill: { tab: 'utility', name: 'Plunder', desc: 'How much every enemy drops.', max: 150, val: l => 1 + 0.03 * l, f: v => '×' + v.toFixed(2), run: [8, 1.1], shop: [15, 1.1] },
-  manaWave: { tab: 'utility', name: 'Wave Supplies', desc: 'Supplies when a wave is beaten.', max: 150, val: l => 6 + 5 * l, f: num, run: [10, 1.1], shop: [15, 1.1] },
-  goldKill: { tab: 'utility', name: 'Gold Bonus', desc: 'Multiplies all gold you earn.', max: 150, val: l => 1 + 0.02 * l, f: v => '×' + v.toFixed(2), run: [15, 1.12], shop: [25, 1.1] },
+  folk:     { tab: 'utility', name: 'Villagers', desc: 'People you can put to work, as builders, archers, guards and more.', max: 17, val: l => 3 + l, f: v => v, run: [50, 1.75], shop: [120, 1.9], lock: 'up-folk' },
+  land:     { tab: 'utility', name: 'Land', desc: 'How far from the tower you can build. The view widens with it.', max: MAXLAND - 3, val: l => 3 + l, f: v => v - 1 + ' rings', run: [45, 2], shop: [250, 3.2], lock: 'up-land' },
+  manaKill: { tab: 'utility', name: 'Plunder', desc: 'How much every enemy drops.', max: 150, val: l => 1 + 0.03 * l, f: v => '×' + v.toFixed(2), run: [8, 1.1], shop: [15, 1.1], lock: 'up-supply' },
+  manaWave: { tab: 'utility', name: 'Wave Supplies', desc: 'Supplies when a wave is beaten.', max: 150, val: l => 6 + 5 * l, f: num, run: [10, 1.1], shop: [15, 1.1], lock: 'up-supply' },
+  goldKill: { tab: 'utility', name: 'Gold Bonus', desc: 'Multiplies all gold you earn.', max: 150, val: l => 1 + 0.02 * l, f: v => '×' + v.toFixed(2), run: [15, 1.12], shop: [25, 1.1], lock: 'up-gold' },
   interest: { tab: 'utility', name: 'Interest', desc: 'Extra supplies after each wave, as a share of what you hold (up to 500 × tier).', max: 40, val: l => 0.0025 * l, f: pct, run: [30, 1.13], shop: [120, 1.13], lock: 'interest' },
 };
 
@@ -120,7 +121,7 @@ export const BUILD = {
   barracks: { kind: 'post', name: 'Barracks', img: 'barracks', crew: 'guard', desc: 'Guards within range hit harder and take a third less damage. Badly hurt guards rest inside, recover quickly and go back out.', build: 30, grow: 1.6, shop: [150, 1.35], hp: 220, path: 7, work: 7, room: 3, cap: 2, range: 150, lock: 'barracks' },
   // Every tower is paired with one of the wizard's specials (with): it does a small version of it on its own, and joins in when you cast it (joins).
   // The ids are older than the pairing, and saves use them, so they stay.
-  ballista: { kind: 'tower', name: 'Flame Tower', img: 'flame', with: 'fireball', desc: 'Throws small fireballs.', joins: 'It hurls one of its own at your target too, from any distance.', build: 30, shop: [50, 1.35], range: 130, cd: 1.9, mult: 1.5, blast: 26 },
+  ballista: { kind: 'tower', name: 'Flame Tower', img: 'flame', lock: 'ballista', with: 'fireball', desc: 'Throws small fireballs.', joins: 'It hurls one of its own at your target too, from any distance.', build: 30, shop: [50, 1.35], range: 130, cd: 1.9, mult: 1.5, blast: 26 },
   frost:    { kind: 'tower', name: 'Frost Crystal', img: 'frost', with: 'nova', desc: 'Chills and slows everything near it, and now and then freezes it solid for a moment.', joins: 'It bursts with a nova of its own, so the freeze reaches farther than the wizard can.', build: 50, shop: [80, 1.35], range: 80, cd: 1, mult: 0.25, freeze: 0.6, every: 7, burst: 1.5, lock: 'frost' },
   bombard:  { kind: 'tower', name: 'Meteor Spire', img: 'meteorspire', with: 'meteor', desc: 'Calls down a meteor on the thickest crowd it can reach.', joins: 'It adds 2 meteors to the storm.', build: 80, shop: [150, 1.35], range: 150, cd: 3.2, mult: 2.0, blast: 36, extra: 2, lock: 'bombard' },
   cauldron: { kind: 'tower', name: 'Vortex Well', img: 'well', with: 'vortex', desc: 'Opens small vortexes that drag enemies together. Anything caught in a vortex takes 15% more damage.', joins: 'It opens a second full vortex on another group.', build: 110, shop: [300, 1.35], range: 115, cd: 5, mult: 1.1, blast: 36, lasts: 2.5, weak: 0.15, lock: 'cauldron' },
@@ -257,6 +258,8 @@ export const WAVE_LIMIT = 75, CALM_LIMIT = 45, BURSTS = 3, BURST_GAP = 6;
 export const waveCount = w => Math.min(40, Math.floor(6 + w * 0.45));
 export const waveHp = w => 4.5 * (1 + 0.22 * w) * Math.pow(1.055, w);
 export const waveDmg = w => 1.6 * (1 + 0.15 * w) * Math.pow(1.045, w);
+// Tier 1 starts softly, since a newcomer has only walls and two upgrades: 1 from wave 10 on.
+export const soft = (w, tier) => tier > 1 || w >= 10 ? 1 : 0.5 + 0.05 * w;
 export const waveMana = w => 1.3 + 0.04 * w;
 export const START_SUPPLIES = 45;
 
@@ -265,43 +268,54 @@ export const TIERS = 10;
 export const tierHp = t => Math.pow(9, t - 1);
 export const tierDmg = t => Math.pow(6, t - 1);
 export const tierGold = t => [0, 1, 1.9, 3.2, 5, 7.5, 11, 16, 23, 33, 48][t];
-export const TIER_WAVE = 60; // reach this wave to open the next tier
+export const tierWave = t => t === 1 ? 40 : 60; // reach this wave to open the next tier. Tier 1 is the way in, so it is shorter
 
 // Rewards for reaching a wave. unlock ids: stats/towers use their `lock` id; 'slot' adds a tower permit.
 export const MILESTONES = (() => {
   const m = [
-    { t: 1, w: 3, unlock: 'sp-fireball', name: 'Fireball special', runes: 2 },
-    { t: 1, w: 18, unlock: 'sp-nova', name: 'Frost Nova special', runes: 2 },
-    { t: 1, w: 28, unlock: 'sp-ward', name: 'Guardian Ward special', runes: 3 },
-    { t: 1, w: 45, unlock: 'sp-meteor', name: 'Meteor Storm special', runes: 3 },
+    // Tier 1 teaches the game: a siege starts with walls, Damage and Castle Health, and nearly every wave adds one more thing. `why` says what it is for.
+    { t: 1, w: 2, unlock: 'up-speed', name: 'Attack Speed upgrade', why: 'Fire more often. Look under Attack.' },
+    { t: 1, w: 4, unlock: 'ballista', name: 'Flame Tower', why: 'A tower that throws fire. Look under Build.' },
+    { t: 1, w: 6, unlock: 'up-folk', name: 'Command your people', why: 'Give them jobs under People, or train more.' },
+    { t: 1, w: 9, unlock: 'up-mason', name: 'Masonry and Castle Repair upgrades', why: 'Stronger walls, and a tower that mends itself.' },
+    { t: 1, w: 11, unlock: 'up-supply', name: 'Plunder and Wave Supplies upgrades', why: 'More supplies from every wave.' },
+    { t: 1, w: 13, unlock: 'up-crit', name: 'Critical hit upgrades', why: 'Some bolts land much harder.' },
+    { t: 1, w: 17, unlock: 'up-land', name: 'Land upgrade', why: 'Build farther out.' },
+    { t: 1, w: 19, unlock: 'up-drill', name: 'Range and Combat Training upgrades', why: 'Shoot farther, and train your fighters.' },
+    { t: 1, w: 21, unlock: 'up-gold', name: 'Gold Bonus upgrade', why: 'Take more home from every siege.' },
+    { t: 1, w: 23, unlock: 'up-armor', name: 'Armor upgrade', why: 'Blocks part of every blow.' },
+    { t: 1, w: 3, unlock: 'sp-fireball', name: 'Fireball special', runes: 2, why: 'Tap its button in battle, then a target.' },
+    { t: 1, w: 18, unlock: 'sp-nova', name: 'Frost Nova special', runes: 2, why: 'Freezes everyone near your tower.' },
+    { t: 1, w: 28, unlock: 'sp-ward', name: 'Guardian Ward special', runes: 3, why: 'Shields your walls and people.' },
+    { t: 1, w: 36, unlock: 'sp-meteor', name: 'Meteor Storm special', runes: 3 },
     { t: 1, w: 70, unlock: 'sp-chain', name: 'Chain Lightning', runes: 5 },
     { t: 2, w: 15, unlock: 'sp-vortex', name: 'Arcane Vortex special', runes: 5 },
     { t: 2, w: 35, unlock: 'sp-golden', name: 'Golden Hour special', runes: 5 },
-    { t: 1, w: 5, unlock: 'spikes', name: 'Spike Pit', gems: 20 },
-    { t: 1, w: 7, unlock: 'watch', name: 'Archer Tower', info: 'build:watch' },
-    { t: 1, w: 8, unlock: 'job-guard', name: 'New job: Guards', info: 'job:guard' },
+    { t: 1, w: 5, unlock: 'spikes', name: 'Spike Pit', gems: 20, why: 'Place it where the enemy walks.' },
+    { t: 1, w: 7, unlock: 'watch', name: 'Archer Tower', why: 'Your archers climb up and shoot from safety.', info: 'build:watch' },
+    { t: 1, w: 8, unlock: 'job-guard', name: 'New job: Guards', why: 'Tough spearmen who hold the gaps.', info: 'job:guard' },
     { t: 1, w: 14, unlock: 'job-apprentice', name: 'New job: Apprentices, who power up your towers', info: 'job:apprentice' },
-    { t: 1, w: 16, unlock: 'bunker', name: 'Bunker', info: 'build:bunker' },
-    { t: 1, w: 22, unlock: 'job-healer', name: 'New job: Healers', info: 'job:healer' },
+    { t: 1, w: 16, unlock: 'bunker', name: 'Bunker', why: 'People run inside when danger is near.', info: 'build:bunker' },
+    { t: 1, w: 22, unlock: 'job-healer', name: 'New job: Healers', why: 'The only ones who can mend wounds.', info: 'job:healer' },
     { t: 1, w: 38, unlock: 'job-bomber', name: 'New job: Alchemists', info: 'job:bomber' },
     { t: 2, w: 25, unlock: 'vets', name: 'Everyone starts each siege as a Veteran' },
     { t: 5, w: 25, unlock: 'elite', name: 'Everyone starts each siege as an Elite' },
-    { t: 1, w: 12, unlock: 'timber', name: 'Wall upgrade: Reinforced', info: 'build:timber' },
+    { t: 1, w: 12, unlock: 'timber', name: 'Wall upgrade: Reinforced', why: 'Your people upgrade walls by themselves.', info: 'build:timber' },
     { t: 1, w: 32, unlock: 'stone', name: 'Wall upgrade: Stone', info: 'build:stone' },
-    { t: 1, w: 10, unlock: 'frost', name: 'Frost Crystal tower' },
-    { t: 1, w: 15, unlock: 'multi', name: 'Multishot upgrade' },
-    { t: 1, w: 20, unlock: 'slot', name: 'Third tower permit', runes: 5 },
+    { t: 1, w: 10, unlock: 'frost', name: 'Frost Crystal tower', why: 'Chills and slows whoever comes near.' },
+    { t: 1, w: 15, unlock: 'multi', name: 'Multishot upgrade', why: 'A chance to shoot three targets at once.' },
+    { t: 1, w: 20, unlock: 'slot', name: 'Third tower permit', runes: 5, why: 'You can now have three towers.' },
     { t: 1, w: 25, unlock: 'thorns', name: 'Thorns upgrade' },
-    { t: 1, w: 30, unlock: 'bombard', name: 'Meteor Spire tower', gems: 20 },
+    { t: 1, w: 24, unlock: 'bombard', name: 'Meteor Spire tower', gems: 20 },
     { t: 1, w: 35, unlock: 'interest', name: 'Interest upgrade' },
-    { t: 1, w: 40, gems: 20, runes: 5 },
-    { t: 1, w: 50, unlock: 'cauldron', name: 'Vortex Well tower', gems: 30 },
-    { t: 1, w: 42, unlock: 'tent', name: "Medic's Tent", info: 'build:tent' },
-    { t: 1, w: 55, unlock: 'yard', name: "Mason's Yard", info: 'build:yard' },
+    { t: 1, w: 30, unlock: 'cauldron', name: 'Vortex Well tower', gems: 30 },
+    { t: 1, w: 34, unlock: 'tent', name: "Medic's Tent", info: 'build:tent' },
+    { t: 1, w: 50, unlock: 'yard', name: "Mason's Yard", info: 'build:yard' },
     { t: 2, w: 5, unlock: 'barracks', name: 'Barracks', info: 'build:barracks' },
     { t: 2, w: 28, unlock: 'den', name: "Alchemist's Den", info: 'build:den' },
     { t: 2, w: 45, unlock: 'evo-spikes', name: 'Spike Pit evolves: Molten Pit', info: 'evo:spikes' },
-    { t: 1, w: 60, unlock: 'tier2', name: 'Tier 2', gems: 40, runes: 10 },
+    { t: 1, w: 40, unlock: 'tier2', name: 'Tier 2', gems: 40, runes: 10 },
+    { t: 1, w: 60, gems: 20, runes: 5 },
     { t: 1, w: 80, unlock: 'bounce', name: 'Ricochet upgrade', runes: 10 },
     { t: 1, w: 100, gems: 60, runes: 15 },
     { t: 2, w: 10, unlock: 'runewall', name: 'Wall upgrade: Runes', gems: 20, info: 'build:runewall' },
@@ -328,5 +342,7 @@ export const MILESTONES = (() => {
   for (const x of m) { const id = x.unlock?.startsWith('tier') && HEAD[x.unlock.slice(4)]; if (id) Object.assign(x, EVOLVE[id] ? { also: 'evo-' + id, alsoName: `${BUILD[id].name} evolves: ${EVOLVE[id].name}`, info: 'evo:' + id } : { also: id, alsoName: BUILD[id].name + ' tower', info: 'build:' + id }); }
   return m.sort((a, b) => a.t - b.t || a.w - b.w).map(x => ({ ...x, id: x.t + ':' + x.w }));
 })();
+// What Tier 1 hands out that older saves (before 1.31) always had.
+export const STARTERS = ['ballista', ...new Set(Object.values(STATS).map(S => S.lock).filter(l => l?.startsWith('up-')))];
 // Where something is unlocked, in words.
 export const lockText = l => { const m = MILESTONES.find(m => m.unlock === l || m.also === l); return !m ? '' : m.also === l ? `open ${m.name}` : `Tier ${m.t}, wave ${m.w}`; };

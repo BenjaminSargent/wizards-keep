@@ -19,7 +19,14 @@ Plain JavaScript on a canvas: no build step, no libraries.
 | `js/meta.js` | What lasts between sieges |
 | `js/render.js` | Drawing, camera, walls (drawn in code so they join up) |
 | `js/main.js` | Screens, touch controls, saving, game loop |
+| `js/coach.js` | Hints for new players: what to point at, when, and when they are done |
 | `tools/balance.mjs` | A bot that plays the game, for balance |
+
+## Tier 1 is the tutorial
+A new player starts with walls, Damage and Castle Health. `MILESTONES` hands out nearly one more thing per wave (`why` is the line that explains it), screens and extras open with `meta.past(wave)`, the first waves are softer (`soft`), and Tier 2 opens at wave 40 (`tierWave`). Saves from before 1.31 are marked `vet`: nothing is locked for them and hints are off (Settings turns them on).
+
+## Versions
+`VERSION` is what players see (1.31); `RELEASE` counts every update and is what cloud saves and file addresses use. `tools/publish.sh "message" major` goes to the next whole number.
 
 ## How it plays
 - Between waves everything waits for the horn (or Auto). People collect drops, repair and build.
@@ -32,6 +39,8 @@ Plain JavaScript on a canvas: no build step, no libraries.
 - The plan (`js/planner.js`) is edited from the Siege page and saved in `meta.d.plan`. A siege starts with a copy; with Auto-build on, villagers put it up in order as supplies allow. Changes during a siege never touch the saved plan; the recap and the editor can copy the last layout (`meta.d.last`) into it.
 
 ## Balance
+Pacing: the first siege ends near wave 10, and Tier 2 opens around the sixth siege, a bit over an hour at ×1.
+
     node tools/balance.mjs 10 2 gap          # 10 hours, 2 players, layout gap|full|far|none
     ARENA=25 node tools/balance.mjs 1 16 full # same upgrades for each layout, 16 sieges
     TOWERS=frost,frost NOEVO=1 ARENA=25 node tools/balance.mjs 1 16 full  # chosen towers, never evolved

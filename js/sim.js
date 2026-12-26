@@ -66,7 +66,7 @@ export class Run {
 
   recalc() {
     const old = this.S?.health, S = {};
-    for (const id in D.STATS) S[id] = this.available(id) ? D.STATS[id].val(this.level(id)) : 0;
+    for (const id in D.STATS) S[id] = D.STATS[id].val(this.level(id)); // locked upgrades still have their starting value
     S.damage *= (1 + this.card('blades')) * (1 + this.fervor());
     S.speed *= 1 + this.card('haste');
     S.health *= 1 + this.card('heart');
@@ -450,7 +450,7 @@ export class Run {
     this.emit({ k: 'wave', w: this.wave });
   }
   queueWave() {
-    const w = this.wave, n = D.waveCount(w), bursts = D.BURSTS;
+    const w = this.wave, n = Math.ceil(D.waveCount(w) * D.soft(w, this.tier)), bursts = D.BURSTS;
     this.pending = [];
     for (let i = 0; i < n; i++) {
       const r = Math.random();
@@ -468,10 +468,10 @@ export class Run {
   }
 
   spawn(type) {
-    const E = D.ENEMIES[type], hp = E.hp * D.waveHp(this.wave) * D.tierHp(this.tier);
+    const E = D.ENEMIES[type], soft = D.soft(this.wave, this.tier), hp = E.hp * D.waveHp(this.wave) * D.tierHp(this.tier) * soft;
     const F = D.fronts(this.wave), f = F[E.boss ? 0 : Math.floor(Math.random() * F.length)], d = D.spawnDist(this.S.land), a = (Math.random() - 0.5) * 2 * Math.min(110 / d, 0.5), c = Math.cos(a) * d, l = Math.sin(a) * d;
     this.enemies.push({ type, E, x: f.x * c + f.y * l, y: f.y * c + f.x * l, ox: (Math.random() - 0.5) * 18, oy: (Math.random() - 0.5) * 14, hp, max: hp,
-      dmg: E.dmg * D.waveDmg(this.wave) * D.tierDmg(this.tier), t: 0.4, wave: this.wave, slow: 0, weak: 0, flash: 0, ph: Math.random() * 40, dir: 0 });
+      dmg: E.dmg * D.waveDmg(this.wave) * D.tierDmg(this.tier) * soft, t: 0.4, wave: this.wave, slow: 0, weak: 0, flash: 0, ph: Math.random() * 40, dir: 0 });
   }
 
   // Shortest way to the tower from every cell; solid cells can be crossed at a price (by breaking them).
