@@ -1,7 +1,7 @@
 // All tunable game numbers live here. No drawing, no saving.
 export const SAVE_EVERY = 3; // seconds between saves during a siege
-export const VERSION = '1.43'; // shown in the game; tools/publish.sh raises it
-export const RELEASE = 43; // counts every update ever: cloud saves and file addresses compare this one
+export const VERSION = '1.44'; // shown in the game; tools/publish.sh raises it
+export const RELEASE = 44; // counts every update ever: cloud saves and file addresses compare this one
 
 // The world is a set of rings around the wizard's tower at (0, 0). Each ring is cut into slots about CS wide.
 // Slot 0 of a ring points north and they run clockwise. Cell 0 is the castle itself; buildable rings start at 2.
@@ -390,7 +390,7 @@ export const DEEDS = {
   supplies: { name: 'Full Stores', img: 'sack', say: n => `Carry home ${n} supplies`, at: [500, 10000, 100000, 1e6, 1e7] },
   smith: { name: 'Master Smith', img: 'builder', say: n => `Study ${n} levels in the Keep`, at: [10, 100, 400, 1000, 2000] },
   evolver: { name: 'Greater Works', img: 'tempest', say: n => `Evolve ${n} building${n === '1' ? '' : 's'}`, at: [1, 10, 50, 200, 1000] },
-  cards: { name: 'Collector', img: 'phoenix', say: n => `Own ${n} different cards`, at: [3, 6, 9, 12] },
+  cards: { name: 'Collector', img: 'relic', say: n => `Find ${n} different relics`, at: [3, 6, 9, 12] },
   dragon: { name: 'Dragonslayer', img: 'drake', say: n => `Defeat ${n} dragon${n === '1' ? '' : 's'}`, at: [1, 10, 50] },
   daily: { name: 'Every Morning', img: 'bowman', say: n => `Win every reward in ${n} daily siege${n === '1' ? '' : 's'}`, at: [1, 7, 30, 100, 365] },
 };

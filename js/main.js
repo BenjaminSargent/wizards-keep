@@ -63,7 +63,7 @@ const closeModal = () => { $('#modal').hidden = true; };
 // Which special a tower works with, and the other way round.
 const pair = B => B.with && B.with !== '*' ? `<img class="pair" src="assets/${D.WEAPONS[B.with].img}.png" alt="Works with ${D.WEAPONS[B.with].name}">` : '';
 const helps = id => { const h = D.helper(id), open = h && (!D.BUILD[h].lock || meta.unlocks().has(D.BUILD[h].lock)); return h ? `<p class="evo" data-info="build:${h}" data-act="info" data-v="build:${h}"><img src="${icon(h)}" alt=""><span>Joined by <b>${D.BUILD[h].name}</b>${open ? '' : ' (locked)'}</span></p>` : ''; };
-const PAGES = { siege: ['Siege', 'sword'], shop: ['The Keep', 'keep3'], cards: ['Cards', 'phoenix'], arcana: ['Specials', 'fireball'], rewards: ['Rewards', 'sack'] };
+const PAGES = { siege: ['Siege', 'sword'], shop: ['The Keep', 'keep3'], cards: ['Relics', 'relic'], arcana: ['Specials', 'fireball'], rewards: ['Rewards', 'sack'] };
 const bulkSeg = () => !meta.past(10) ? '' : `<div class="seg">${[1, 5, 25].map(n => `<button data-act="bulk" data-v="${n}" class="${bulk === n ? 'on' : ''}">Buy ×${n}</button>`).join('')}</div>`;
 // price of the next n levels
 const total = (price, have, max, n) => { let c = 0, k = 0; while (k < n && have + k < max) c += D.cost(price, have + k++); return [c, k]; };
@@ -98,11 +98,12 @@ const pages = {
   shop() { return room ? roomPage() : keepPage(); },
   cards() {
     const d = meta.d, sc = D.CARD_SLOT_COST[d.cardSlots], done = Object.keys(D.CARDS).every(id => (d.cards[id] || 0) >= D.CARD_COPIES.at(-1));
-    return `<h2>Cards</h2><p>Tap a card to equip it. Copies raise its level. Using ${d.equip.length} of ${d.cardSlots} slots.</p>
-    <div class="grid" style="margin-bottom:12px"><button class="btn gold" data-act="draw" ${d.gems < D.CARD_COST || done ? 'disabled' : ''}>${done ? 'All cards maxed' : `Draw a card ${cur('gem', D.CARD_COST)}`}</button>
-    <button class="btn" data-act="cardSlot" ${!sc || d.gems < sc ? 'disabled' : ''}>${sc ? `Add slot ${cur('gem', sc)}` : 'All slots open'}</button></div>
-    <div class="cards">${Object.entries(D.CARDS).map(([id, C]) => cardHtml(id, C)).join('')}</div>
-    <p style="margin-top:12px">Odds per draw: ${D.RARITY.map((r, i) => `${r} ${Math.round(D.RARITY_ODDS[i] * 100)}%`).join(' · ')}</p>`;
+    const ring = Array.from({ length: D.CARD_SLOT_COST.length }, (_, i) => { const a = i / D.CARD_SLOT_COST.length * Math.PI * 2 - Math.PI / 2, at = `style="left:calc(50% + ${Math.round(Math.cos(a) * 112)}px);top:${Math.round(136 + Math.sin(a) * 92)}px"`, id = d.equip[i], C = D.CARDS[id];
+      return C ? `<button class="sock full r${C.rar}" ${at} data-act="equip" data-v="${id}" data-info="card:${id}" aria-label="Put ${C.name} back on the shelf"><img src="assets/${C.img}.png" alt=""></button>` : i < d.cardSlots ? `<span class="sock" ${at}></span>` : i === d.cardSlots ? `<button class="sock shut" ${at} data-act="cardSlot" aria-label="Open another place" ${d.gems < sc ? 'disabled' : ''}>${cur('gem', sc)}</button>` : `<span class="sock shut" ${at}></span>`; }).join('');
+    return `<div class="altar"><h2>Relics</h2><img class="heart" src="assets/crystal.png" alt="">${ring}</div>
+    <p class="foot">${d.equip.length ? '' : 'Tap a relic to set it by the crystal. '}Only relics around the crystal work. Finding one again makes it stronger.</p>
+    <button class="dig" data-act="draw" ${d.gems < D.CARD_COST || done ? 'disabled' : ''}><img src="assets/ruins.png" alt=""><span><b>${done ? 'Nothing left to find' : 'Search the ruins'}</b><small>${D.RARITY.map((r, i) => `${r} ${Math.round(D.RARITY_ODDS[i] * 100)}%`).join(' · ')}</small></span>${done ? '' : cur('gem', D.CARD_COST)}</button>
+    <div class="shelves">${Object.entries(D.CARDS).map(([id, C]) => relicHtml(id, C)).join('')}</div>`;
   },
   arcana() {
     const d = meta.d, have = meta.specials(), all = Object.keys(D.WEAPONS), ids = [...all.filter(id => have[id]), ...soon(all.filter(id => !have[id]), id => 'sp-' + id, 2)];
@@ -173,14 +174,14 @@ function giftCard() {
 }
 function dailyCard() {
   const y = meta.daily(), T = D.TWISTS[y.twist], end = new Date(); end.setHours(24, 0, 0, 0); const h = Math.ceil((end - Date.now()) / 36e5);
-  modal(`<h2>${T.name}</h2><div class="felled"><img src="assets/${T.img}.png" alt=""><span>${T.say}</span></div><p>Today's siege is fought in ${D.landName(y.tier)}. Your upgrades, cards and plan come with you, and the gold is yours to keep. Try as often as you like: a new one comes in ${h > 1 ? h + ' hours' : 'less than an hour'}.</p>
+  modal(`<h2>${T.name}</h2><div class="felled"><img src="assets/${T.img}.png" alt=""><span>${T.say}</span></div><p>Today's siege is fought in ${D.landName(y.tier)}. Your upgrades, relics and plan come with you, and the gold is yours to keep. Try as often as you like: a new one comes in ${h > 1 ? h + ' hours' : 'less than an hour'}.</p>
     ${D.DAILY.map((p, i) => `<div class="ms ${i < y.got ? 'got' : ''}"><small>Wave ${p.w}</small><span>${reward(p)}</span><span>${i < y.got ? '✓' : ''}</span></div>`).join('')}${y.best ? `<p><small>Best today: wave ${y.best}</small></p>` : ''}
     ${y.snap ? `<button class="btn gold big" data-act="dailyOn">Continue · wave ${y.snap.wave}</button><button class="btn" data-act="dailyGo">Start it again</button>` : '<button class="btn gold big" data-act="dailyGo">Begin</button>'}<button class="btn" data-act="close">Not now</button>`);
 }
-function cardHtml(id, C) {
+function relicHtml(id, C) {
   const n = meta.d.cards[id] || 0, l = D.cardLevel(n), need = D.CARD_COPIES[l];
-  if (!n) return `<div class="card unk r${C.rar}"><img src="assets/${C.img}.png" alt="" style="filter:brightness(0)"><b>???</b><small>${D.RARITY[C.rar]}</small></div>`;
-  return `<button class="card r${C.rar} ${meta.d.equip.includes(id) ? 'on' : ''}" data-act="equip" data-v="${id}" data-info="card:${id}"><img src="assets/${C.img}.png" alt=""><b>${C.name}</b><small>${C.d(C.v(l))}</small><small>Lv ${l}${need ? ` · ${n}/${need}` : ' · MAX'}</small></button>`;
+  if (!n) return `<div class="relic unk r${C.rar}"><img src="assets/${C.img}.png" alt=""><b>Not found yet</b><small>${D.RARITY[C.rar]}</small></div>`;
+  return `<button class="relic r${C.rar} ${meta.d.equip.includes(id) ? 'on' : ''}" data-act="equip" data-v="${id}" data-info="card:${id}"><img src="assets/${C.img}.png" alt=""><b>${C.name}</b><small>${C.d(C.v(l))}</small><small class="lv">Level ${l}${need ? ` · ${n} of ${need}` : ' · full'}</small></button>`;
 }
 function home() {
   meta.visit();
@@ -360,7 +361,7 @@ function bank(ended) {
 }
 function tierOpen(t) {
   paused = true; modal(`<h2>The road goes on!</h2><div class="felled"><img src="${portrait(D.keepFor(t).img)}" alt=""><span>${t === 2 ? 'You know how to hold a siege. Now the real war begins.' : 'A harder war awaits.'} <b>${D.landName(t)}</b> lies ahead.</span></div>
-    <p>Enemies are far tougher there, but gold is worth ×${D.tierGold(t)} and there are new rewards to win. What you learned in the Keep, your cards and specials come with you.</p><button class="btn gold big" data-act="unpause">Keep fighting here</button><button class="btn" data-act="goHome">Save and go home</button>`);
+    <p>Enemies are far tougher there, but gold is worth ×${D.tierGold(t)} and there are new rewards to win. What you learned in the Keep, your relics and specials come with you.</p><button class="btn gold big" data-act="unpause">Keep fighting here</button><button class="btn" data-act="goHome">Save and go home</button>`);
 }
 let endShown = false, savedAt = 0;
 const keep = () => { if (run && !run.over && !run.planner && !stale) bank(false); }; // between waves and mid-battle alike
@@ -458,7 +459,7 @@ const act = {
   settings() { settings(); },
   offlineInfo() { modal(`<h2>Playing offline</h2><p>${offline.ready ? 'The whole game is stored on this device. It opens and plays without a connection.' : 'The game is not stored on this device yet. Keep it open for a minute with a good connection, then look here again.'}</p><p>Your progress is always saved on this device first.${cloud.on ? ' Your cloud save catches up when you are back online.' : ''}</p><button class="btn gold" data-act="settings">Back</button>`); },
   update() { run ? keep() : save(); location.reload(); }, hints() { const d = meta.d; d.hintsOff = !d.hintsOff; if (!d.hintsOff) d.hints = {}; settings(); }, muteSet() { act.mute(); settings(); },
-  erase1() { modal(`<h2>Start from the beginning?</h2><p>This erases your gold, upgrades, cards, specials and tiers on this device. It cannot be undone.</p>${cloud.on ? `<p>Your cloud save stays as it is. Keep its code to get it back:</p><div class="code">${pretty(cloud.link.code)}</div>` : ''}<button class="btn gold" data-act="close">Keep my progress</button><button class="btn red" data-act="erase2">Erase everything</button>`); },
+  erase1() { modal(`<h2>Start from the beginning?</h2><p>This erases your gold, upgrades, relics, specials and progress on the road on this device. It cannot be undone.</p>${cloud.on ? `<p>Your cloud save stays as it is. Keep its code to get it back:</p><div class="code">${pretty(cloud.link.code)}</div>` : ''}<button class="btn gold" data-act="close">Keep my progress</button><button class="btn red" data-act="erase2">Erase everything</button>`); },
   erase2() { if (cloud.on) cloud.off(); stale = true; try { localStorage.removeItem(KEY); localStorage.removeItem(BAK); } catch { /* nothing to erase */ } location.reload(); },
   page(v) { const why = shut[v]?.(); if (why) { sound('no'); toast(`${PAGES[v][0]} opens ${why}.`); return; } page = v; room = null; mapOpen = false; $('#page').scrollTop = 0; }, room(v) { if (v && $(`.floor.${v}`)?.classList.contains('shut')) { sound('no'); return; } room = v || null; $('#page').scrollTop = 0; }, pick(v) { picks[room] = v; }, bulk(v) { bulk = +v; },
   map() { mapOpen = !mapOpen; home(); $('#page').scrollTop = mapOpen ? $('.land.cur').offsetTop - $('#page').clientHeight / 2 + 60 : 0; },
@@ -471,10 +472,10 @@ const act = {
   startNew() { begin(); }, resume() { begin(meta.d.snap); if (!run.calm) act.pause(); }, reload() { location.reload(); },
   buyShop(v, e) { many(+e.dataset.n || 1, () => meta.buyShop(v)); }, buyTower(v) { many(1, () => meta.buyTowerShop(v)); },
   draw() { const c = meta.drawCard(); if (!c) return; const C = D.CARDS[c.id], left = meta.d.gems >= D.CARD_COST;
-    modal(`<div class="reveal r${C.rar}"><h2>${c.isNew ? 'New card!' : c.leveled ? `Level ${D.cardLevel(meta.d.cards[c.id])}!` : 'Another copy'}</h2><div class="flip"><i class="shine"></i><div class="turner"><div class="back"><img src="assets/crystal.png" alt=""></div>${cardHtml(c.id, C).replace(/data-act="equip"/, 'data-act="close"')}</div></div>
-      <p class="rar">${D.RARITY[C.rar]}</p><div class="after">${left ? `<button class="btn gold" data-act="draw">Draw another ${cur('gem', D.CARD_COST)}</button>` : ''}<button class="btn ${left ? '' : 'gold'}" data-act="close">${left ? 'Done' : 'Nice'}</button></div></div>`);
+    modal(`<div class="reveal r${C.rar}"><h2>${c.isNew ? 'A new relic!' : c.leveled ? `Level ${D.cardLevel(meta.d.cards[c.id])}!` : 'Found another'}</h2><div class="flip"><i class="shine"></i><div class="find">${relicHtml(c.id, C).replace(/data-act="equip"/, 'data-act="close"')}</div><img class="mound" src="assets/ruins.png" alt=""></div>
+      <p class="rar">${D.RARITY[C.rar]}</p><div class="after">${left ? `<button class="btn gold" data-act="draw">Search again ${cur('gem', D.CARD_COST)}</button>` : ''}<button class="btn ${left ? '' : 'gold'}" data-act="close">${left ? 'Done' : 'Nice'}</button></div></div>`);
     sound('cast'); setTimeout(() => sound('loot'), still ? 0 : 750); },
-  cardSlot() { many(1, () => meta.buyCardSlot()); }, equip(v) { if (!meta.toggleCard(v)) toast('All card slots are full. Tap an equipped card to free one.'); else sound('buy'); },
+  cardSlot() { many(1, () => meta.buyCardSlot()); }, equip(v) { if (!meta.toggleCard(v)) toast('Every place by the crystal is taken. Tap a relic there to put it back.'); else sound('buy'); },
   track(v, e) { many(1, () => meta.upgradeWeapon(v, e.dataset.k)); },
   close() { closeModal(); }, closeInfo() { hideInfo(); }, info(v) { showInfo(...v.split(':')); },
   // the plan

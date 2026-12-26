@@ -30,9 +30,9 @@ const EFFECTS = {
   steal: r => [['Health per bolt', '+' + (r.S.damage * r.S.steal).toFixed(2)]],
   folk: r => [['People now', r.folk.length], ['Lost this siege', r.lost]],
   land: r => [['Building spots', D.SLOTS.slice(2, r.S.land + 1).reduce((a, b) => a + b, 0)]],
-  manaKill: r => [['With cards and shrines', '×' + r.S.manaMult.toFixed(2)], ['A goblin drops', fmt(D.waveMana(r.wave) * r.S.manaMult)], ['A troll drops', fmt(D.ENEMIES.troll.mana * D.waveMana(r.wave) * r.S.manaMult)]],
-  manaWave: r => [['With cards', fmt(r.S.manaWave * (1 + r.card('tome')))]],
-  goldKill: r => [['With the land, cards and shrines', '×' + r.S.goldMult.toFixed(2)]],
+  manaKill: r => [['With relics and shrines', '×' + r.S.manaMult.toFixed(2)], ['A goblin drops', fmt(D.waveMana(r.wave) * r.S.manaMult)], ['A troll drops', fmt(D.ENEMIES.troll.mana * D.waveMana(r.wave) * r.S.manaMult)]],
+  manaWave: r => [['With relics', fmt(r.S.manaWave * (1 + r.card('tome')))]],
+  goldKill: r => [['With the land, relics and shrines', '×' + r.S.goldMult.toFixed(2)]],
   interest: r => [['Next payout', '+' + fmt(Math.min(r.mana * r.S.interest, 500 * r.tier))], ['Most per wave', 500 * r.tier]],
 };
 const NOTES = {
@@ -136,9 +136,9 @@ function spec(r, id, home) {
 }
 
 function card(r, id, home, copies) {
-  const C = D.CARDS[id], l = D.cardLevel(copies), top = D.CARD_COPIES.length, rows = [['Level', `${l} of ${top}`], ['Copies', copies]];
-  if (l < top) rows.push(['Next level at', D.CARD_COPIES[l] + ' copies']);
-  return { title: C.name, img: C.img, desc: C.d(C.v(l)), rows, more: Array.from({ length: top }, (_, i) => [`Level ${i + 1}${i + 1 === l ? ' (now)' : ''}`, C.d(C.v(i + 1))]), note: `${D.RARITY[C.rar]} card. Works only while equipped, from the start of your next siege.` };
+  const C = D.CARDS[id], l = D.cardLevel(copies), top = D.CARD_COPIES.length, rows = [['Level', `${l} of ${top}`], ['Found', copies + (copies === 1 ? ' time' : ' times')]];
+  if (l < top) rows.push(['Next level at', D.CARD_COPIES[l] + ' found']);
+  return { title: C.name, img: C.img, desc: C.d(C.v(l)), rows, more: Array.from({ length: top }, (_, i) => [`Level ${i + 1}${i + 1 === l ? ' (now)' : ''}`, C.d(C.v(i + 1))]), note: `${D.RARITY[C.rar]} relic. Works only while it is set by the crystal, from the start of your next siege.` };
 }
 
 function job(r, id) {
@@ -170,7 +170,7 @@ function castle(r) {
 function phoenix(r) {
   const p = r.tally.phoenix, l = r.card('phoenix'), used = r.usedPhoenix;
   return { title: 'Phoenix', img: 'phoenix', desc: used ? 'The phoenix brought your tower back, and its fire still burns: everything you have hits harder until this siege ends.' : 'Ready. The first time your tower falls, the phoenix brings it back at full health and throws every enemy outward.',
-    rows: [[used ? 'Damage now' : 'Damage after that, all siege', '+' + pct(D.PHOENIX.might(l))], ['Nothing can hurt the tower for', D.PHOENIX.safe(l) + 's'], ...(p ? [['Rose at', 'wave ' + p.wave]] : [])], note: 'Works once per siege. Higher card levels make both stronger.' };
+    rows: [[used ? 'Damage now' : 'Damage after that, all siege', '+' + pct(D.PHOENIX.might(l))], ['Nothing can hurt the tower for', D.PHOENIX.safe(l) + 's'], ...(p ? [['Rose at', 'wave ' + p.wave]] : [])], note: 'Works once per siege. Higher relic levels make both stronger.' };
 }
 
 export const info = { stat, build, evo, spec, card, job, enemy, castle, phoenix };
