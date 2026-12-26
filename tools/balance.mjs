@@ -40,7 +40,7 @@ function plan(meta, wave = 1) {
 }
 
 // Rough "how much do I want this" weights; the bot buys the lowest cost / weight.
-const WANT = { damage: 3, speed: 2, crit: 1, critMult: 0.9, range: 0.7, multi: 1.2, bounce: 1, health: 1.8, masonry: LAYOUT_M, drill: 1, folk: 6, grit: 1.2, land: LAYOUT === 'far' ? 12 : 0.4, regen: 1.6, armor: 1.4, thorns: 0.7, steal: 0.5, manaKill: 1.6, manaWave: 1.2, goldKill: 1.2, interest: 0.4 };
+const WANT = { damage: 3, speed: 2, crit: 1, critMult: 0.9, range: 0.7, multi: 1.2, bounce: 1, health: 1.8, masonry: LAYOUT_M, drill: 1, folk: 6, grit: 1.2, land: LAYOUT === 'far' ? 12 : 0.4, regen: 1.6, armor: 1.4, thorns: 0.7, manaKill: 1.6, manaWave: 1.2, goldKill: 1.2, hands: 0.9 };
 if (process.env.NOGRIT) delete WANT.grit; // never raise Villager Health
 function battle(meta, cap = 400) {
   const run = new Run({ ...meta.config(), twist: process.env.TWIST, plan: plan(meta), quiet: true, autoHorn: true, autoCast: !process.env.NOCAST }); run.horn(); let pw = 1;

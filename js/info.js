@@ -13,34 +13,33 @@ const { lockText } = D;
 
 // What each upgrade changes in practice.
 const EFFECTS = {
-  damage: r => [['Bolt', fmt(r.S.damage)], ['Overcharged bolt', fmt(r.S.damage * r.S.critMult)], ...Object.values(D.JOBS).filter(J => J.mult && (!J.lock || r.cfg.unlocks.has(J.lock))).map(J => [J.one, fmt(r.S.damage * r.S.drill * J.mult)]), ...open(r, 'tower').filter(id => D.BUILD[id].mult).map(id => [D.BUILD[id].name + ' Lv 1', fmt(r.force(id, D.BUILD[id], 1))])],
-  speed: r => [['One bolt every', secs(1 / r.S.speed)], ['Bolt damage per second', fmt(r.S.damage * r.S.speed * critAvg(r.S))]],
+  damage: r => [['Bolt', fmt(r.S.damage * r.S.aim)], ['Overcharged bolt', fmt(r.S.damage * r.S.aim * r.S.critMult)], ...Object.values(D.JOBS).filter(J => J.mult && (!J.lock || r.cfg.unlocks.has(J.lock))).map(J => [J.one, fmt(r.S.damage * r.S.drill * J.mult)]), ...open(r, 'tower').filter(id => D.BUILD[id].mult).map(id => [D.BUILD[id].name + ' Lv 1', fmt(r.force(id, D.BUILD[id], 1))])],
+  speed: r => [['One bolt every', secs(1 / r.S.speed)], ['Bolt damage per second', fmt(r.S.damage * r.S.aim * r.S.speed * critAvg(r.S))]],
   crit: r => [['Overcharged bolts hit for', '×' + r.S.critMult.toFixed(2)], ['Average damage gain', '+' + pct(critAvg(r.S) - 1)]],
   critMult: r => [['Focus', pct(r.S.crit)], ['Average damage gain', '+' + pct(critAvg(r.S) - 1)]],
-  range: r => [['Bolts reach', rings(r.S.range)], ['Aimed specials reach', rings(r.reach())]],
+  range: r => [['Bolts reach', rings(r.S.range)], ['Bolts hit harder by', '+' + pct(r.S.aim - 1)], ['Aimed specials reach', rings(r.reach())]],
   multi: () => [['Targets when it triggers', 3]],
   bounce: () => [['Extra enemies hit', 'up to 2']],
   drill: r => Object.values(D.JOBS).filter(J => J.mult && (!J.lock || r.cfg.unlocks.has(J.lock))).map(J => [J.one, `${fmt(r.S.damage * r.S.drill * J.mult)} every ${J.cd === 1 ? 'second' : J.cd + 's'}`]),
   health: r => ['goblin', 'orc', 'troll'].map(t => [D.ENEMIES[t].name + ' hits to fall', fmt(Math.ceil(r.S.health / (blow(r, t) * D.CASTLE_HIT * (1 - r.S.armor))))]),
   masonry: r => open(r, 'wall').map(id => [D.BUILD[id].name + ' strength', fmt(r.maxHp(id))]),
   grit: r => ['goblin', 'wolf', 'orc', 'archer'].map(t => [`${D.ENEMIES[t].name} hits, wave ${r.wave}`, hitsOnFolk(r, t)]),
-  regen: r => [['Full repair takes', r.S.regen > 0 ? fmt(r.S.health / r.S.regen) + 's of battle' : 'never']],
+  regen: r => [['Each bolt that hits mends', fmt(r.S.damage * r.S.aim * r.S.steal)], ['Full repair takes', r.S.regen > 0 ? fmt(r.S.health / r.S.regen) + 's of battle' : 'never']],
   armor: r => [['A blow of 100 becomes', fmt(100 * (1 - r.S.armor))]],
   thorns: r => [['Bosses lose', pct(r.S.thorns / 4)]],
-  steal: r => [['Health per bolt', '+' + (r.S.damage * r.S.steal).toFixed(2)]],
   folk: r => [['People now', r.folk.length], ['Lost this siege', r.lost]],
   land: r => [['Building spots', D.SLOTS.slice(2, r.S.land + 1).reduce((a, b) => a + b, 0)]],
   manaKill: r => [['With relics and shrines', '×' + r.S.manaMult.toFixed(2)], ['A goblin drops', fmt(D.waveMana(r.wave) * r.S.manaMult)], ['A troll drops', fmt(D.ENEMIES.troll.mana * D.waveMana(r.wave) * r.S.manaMult)]],
   manaWave: r => [['With relics', fmt(r.S.manaWave * (1 + r.card('tome')))]],
   goldKill: r => [['With the land, relics and shrines', '×' + r.S.goldMult.toFixed(2)]],
-  interest: r => [['Next payout', '+' + fmt(Math.min(r.mana * r.S.interest, 500 * r.tier))], ['Most per wave', 500 * r.tier]],
+  hands: r => [['A repair takes', secs(1 / (D.REPAIR * r.S.hands)) + ' per wall in battle']],
 };
 const NOTES = {
   damage: 'Specials and spike pits scale from it too.', range: 'Archers and towers have their own range, which this does not change.',
   health: 'Only used up by enemies who reach the tower, or by goblin archers in range.', masonry: 'Towers get stronger too, not only walls.',
   grit: 'Someone right behind a wall takes half damage from arrows. Raising this also gives wounded people the extra health.',
   regen: 'Works only during battle, and only on the castle. Builders mend walls and towers.', armor: 'Protects the castle, walls and towers, but not your people.', thorns: 'Triggers when enemies strike the castle, walls or towers in melee.',
-  folk: 'New people join whichever job you use that has the fewest hands.', land: 'More room means a longer wall to pay for and defend.', manaKill: 'Your people still have to carry the drops home.', manaWave: 'Paid at once, with no carrying.',
+  folk: 'New people join whichever job you use that has the fewest hands.', land: 'More room means a longer wall to pay for and defend.', manaKill: 'Your people still have to carry the drops home.', manaWave: 'Paid at once, with no carrying.', hands: 'Healers and guards walk faster too. It does not make anyone fight or heal faster.',
 };
 
 function stat(r, id, home) {
@@ -121,7 +120,7 @@ function build(r, id, b) { // b: the one standing on the map, if any
 }
 
 function spec(r, id, home) {
-  const W = D.WEAPONS[id], own = r.cfg.weapons[id], d = r.S.damage, w = k => W.tracks[k].val(own?.[k] || 0), more = [];
+  const W = D.WEAPONS[id], own = r.cfg.weapons[id], d = id === 'chain' ? r.S.damage : r.S.spell, w = k => W.tracks[k].val(own?.[k] || 0), more = [];
   const rows = Object.entries(W.tracks).map(([k, T]) => { const l = own?.[k] || 0; return [`${T.name} · Lv ${l}`, T.f(T.val(l)) + (l < D.WEAPON_MAX ? ` → ${T.f(T.val(l + 1))}` : ' (max)')]; });
   if (id === 'fireball') more.push(['Damage to each enemy', fmt(d * w('power'))]);
   if (id === 'nova') more.push(['Damage to each enemy', fmt(d * w('power'))], ['Reach', rings(r.S.range)]);
@@ -164,7 +163,7 @@ function castle(r) {
   const S = r.S;
   return { title: "The Wizard's Tower", img: D.keepFor(r.tier).img, desc: 'If it falls, the siege is over. The wizard shoots at the nearest enemy in range.',
     rows: [['Health', `${fmt(r.hp)} of ${fmt(S.health)}`], ['Repair', S.regen.toFixed(1) + '/s in battle'], ['Damage blocked', pct(S.armor)]],
-    more: [['Bolt damage', fmt(S.damage)], ['Bolts per second', S.speed.toFixed(2)], ['Overcharge', `${pct(S.crit)} for ×${S.critMult.toFixed(2)}`], ['Damage per second', fmt(S.damage * S.speed * critAvg(S))], ['Range', rings(S.range)]] };
+    more: [['Bolt damage', fmt(S.damage * S.aim)], ['Bolts per second', S.speed.toFixed(2)], ['Overcharge', `${pct(S.crit)} for ×${S.critMult.toFixed(2)}`], ['Damage per second', fmt(S.damage * S.aim * S.speed * critAvg(S))], ['Range', rings(S.range)]] };
 }
 
 function phoenix(r) {

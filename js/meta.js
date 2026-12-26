@@ -1,7 +1,7 @@
 // Everything that lasts between runs: gold, gems, runes, and what they bought.
 import * as D from './data.js';
 
-export const fresh = () => ({ v: 6, vet: false, hints: {}, hintsOff: false, fresh: [], gold: 0, gems: 0, runes: 0, shop: {}, towers: {}, cards: {}, equip: [], cardSlots: 1, weapons: {}, best: {}, claimed: [], plan: [], last: [], auto: true, autoWall: true, autoHorn: false, autoCast: false, autoRecruit: false, jobs: { builder: 1, bowman: 1, gatherer: 1 }, tier: 1, runs: 0, kills: 0, speed: 1, fast: 0, mute: false, snap: null, tot: {}, deeds: {}, day: null, gifts: { chest: 0, days: [], week: '', month: '', owed: [] }, fest: null, looks: {} });
+export const fresh = () => ({ v: 7, vet: false, hints: {}, hintsOff: false, fresh: [], gold: 0, gems: 0, runes: 0, shop: {}, towers: {}, cards: {}, equip: [], cardSlots: 1, weapons: {}, best: {}, claimed: [], plan: [], last: [], auto: true, autoWall: true, autoHorn: false, autoCast: false, autoRecruit: false, jobs: { builder: 1, bowman: 1, gatherer: 1 }, tier: 1, runs: 0, kills: 0, speed: 1, fast: 0, mute: false, snap: null, tot: {}, deeds: {}, day: null, gifts: { chest: 0, days: [], week: '', month: '', owed: [] }, fest: null, looks: {} });
 
 export class Meta {
   constructor(data) {
@@ -10,6 +10,7 @@ export class Meta {
     if (this.d.v < 4) this.oneWall();
     if (this.d.v < 5) this.dropGoldWave();
     if (this.d.v < 6) { this.d.vet = this.d.runs > 0 || this.d.claimed.length > 0; this.d.hintsOff = this.d.vet; this.d.v = 6; } // played before Tier 1 became a tutorial: nothing is locked again
+    if (this.d.v < 7) this.tidyUpgrades();
     for (const t in this.d.best) this.reach(+t, this.d.best[t]); // rewards added in an update, for waves already reached
   }
   toRings() { // older saves: move square tiles onto the rings, towers first; supplies back for any that no longer fit
@@ -37,6 +38,14 @@ export class Meta {
     d.gold += back([20, 1.1], d.shop.goldWave); delete d.shop.goldWave;
     if (d.snap) { d.snap.mana += back([15, 1.12], d.snap.lv?.goldWave); if (d.snap.lv) delete d.snap.lv.goldWave; }
     d.v = 5;
+  }
+  tidyUpgrades() { // Moneylender is gone and Soul Siphon is part of Mending Stone: everything spent on them comes back
+    const d = this.d, back = (c, l) => { let v = 0; for (let i = 0; i < (l || 0); i++) v += D.cost(c, i); return v; };
+    for (const [id, shop, run] of [['interest', [120, 1.13], [30, 1.13]], ['steal', [200, 1.12], [40, 1.12]]]) {
+      d.gold += back(shop, d.shop[id]); delete d.shop[id]; d.fresh = d.fresh.filter(x => x !== id);
+      for (const s of [d.snap, d.day?.snap]) if (s?.lv?.[id]) { s.mana += back(run, s.lv[id]); delete s.lv[id]; }
+    }
+    d.v = 7;
   }
   // unlocked specials with their upgrade levels
   specials() {

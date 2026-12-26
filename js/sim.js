@@ -67,6 +67,7 @@ export class Run {
   recalc() {
     const old = this.S?.health, S = {};
     for (const id in D.STATS) S[id] = D.STATS[id].val(this.level(id)); // locked upgrades still have their starting value
+    S.steal = D.siphon(this.level('regen')); S.aim = D.aim(this.level('range'));
     S.damage *= (1 + this.card('blades')) * (1 + this.fervor());
     S.speed *= 1 + this.card('haste');
     S.health *= 1 + this.card('heart');
@@ -75,6 +76,7 @@ export class Run {
     S.range *= 1 + this.card('glass');
     S.multi += this.card('volley');
     S.damage *= this.twist.damage || 1; S.range *= this.twist.range || 1;
+    S.spell = S.damage * S.aim * (1 + Math.min(1, S.crit) * (S.critMult - 1) / 2); // the specials he casts: true aim and half the gain from overcharge count for them too
     let shrine = 0;
     for (const b of this.grid) if (b?.type === 'shrine' && b.prog >= 1) shrine += D.shrineBonus(b.lvl, this.cfg.towers.shrine || 0) * (b.B.income || 1) * (1 + (b.boost || 0));
     this.towers = this.grid.filter(b => b?.B.kind === 'tower' && b.prog >= 1);
@@ -294,7 +296,7 @@ export class Run {
   }
   walk(f, x, y, dt) {
     if (f.at) this.leave(f); f.in = false;
-    const dx = x - f.x, dy = y - f.y, d = Math.hypot(dx, dy), m = (this.calm ? 105 : 70) * dt;
+    const dx = x - f.x, dy = y - f.y, d = Math.hypot(dx, dy), m = (this.calm ? 105 : 70) * this.S.hands * dt;
     f.moving = d > 2; if (f.moving) turn(f, dx, dy); if (d <= m) { f.x = x; f.y = y; return true; }
     f.x += dx / d * m; f.y += dy / d * m; f.ph += m; return d < 4;
   }
@@ -417,7 +419,7 @@ export class Run {
     }
   }
   work(b, dt) {
-    if (this.calm) dt *= D.CALM_WORK;
+    dt *= this.S.hands * (this.calm ? D.CALM_WORK : 1);
     if (b.prog < 1) {
       const p = Math.min(dt / b.B.work, 1 - b.prog); b.prog += p; b.hp = Math.min(b.max, b.hp + b.max * 0.7 * p);
       if (b.prog >= 0.9999) { b.prog = 1; this.recalc(); }
@@ -445,7 +447,7 @@ export class Run {
   endWave() {
     const S = this.S;
     if (this.cfg.fest) this.earn.flames++; this.wave++; this.calm = true; this.calmT = 0; this.newWave = true; this.rebornT = 0; this.rifts = []; this.fires = [];
-    this.mana += S.manaWave * (1 + this.card('tome')) + Math.min(this.mana * S.interest, 500 * this.tier);
+    this.mana += S.manaWave * (1 + this.card('tome'));
     this.promote();
     for (let i = 0; i < D.FREE_RETURN && this.lost; i++) { this.bringBack(); this.tally.back = (this.tally.back || 0) + 1; this.emit({ k: 'back' }); } // so losing everyone is never the end
     this.emit({ k: 'wave', w: this.wave });
@@ -607,7 +609,7 @@ export class Run {
     this.chain(this.tip(), this.nearest(e, 60, 1, new Set([e]))[0] || e, this.weapon('chain', 'count') + sum('more'), this.S.damage * this.weapon('chain', 'power'), 'chain', 60 + Math.max(0, ...o.map(b => b.B.farther)));
   }
   stormChance() { return this.weapon('chain', 'chance') + this.of('obelisk').reduce((a, b) => a + b.B.chance, 0); }
-  boltDamage() { return this.S.damage * (1 + this.card('fury') * (1 - this.hp / this.S.health)); }
+  boltDamage() { return this.S.damage * this.S.aim * (1 + this.card('fury') * (1 - this.hp / this.S.health)); }
 
   // --- main loop ------------------------------------------------------------
   step(dt) {
@@ -827,17 +829,17 @@ export class Run {
       if (x === undefined) { const c = this.crowd(WIZ, this.reach()); if (!c) return false; x = c.x; y = c.y; }
       if (Math.hypot(x, y) > this.reach()) return false;
     }
-    if (id === 'fireball') this.shots.push({ k: 'shell', by: id, size: 34, ...this.tip(), tx: x, ty: y, t: 0, dur: 0.45, r: w('size'), dmg: S.damage * w('power') });
+    if (id === 'fireball') this.shots.push({ k: 'shell', by: id, size: 34, ...this.tip(), tx: x, ty: y, t: 0, dur: 0.45, r: w('size'), dmg: S.spell * w('power') });
     else if (id === 'nova') {
       if (!this.nearest(WIZ, S.range)[0] && !this.of('frost').some(b => this.nearest(b, b.B.range * b.B.burst)[0])) return false;
-      for (const e of this.enemies) if (!e.dead && dist(e, WIZ) < S.range + e.E.r) { e.frozen = w('dur'); this.hit(e, S.damage * w('power'), 'nova'); }
+      for (const e of this.enemies) if (!e.dead && dist(e, WIZ) < S.range + e.E.r) { e.frozen = w('dur'); this.hit(e, S.spell * w('power'), 'nova'); }
       this.emit({ k: 'nova', r: S.range });
     } else if (id === 'ward') this.wardT = w('dur');
     else if (id === 'golden') this.goldenT = w('dur');
-    else if (id === 'vortex') this.rifts.push({ x, y, r: 55, t: w('dur'), tick: 0, dmg: S.damage * w('power'), hold: true, by: id, from: this.tip() });
+    else if (id === 'vortex') this.rifts.push({ x, y, r: 55, t: w('dur'), tick: 0, dmg: S.spell * w('power'), hold: true, by: id, from: this.tip() });
     else if (id === 'meteor') for (let i = 0; i < w('count'); i++) {
       const a = Math.random() * 6.3, d = i ? Math.sqrt(Math.random()) * 50 : 0;
-      this.shots.push({ k: 'meteor', by: id, size: 36, ...this.tip(), tx: x + Math.cos(a) * d, ty: y + Math.sin(a) * d, t: -i * 0.22, dur: 0.85, r: 40, dmg: S.damage * w('power') });
+      this.shots.push({ k: 'meteor', by: id, size: 36, ...this.tip(), tx: x + Math.cos(a) * d, ty: y + Math.sin(a) * d, t: -i * 0.22, dur: 0.85, r: 40, dmg: S.spell * w('power') });
     }
     this.timers[id] = w('cd'); this.tally.casts = (this.tally.casts || 0) + 1; this.emit({ k: 'cast', id, x, y }); this.join(id, x, y); return true;
   }

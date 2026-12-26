@@ -93,3 +93,7 @@ The menus were redesigned in 1.42 to 1.45 so the game stands apart from other to
 - **Pocket Change Games splash** (inline in `index.html`): the shared studio animation (`assets/brand/splash_sheet.png`) with this game's wizard and goblin around it. It doubles as the loading screen until `js/main.js` sends `keep-ready`. `assets/brand/logo.png` is its last frame, for Credits and `privacy.html`.
 - **Play stats** (`js/stats.js`): anonymous, off switch in Settings, only sent from the live site. `tools/supabase_stats.sql` sets up the table once; `node tools/report.mjs` prints the totals (needs the private report key in `~/.wizards-keep-report-key`). Until the script is run, events wait on the device.
 - **Lantern Festival** (`FEST` in `js/data.js`, `fest`/`addFlames`/`light` in `js/meta.js`): two weeks on, two weeks off, from 2026-12-26. A wave beaten is 1 flame, a lamp thief (every fifth wave) 5, at most 120 a day; 1,000 flames light all 14 lanterns, so about 9 days of play finish it.
+
+## Who does the damage
+
+The wizard is meant to be the star. In a well-upgraded siege his bolts and specials do 55-65% of the damage, towers and people most of the rest, and Briar Walls and pits under a quarter: they buy time. `S.aim` (Far Sight) and overcharge strengthen the specials he casts (`S.spell`); Stormcall scales from Bolt Power alone, because it rides on every bolt. Save version 7 removed Moneylender and folded Soul Siphon into Mending Stone, with refunds (`tidyUpgrades` in `js/meta.js`).
