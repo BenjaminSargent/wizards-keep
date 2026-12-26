@@ -1,5 +1,5 @@
 // All tunable game numbers live here. No drawing, no saving.
-export const VERSION = 13; // shown in the game; tools/publish.sh raises it
+export const VERSION = 14; // shown in the game; tools/publish.sh raises it
 
 // The world is a set of rings around the wizard's tower at (0, 0). Each ring is cut into slots about CS wide.
 // Slot 0 of a ring points north and they run clockwise. Cell 0 is the castle itself; buildable rings start at 2.
@@ -42,7 +42,8 @@ export const fromSquare = c => {
 export const FRONTS = [{ name: 'north', x: 0, y: -1, w: 1 }, { name: 'east', x: 1, y: 0, w: 8 }, { name: 'west', x: -1, y: 0, w: 16 }, { name: 'south', x: 0, y: 1, w: 26 }];
 export const fronts = w => FRONTS.filter(f => f.w <= w);
 // The wizard's tower grows with the land. tip: its crystal, where bolts and specials come from.
-export const KEEPS = [[10, -58, 0.8], [10, -58, 0.8], [12, -64, 0.85], [0, -93, 0.9], [0, -92, 0.9], [0, -96, 0.9]].map(([x, y, size], i) => ({ img: i ? 'keep' + (i + 1) : 'keep', size, tip: { x, y } }));
+// mage: where the wizard stands, at the rim of its battlements.
+export const KEEPS = [[10, -58, 0.8, -21], [10, -58, 0.8, -21], [12, -64, 0.85, -27], [0, -93, 0.9, -17], [0, -92, 0.9, -51], [0, -96, 0.9, -45]].map(([x, y, size, mage], i) => ({ img: i ? 'keep' + (i + 1) : 'keep', size, tip: { x, y }, mage }));
 export const keepFor = land => KEEPS[Math.max(0, Math.min(KEEPS.length - 1, land - 3))];
 export const spawnDist = land => (land + 5) * CS;
 
@@ -71,7 +72,7 @@ export const STATS = {
   multi:    { tab: 'attack', name: 'Multishot', desc: 'Chance to shoot 3 targets at once.', max: 50, val: l => 0.01 * l, f: pct, run: [25, 1.12], shop: [80, 1.12], lock: 'multi' },
   bounce:   { tab: 'attack', name: 'Ricochet', desc: 'Chance for a bolt to bounce to 2 more enemies.', max: 50, val: l => 0.01 * l, f: pct, run: [40, 1.12], shop: [150, 1.12], lock: 'bounce' },
 
-  drill:    { tab: 'attack', name: 'Archer Training', desc: 'Damage of your castle archers, as a share of the wizard\'s.', max: 60, val: l => 0.4 + 0.02 * l, f: pct, run: [10, 1.1], shop: [20, 1.11] },
+  drill:    { tab: 'attack', name: 'Combat Training', desc: 'Damage of your archers, guards, alchemists and apprentices, as a share of the wizard\'s.', max: 60, val: l => 0.4 + 0.02 * l, f: pct, run: [10, 1.1], shop: [20, 1.11] },
 
   health:   { tab: 'defense', name: 'Castle Health', desc: 'How much punishment the castle can take once the enemy reaches the tower.', max: 999, val: l => 25 * (1 + 0.6 * l) * Math.pow(1.025, l), f: num, run: [5, 1.085], shop: [10, 1.085] },
   masonry:  { tab: 'defense', name: 'Masonry', desc: 'Strength of every wall and tower you place.', max: 999, val: l => (1 + 0.3 * l) * Math.pow(1.015, l), f: v => '×' + v.toFixed(2), run: [6, 1.085], shop: [10, 1.085] },
@@ -81,7 +82,7 @@ export const STATS = {
   thorns:   { tab: 'defense', name: 'Thorns', desc: 'Attackers lose this much of their full health per hit. Bosses take a quarter.', max: 50, val: l => 0.01 * l, f: pct, run: [30, 1.12], shop: [80, 1.12], lock: 'thorns' },
   steal:    { tab: 'defense', name: 'Life Drain', desc: 'Heals the castle by this share of the damage your bolts do. It does not mend walls, towers or people.', max: 50, val: l => 0.005 * l, f: v => (v * 100).toFixed(1) + '%', run: [40, 1.12], shop: [200, 1.12], lock: 'steal' },
 
-  folk:     { tab: 'utility', name: 'Villagers', desc: 'People you can put to work as builders, archers or gatherers.', max: 12, val: l => 3 + l, f: v => v, run: [50, 1.75], shop: [120, 2] },
+  folk:     { tab: 'utility', name: 'Villagers', desc: 'People you can put to work, as builders, archers, guards and more.', max: 17, val: l => 3 + l, f: v => v, run: [50, 1.75], shop: [120, 1.9] },
   land:     { tab: 'utility', name: 'Land', desc: 'How far from the tower you can build. The view widens and your tower grows grander with it.', max: MAXLAND - 3, val: l => 3 + l, f: v => v - 1 + ' rings', run: [45, 2], shop: [250, 3.2] },
   manaKill: { tab: 'utility', name: 'Plunder', desc: 'How much every enemy drops.', max: 150, val: l => 1 + 0.03 * l, f: v => '×' + v.toFixed(2), run: [8, 1.1], shop: [15, 1.1] },
   manaWave: { tab: 'utility', name: 'Wave Supplies', desc: 'Supplies when a wave is beaten.', max: 150, val: l => 6 + 5 * l, f: num, run: [10, 1.1], shop: [15, 1.1] },
@@ -101,6 +102,9 @@ export const BUILD = {
   stone:    { kind: 'wall', name: 'Stone Wall', desc: 'Four times as tough as logs.', build: 9, grow: 1.03, shop: [60, 1.3], hp: 145, path: 7, work: 4, lock: 'stone' },
   runewall: { kind: 'wall', name: 'Rune Wall', desc: 'Very tough, and burns whatever strikes it.', build: 25, grow: 1.03, shop: [400, 1.3], hp: 290, path: 9, work: 6, lock: 'runewall', burn: 0.6 },
   spikes:   { kind: 'trap', name: 'Spike Pit', img: 'spikes', desc: 'Hurts and slows everything that walks over it. Best in a gap.', build: 9, grow: 1.18, shop: [40, 1.35], mult: 0.55, slow: 0.3, work: 3, lock: 'spikes' },
+  // Shelters for your people. They need no tower permit. room: how many fit at level 1. cap: how many you can have.
+  watch:    { kind: 'post', name: 'Archer Tower', img: 'watch', desc: 'Archers, alchemists and spare apprentices climb up by themselves. Up there they see farther, hit harder and cannot be touched until the tower falls.', build: 14, grow: 1.45, shop: [60, 1.35], hp: 90, path: 6, work: 5, room: 2, cap: 4, far: 1.3, lock: 'watch' },
+  bunker:   { kind: 'post', name: 'Bunker', img: 'bunker', desc: 'Anyone but a guard runs inside when an enemy gets close, and goes back to work once it is clear. Fighters shoot out through the slits. Supplies can be dropped off here too.', build: 18, grow: 1.6, shop: [80, 1.35], hp: 190, path: 7, work: 6, room: 3, cap: 3, lock: 'bunker' },
   // Every tower is paired with one of the wizard's specials (with): it does a small version of it on its own, and joins in when you cast it (joins).
   // The ids are older than the pairing, and saves use them, so they stay.
   ballista: { kind: 'tower', name: 'Flame Tower', img: 'flame', with: 'fireball', desc: 'Throws small fireballs.', joins: 'It hurls one of its own at your target too, from any distance.', build: 30, shop: [50, 1.35], range: 130, cd: 1.9, mult: 1.5, blast: 26 },
@@ -134,28 +138,42 @@ export const helper = special => Object.keys(BUILD).find(id => BUILD[id].with ==
 export const bannerGuard = (lvl, shop) => Math.min(0.5, 0.2 + 0.01 * (lvl - 1) + 0.005 * shop), WARD_HASTE = 1.5;
 export const bannerHaste = (lvl, shop) => Math.min(1.5, 0.5 + 0.03 * (lvl - 1) + 0.01 * shop);
 export const WAS = { giantslayer: 'inferno', dragonfire: 'starfall', plague: 'maw' }; // in sieges saved before version 13, by the names their damage was recorded under
-export const sourceName = k => (BUILD[k] || WEAPONS[k] || Object.values(EVOLVE).find(f => f.img === k)).name;
+export const sourceName = k => (BUILD[k] || WEAPONS[k] || JOBS[k] || Object.values(EVOLVE).find(f => f.img === k)).name;
 export const shopPower = shop => 1 + 0.12 * shop;
 export const towerPower = (lvl, shop) => (1 + 0.3 * (lvl - 1)) * shopPower(shop);
-export const upgradeCost = (t, lvl) => Math.ceil(BUILD[t].build * 0.6 * Math.pow(1.32, lvl));
+export const upgradeCost = (t, lvl) => Math.ceil(BUILD[t].kind === 'post' ? BUILD[t].build * 1.5 * Math.pow(1.7, lvl) : BUILD[t].build * 0.6 * Math.pow(1.32, lvl));
 export const frostSlow = (lvl, shop) => Math.min(0.6, 0.25 + 0.015 * (lvl - 1) + 0.01 * shop);
 export const shrineBonus = (lvl, shop) => 0.12 + 0.03 * (lvl - 1) + 0.02 * shop;
 export const TOWER_MAX = 25;
+export const maxLv = t => BUILD[t].kind === 'post' ? POST_MAX : BUILD[t].kind === 'tower' ? TOWER_MAX : 1;
 
-// Jobs for the castle folk.
+// Jobs for the castle folk. tough: share of Villager Health. carry: drops per trip. shoots: can use an archer tower.
 export const JOBS = {
-  builder:  { name: 'Builders', img: 'builder', desc: 'Raise walls, and repair them mid-battle' },
-  bowman:   { name: 'Archers', img: 'bowman', desc: 'Shoot from behind the outer walls' },
-  gatherer: { name: 'Gatherers', img: 'gatherer', desc: 'Carry the most, and fetch drops mid-battle' },
+  builder:    { name: 'Builders', one: 'Builder', img: 'builder', tough: 1, carry: 2, desc: 'Raise walls, and repair them mid-battle' },
+  bowman:     { name: 'Archers', one: 'Archer', img: 'bowman', tough: 1, carry: 2, shoots: true, range: 125, cd: 1, mult: 1, desc: 'Shoot from behind the outer walls, or from an archer tower' },
+  gatherer:   { name: 'Gatherers', one: 'Gatherer', img: 'gatherer', tough: 1, carry: 5, desc: 'Carry the most, and fetch drops mid-battle' },
+  guard:      { name: 'Guards', one: 'Guard', img: 'guard', tough: 3.5, carry: 2, range: 40, cd: 1, mult: 1.6, lock: 'job-guard', desc: 'Hold the gaps and draw enemies away from the others. Their spears reach over a wall' },
+  apprentice: { name: 'Apprentices', one: 'Apprentice', img: 'apprentice', tough: 0.8, carry: 2, shoots: true, range: 120, cd: 1.4, mult: 0.8, lock: 'job-apprentice', desc: 'Stationed in your magic towers to make them stronger. With no tower free, they fight with sparks' },
+  healer:     { name: 'Healers', one: 'Healer', img: 'healer', tough: 1, carry: 2, lock: 'job-healer', desc: 'Mend wounded people, in battle and between waves, until their salve runs out' },
+  bomber:     { name: 'Alchemists', one: 'Alchemist', img: 'bomber', tough: 1, carry: 2, shoots: true, range: 110, cd: 2.4, mult: 1.3, blast: 28, lock: 'job-bomber', desc: 'Throw fire flasks into crowds, from behind the walls or from an archer tower' },
 };
+// People who live through enough waves of a siege rise in rank: sturdier, and better at whatever they do.
+export const RANKS = [['Recruit', 0], ['Veteran', 5], ['Elite', 12], ['Champion', 22]], RANK_GAIN = 0.2;
+export const rankOf = f => RANKS.findLastIndex(r => (f.waves || 0) >= r[1]);
+export const CREW = 0.35, FOCUS = 0.04;      // an apprentice in a tower: how much stronger it gets, and how much faster every special recharges
+export const HEAL = 0.12, SALVE = 1.2;       // a healer: share of someone's health mended a second, and how much per wave in all
+export const TAUNT = 0.55;                   // enemies see guards as this much closer than they are
+export const FEAR = 58;                      // with a bunker nearby, people run for it when an enemy with a clear path is this close
+export const FALL = 0.25;                    // health lost when the building around someone collapses
+export const POST_MAX = 5, postRoom = b => b.B.room + (b.lvl >> 1), postHp = lvl => 1 + 0.35 * (lvl - 1), postPower = lvl => 1.2 + 0.1 * (lvl - 1);
 export const WARY = 60;         // gatherers leave a drop alone if an enemy is this close to it
 export const PEOPLE_HIT = 1.7;  // how hard blows land on people
 export const COVER = 0.5;        // share of arrow damage that reaches someone standing right behind a wall
+export const REST_TO = 0.5;       // and with a healer around, they wait until they are back to this
 export const BADLY_HURT = 0.2;  // below this share of health, people stay inside during battle
 export const FREE_RETURN = 1; // fallen villagers who come back free after each wave
 export const recruitCost = (wave, n) => Math.ceil(12 * waveMana(wave) * Math.pow(1.3, n));
-export const BOW_RANGE = 125, REPAIR = 0.1, CALM_WORK = 4;
-export const CARRY = { gatherer: 5, builder: 2, bowman: 2 }; // drops carried per trip
+export const REPAIR = 0.1, CALM_WORK = 4;
 export const SPELL_REACH = 1.5; // aimed specials reach this many times the wizard's range
 
 // The wizard's specials. Unlocked by reaching waves, upgraded with runes, cast by the player (or by Auto-cast).
@@ -240,6 +258,14 @@ export const MILESTONES = (() => {
     { t: 2, w: 15, unlock: 'sp-vortex', name: 'Arcane Vortex special', runes: 5 },
     { t: 2, w: 35, unlock: 'sp-golden', name: 'Golden Hour special', runes: 5 },
     { t: 1, w: 5, unlock: 'spikes', name: 'Spike Pit', gems: 20 },
+    { t: 1, w: 7, unlock: 'watch', name: 'Archer Tower', info: 'build:watch' },
+    { t: 1, w: 8, unlock: 'job-guard', name: 'New job: Guards', info: 'job:guard' },
+    { t: 1, w: 14, unlock: 'job-apprentice', name: 'New job: Apprentices, who power up your towers', info: 'job:apprentice' },
+    { t: 1, w: 16, unlock: 'bunker', name: 'Bunker', info: 'build:bunker' },
+    { t: 1, w: 22, unlock: 'job-healer', name: 'New job: Healers', info: 'job:healer' },
+    { t: 1, w: 38, unlock: 'job-bomber', name: 'New job: Alchemists', info: 'job:bomber' },
+    { t: 2, w: 25, unlock: 'vets', name: 'Everyone starts each siege as a Veteran' },
+    { t: 5, w: 25, unlock: 'elite', name: 'Everyone starts each siege as an Elite' },
     { t: 1, w: 12, unlock: 'timber', name: 'Reinforced Wall' },
     { t: 1, w: 32, unlock: 'stone', name: 'Stone Wall' },
     { t: 1, w: 10, unlock: 'frost', name: 'Frost Crystal tower' },

@@ -38,3 +38,7 @@ Plain JavaScript on a canvas: no build step, no libraries.
 Things learned: keep walls worth building (compare with `none`), and make sure nothing can attack from beyond every defender's reach, or waves never end.
 
 Art: PixelLab. Characters walk and attack from sheets in `assets/anim/`, packed by `tools/build_anims.py` (needs ffmpeg), which also writes `js/anims.js`.
+
+## People
+
+Jobs live in `JOBS` in `js/data.js`: builders, archers, gatherers, guards, apprentices, healers and alchemists. Apprentices are stationed in magic towers (`CREW`: how much stronger the tower gets). Archer towers and bunkers are `kind: 'post'` buildings; `f.at` is the building someone is inside, `f.goal` the one they are heading to. People who live through enough waves of a siege rise through `RANKS`. The `mage` sheet is the wizard on the tower; `KEEPS[].mage` is where he stands.

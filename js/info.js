@@ -13,14 +13,14 @@ const { lockText } = D;
 
 // What each upgrade changes in practice.
 const EFFECTS = {
-  damage: r => [['Bolt', fmt(r.S.damage)], ['Critical bolt', fmt(r.S.damage * r.S.critMult)], ['Archer arrow', fmt(r.S.damage * r.S.drill)], ...open(r, 'tower').filter(id => D.BUILD[id].mult).map(id => [D.BUILD[id].name + ' Lv 1', fmt(r.force(id, D.BUILD[id], 1))])],
+  damage: r => [['Bolt', fmt(r.S.damage)], ['Critical bolt', fmt(r.S.damage * r.S.critMult)], ...Object.values(D.JOBS).filter(J => J.mult && (!J.lock || r.cfg.unlocks.has(J.lock))).map(J => [J.one, fmt(r.S.damage * r.S.drill * J.mult)]), ...open(r, 'tower').filter(id => D.BUILD[id].mult).map(id => [D.BUILD[id].name + ' Lv 1', fmt(r.force(id, D.BUILD[id], 1))])],
   speed: r => [['One bolt every', secs(1 / r.S.speed)], ['Bolt damage per second', fmt(r.S.damage * r.S.speed * critAvg(r.S))]],
   crit: r => [['Critical bolts hit for', '×' + r.S.critMult.toFixed(2)], ['Average damage gain', '+' + pct(critAvg(r.S) - 1)]],
   critMult: r => [['Critical chance', pct(r.S.crit)], ['Average damage gain', '+' + pct(critAvg(r.S) - 1)]],
   range: r => [['Bolts reach', rings(r.S.range)], ['Aimed specials reach', rings(r.reach())]],
   multi: () => [['Targets when it triggers', 3]],
   bounce: () => [['Extra enemies hit', 'up to 2']],
-  drill: r => [['Damage per arrow', fmt(r.S.damage * r.S.drill)], ['Arrows per archer', '1 a second']],
+  drill: r => Object.values(D.JOBS).filter(J => J.mult && (!J.lock || r.cfg.unlocks.has(J.lock))).map(J => [J.one, `${fmt(r.S.damage * r.S.drill * J.mult)} every ${J.cd === 1 ? 'second' : J.cd + 's'}`]),
   health: r => ['goblin', 'orc', 'troll'].map(t => [D.ENEMIES[t].name + ' hits to fall', fmt(Math.ceil(r.S.health / (blow(r, t) * D.CASTLE_HIT * (1 - r.S.armor))))]),
   masonry: r => open(r, 'wall').map(id => [D.BUILD[id].name + ' strength', fmt(r.maxHp(id))]),
   grit: r => ['goblin', 'wolf', 'orc', 'archer'].map(t => [D.ENEMIES[t].name + ' hits to kill', hitsOnFolk(r, t)]),
@@ -41,7 +41,7 @@ const NOTES = {
   health: 'Only used up by enemies who reach the tower, or by goblin archers in range.', masonry: 'Towers get stronger too, not only walls.',
   grit: 'Someone right behind a wall takes half damage from arrows. Raising this also gives wounded people the extra health.',
   regen: 'Works only during battle, and only on the castle. Builders mend walls and towers.', armor: 'Protects the castle, walls and towers, but not your people.', thorns: 'Triggers when enemies strike the castle, walls or towers in melee.',
-  folk: 'New people join the job with the fewest hands.', land: 'More room means a longer wall to pay for and defend.', manaKill: 'Your people still have to carry the drops home.', manaWave: 'Paid at once, with no carrying.',
+  folk: 'New people join whichever job you use that has the fewest hands.', land: 'More room means a longer wall to pay for and defend.', manaKill: 'Your people still have to carry the drops home.', manaWave: 'Paid at once, with no carrying.',
 };
 
 function stat(r, id, home) {
@@ -90,7 +90,7 @@ function build(r, id, b) { // b: the one standing on the map, if any
   const max = r.maxHp(id);
   if (b) {
     rows.push(['State', b.prog < 1 ? `Being built, ${Math.floor(b.prog * 100)}%` : b.max && b.hp < b.max ? 'Damaged' : 'Good']);
-    if (B.kind === 'tower') rows.push(['Level', `${b.lvl} of ${D.TOWER_MAX}`]);
+    if (D.maxLv(id) > 1) rows.push(['Level', `${b.lvl} of ${D.maxLv(id)}`]); if (B.kind === 'tower' && r.hasJob('apprentice')) rows.push(['Apprentices on duty', b.boost ? '+' + pct(b.boost) + ' power' : 'none']);
     if (b.max) rows.push(['Strength', `${fmt(b.hp)} of ${fmt(b.max)}`]);
     rows.push(['Removing returns', fmt(r.refund(b.c)) + ' supplies']);
   } else {
@@ -99,12 +99,18 @@ function build(r, id, b) { // b: the one standing on the map, if any
   }
   if (B.kind === 'wall') { for (const t of ['goblin', 'orc', 'troll', 'ram']) more.push([D.ENEMIES[t].name + ' hits to break', hitsOnWall(r, b ? b.hp : max, t)]); if (B.burn) more.push(['Burns attackers for', fmt(r.S.damage * B.burn * D.shopPower(shop))]); }
   if (B.kind === 'trap') more.push(['Damage per second', fmt(r.S.damage * B.mult * D.shopPower(shop))], ['Slows by', pct(B.slow)]);
+  if (B.kind === 'post') {
+    const at = l => D.postRoom({ B, lvl: l }); more.push(['Room for', at(lvl) + (lvl < D.POST_MAX ? ` people (${at(D.POST_MAX)} at level ${D.POST_MAX})` : ' people')]);
+    if (id === 'watch') more.push(['Damage from up there', '+' + pct(D.postPower(lvl) * D.shopPower(shop) - 1)], ['Range from up there', '+' + pct(B.far - 1)]);
+    more.push(['If it falls, those inside lose', pct(D.FALL) + ' of their health']); for (const t of ['goblin', 'orc', 'troll', 'ram']) more.push([D.ENEMIES[t].name + ' hits to break', hitsOnWall(r, b ? b.hp : max, t)]);
+    if (b && b.lvl < D.POST_MAX) more.push(['Upgrade cost', fmt(D.upgradeCost(id, lvl)) + ' supplies']);
+  }
   if (B.kind === 'tower') more.push(...fights(r, id, B, lvl, shop));
   if (b && B.kind === 'tower' && b.lvl < D.TOWER_MAX) more.push(['Next level', id === 'shrine' ? '+' + pct(D.shrineBonus(lvl + 1, shop) * (B.income || 1)) + ' income' : id === 'banner' ? '+' + pct(D.bannerHaste(lvl + 1, shop)) + ' speed' : fmt(r.force(id, B, lvl + 1)) + ' damage'], ['Upgrade cost', fmt(D.upgradeCost(id, lvl)) + ' supplies']);
   if (D.EVOLVE[id] && !b?.evo) more.push(['Evolves into', D.EVOLVE[id].name], ['Needs', (r.knows(id) ? '' : lockText('evo-' + id) + ', then ') + `level ${D.EVOLVE_LV} and ${fmt(D.evolveCost(id))} supplies`]);
   more.push(['Workshop bonus', `+${pct(D.shopPower(shop) - 1)}, next +${pct(D.shopPower(shop + 1) - 1)}`]);
   const note = !r.unlocked(id) ? 'Unlock: ' + lockText(B.lock) : B.kind === 'wall' ? 'Trolls, rams and warlords break straight through walls. The rest look for a gap first. A stronger wall can be built right over a weaker one.'
-    : B.kind === 'trap' ? 'Enemies cannot damage it.' : `Uses a tower permit. ${B.one ? 'You can have one' : 'You can have two'} of these.`;
+    : B.kind === 'post' ? `Needs no tower permit. You can have ${B.cap}.` : B.kind === 'trap' ? 'Enemies cannot damage it.' : `Uses a tower permit. ${B.one ? 'You can have one' : 'You can have two'} of these.`;
   return { title: B.name, img: B.img || id, desc: B.desc + joins(B), rows, more, note };
 }
 
@@ -130,10 +136,15 @@ function card(r, id, home, copies) {
 }
 
 function job(r, id) {
-  const J = D.JOBS[id], rows = [['Working', r.jobs[id]], ['Lost this siege', r.fell[id]], ['Health each', fmt(r.S.grit)], ['Drops carried per trip', D.CARRY[id]]];
-  const more = id === 'bowman' ? [['Damage per arrow', fmt(r.S.damage * r.S.drill)], ['Range', rings(D.BOW_RANGE)]] : id === 'builder' ? [['Repairs in battle', pct(D.REPAIR) + ' of strength a second'], ['Between waves', D.CALM_WORK + '× faster']] : [['Stays away from enemies', 'within ' + rings(D.WARY)]];
-  for (const t of ['goblin', 'wolf', 'orc', 'archer']) more.push([D.ENEMIES[t].name + ' hits to kill', hitsOnFolk(r, t)]);
-  return { title: J.name, img: J.img, desc: J.desc + '.', rows, more, note: `Anyone below ${pct(D.BADLY_HURT)} health goes inside on their own. Between waves, everyone helps collect drops.` };
+  const J = D.JOBS[id], pc = v => '+' + pct(v), rows = [['Working', r.jobs[id]], ['Lost this siege', r.fell[id]], ['Health of a recruit', fmt(r.S.grit * J.tough)], ['Drops carried per trip', J.carry]], more = [];
+  if (J.mult) more.push([J.blast ? 'Damage per flask, to a group' : 'Damage per hit', fmt(r.S.damage * r.S.drill * J.mult)], ['Strikes every', secs(J.cd)], ['Range', rings(J.range)]);
+  if (id === 'builder') more.push(['Repairs in battle', pct(D.REPAIR) + ' of strength a second'], ['Between waves', D.CALM_WORK + '× faster']);
+  if (id === 'gatherer') more.push(['Stays away from enemies', 'within ' + rings(D.WARY)]);
+  if (id === 'apprentice') more.push(['Tower they are stationed in', pc(D.CREW) + ' power'], ['Room per tower', '1, or 2 once evolved'], ['All specials recharge', pc(D.FOCUS) + ' faster each']);
+  if (id === 'healer') more.push(['Mends each second', pct(D.HEAL) + ' of full health'], ['Salve per wave', pct(D.SALVE) + ' of one person\'s health']);
+  for (const [n, w] of D.RANKS.slice(1)) more.push([`${n}, after ${w} waves`, `${pc(D.RANK_GAIN * D.rankOf({ waves: w }))} health and skill`]);
+  const hits = t => Math.ceil(r.S.grit * J.tough / (blow(r, t) * D.PEOPLE_HIT)); for (const t of ['goblin', 'wolf', 'orc', 'archer']) more.push([D.ENEMIES[t].name + ' hits to kill', hits(t)]);
+  return { title: J.name, img: J.img, desc: J.desc + '.', rows, more, note: r.hasJob(id) ? `Anyone below ${pct(D.BADLY_HURT)} health takes shelter on their own. Between waves, everyone helps collect drops.` : 'Unlock: ' + lockText(J.lock) };
 }
 
 function enemy(r, e) {

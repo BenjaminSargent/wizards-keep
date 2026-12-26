@@ -21,6 +21,9 @@ IDS = {
     'gobarcher': 'e3290453-892f-464c-b754-7e1303a7ce33', 'ram': 'ce4d6691-be68-4a85-ad7a-2120b4d405b9',
     'boss': '4cf61e60-746d-4912-9845-65c75a9b3aee', 'builder': '03584518-6301-4c51-8be1-e09c9f092dfc',
     'bowman': '753505c3-e10b-43aa-960d-ce89a485748f', 'gatherer': '0daee511-c366-49b7-8995-0c3b232d9b65',
+    'guard': 'd533cf36-3cee-4e4e-9150-34676da365d7', 'apprentice': 'cac6e8b8-9deb-4f32-898d-fa81e76574ae',
+    'healer': '48405cba-84a6-4de9-8563-c16d36e379a6', 'bomber': '21a32c19-1bc6-417a-ac4d-8f04f291cede',
+    'mage': '37e7b1c8-f200-4113-8261-02a61ba1e70c',  # the wizard on the tower: he casts, but never walks
 }
 # Which drawn frames to play, so the blow lands on column 5 (and views that turn around are skipped).
 LATE = [0, 1, 2, 3, 3, 4, 5, 7, 8]
@@ -28,7 +31,7 @@ ORDER = {
     ('goblin', 'east'): LATE, ('goblin', 'north'): [0, 1, 2, 3, 5, 6, 7, 8, 8], ('wolf', 'south'): [0, 1, 2, 2, 3, 4, 5, 7, 8],
     ('wolf', 'east'): [0, 1, 2, 2, 3, 4, 5, 7, 8], ('wolf', 'north'): [0, 1, 2, 3, 3, 1, 0, 0, 0], ('orc', 'east'): LATE, ('orc', 'south'): LATE,
     ('troll', 'north'): [0, 1, 2, 3, 3, 4, 5, 6, 8], ('gobarcher', 'east'): [0, 2, 3, 4, 5, 6, 7, 8, 8], ('ram', 'north'): [0, 1, 2, 3, 3, 0, 1, 0, 0],
-    ('boss', 'north'): [0, 1, 2, 2, 2, 5, 6, 7, 8], ('builder', 'north'): [0, 1, 2, 3, 3, 4, 5, 6, 8],
+    ('boss', 'north'): [0, 1, 2, 2, 2, 5, 6, 7, 8], ('apprentice', 'north'): [0, 1, 2, 3, 3, 3, 2, 1, 0], ('builder', 'north'): [0, 1, 2, 3, 3, 4, 5, 6, 8],
     ('bowman', 'south'): [0, 1, 2, 2, 3, 4, 5, 7, 8], ('bowman', 'east'): [0, 1, 2, 2, 3, 4, 5, 7, 8], ('bowman', 'north'): LATE,
 }
 CLIP = {('goblin', 'south'): 'attack2', ('goblin', 'east'): 'attack2', ('goblin', 'north'): 'attack3'}
@@ -56,6 +59,8 @@ def build(name):
             stand = next(pixels(z.read(n)) for n in files if n.endswith('/rotations/%s.png' % d))
             top, foot = bounds(stand); tall = max(tall, foot - top)
             fr = clip(CLIP.get((name, d), a) if a == 'attack' else a, d)
+            if name == 'mage' and a == 'walk':
+                fr = [stand] * 8
             assert len(fr) == (8 if a == 'walk' else 9), (name, a, d, len(fr))
             if a == 'attack':
                 fr = [fr[i] for i in ORDER.get((name, d), range(9))]

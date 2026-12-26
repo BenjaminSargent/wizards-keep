@@ -49,5 +49,30 @@ export const ANIMS = {
   "w": 56,
   "h": 46,
   "tall": 37
+ },
+ "guard": {
+  "w": 56,
+  "h": 50,
+  "tall": 40
+ },
+ "apprentice": {
+  "w": 60,
+  "h": 50,
+  "tall": 41
+ },
+ "healer": {
+  "w": 56,
+  "h": 46,
+  "tall": 37
+ },
+ "bomber": {
+  "w": 56,
+  "h": 49,
+  "tall": 38
+ },
+ "mage": {
+  "w": 48,
+  "h": 46,
+  "tall": 32
  }
 };

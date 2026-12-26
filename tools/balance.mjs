@@ -27,6 +27,11 @@ function plan(meta, wave = 1) {
   const at = (type, i) => type === 'colossus' ? D.slot(r, 0) : TSPOT[i]; // the guardian stands out in front
   if (towers[0]) out.push({ c: at(towers[0], 0), type: towers[0] });
   out.push(...w); towers.slice(1).forEach((type, i) => out.push({ c: at(type, i + 1), type }));
+  if (!process.env.NOPOST) { // shelters just inside the wall
+    if (ok('watch')) for (const f of F) out.push({ c: D.slot(2, mid(f, 2) + (f.x ? 0 : 2)), type: 'watch' });
+    if (ok('bunker')) out.push({ c: D.slot(2, 5), type: 'bunker' }, { c: D.slot(2, 10), type: 'bunker' });
+    const seen = new Set(); for (let i = 0; i < out.length; i++) if (seen.has(out[i].c)) out.splice(i--, 1); else seen.add(out[i].c);
+  }
   if (ok('spikes')) out.push(...L.spikes(F, r).map(c => ({ c, type: 'spikes' })));
   return out;
 }
@@ -36,12 +41,14 @@ const WANT = { damage: 3, speed: 2, crit: 1, critMult: 0.9, range: 0.7, multi: 1
 function battle(meta, cap = 400) {
   const run = new Run({ ...meta.config(), plan: plan(meta), quiet: true, autoHorn: true, autoCast: !process.env.NOCAST }); run.horn(); let pw = 1;
   if (process.env.ORDERS === 'careful') run.inside.gatherer = true; if (process.env.ORDERS === 'hide') for (const k in run.inside) run.inside[k] = true;
-  let think = 0;
+  let think = 0; const share = (process.env.CREW || 'builder,bowman,gatherer,apprentice,guard,healer,bowman,apprentice,bomber,builder,guard,gatherer,bowman,apprentice,bomber').split(',').filter(k => run.hasJob(k));
   while (!run.over && run.wave < cap) {
     const m0 = run.calm, h0 = run.hp; run.step(DT); if (m0) run.calmAll = (run.calmAll || 0) + DT;
     if (run.wave !== pw) { pw = run.wave; run.plan = plan(meta, pw); }
     if ((think -= DT) > 0) continue;
     think = 0.5;
+    if (!process.env.OLDJOBS) { const want = {}; for (let i = 0; i < run.folk.length; i++) { const k = share[i % share.length]; want[k] = (want[k] || 0) + 1; } if (run.calm) for (const k in want) if (run.jobs[k] < want[k]) { const from = Object.keys(run.jobs).find(j => run.jobs[j] > (want[j] || 0)); if (from) { run.assign(k); break; } } }
+    for (const b of run.grid) if (b?.B.kind === 'post' && b.prog >= 1 && b.lvl < D.POST_MAX && run.mana > D.upgradeCost(b.type, b.lvl) * 3) run.upgrade(b.c);
     for (let n = 0; n < 20; n++) {
       let best = null, bs = Infinity;
       for (const id in WANT) if (run.available(id) && run.level(id) < D.STATS[id].max) {

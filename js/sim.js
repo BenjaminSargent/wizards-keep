@@ -22,7 +22,7 @@ export class Run {
     this.enemies = []; this.shots = []; this.fx = []; this.timers = {}; this.rifts = []; this.goldenT = 0; this.fires = []; this.towers = [];
     this.atkT = 0; this.pending = []; this.newWave = false; this.drops = []; this.calm = true; this.calmT = 0; this.autoHorn = !!cfg.autoHorn; this.started = !!cfg.snap; this.folk = []; this.dirty = true;
     this.tally = { dealt: {}, slain: {}, tower: {}, last: {}, ruined: 0, supplies: 0 }; // for the recap: damage by source, kills, and what hit the tower (whole siege, latest wave)
-    this.jobs = { ...cfg.jobs }; this.lost = 0; this.recruits = 0; this.fell = { builder: 0, bowman: 0, gatherer: 0 }; this.inside = { builder: false, bowman: false, gatherer: false };
+    const each = v => Object.fromEntries(Object.keys(D.JOBS).map(k => [k, v])); this.jobs = { ...each(0), ...cfg.jobs }; this.lost = 0; this.recruits = 0; this.fell = each(0); this.inside = each(false);
     const s = cfg.snap;
     if (s) {
       Object.assign(this, { wave: s.wave, mana: s.mana, kills: s.kills, usedPhoenix: s.usedPhoenix, auto: s.auto });
@@ -33,15 +33,15 @@ export class Run {
     }
     this.autoCast = !!cfg.autoCast; this.autoRecruit = !!cfg.autoRecruit; this.wardT = 0; Object.assign(this.timers, s?.timers);
     this.recalc();
-    if (s) for (const b of s.grid) { const o = this.make(b.c, b.type, b.evo); o.lvl = b.lvl; o.prog = b.prog; o.hp = o.max * b.hp; this.grid[b.c] = o; }
+    if (s) for (const b of s.grid) { const o = this.make(b.c, b.type, b.evo); o.lvl = b.lvl; o.first = b.first; o.prog = b.prog; o.hp = o.max * b.hp; this.grid[b.c] = o; }
     this.recalc();
     this.hp = s ? Math.min(s.hp, this.S.health) : this.S.health;
   }
 
   snapshot() {
     return { tally: structuredClone(this.tally), tier: this.tier, wave: this.wave, mana: this.mana, hp: this.hp, kills: this.kills, usedPhoenix: this.usedPhoenix, auto: this.auto,
-      lv: { ...this.lv }, earn: { ...this.earn }, jobs: { ...this.jobs }, lost: this.lost, timers: { ...this.timers }, recruits: this.recruits, fell: { ...this.fell }, inside: { ...this.inside }, folk: this.folk.map(f => ({ job: f.job, wound: 1 - f.hp / this.S.grit })), plan: this.plan.map(p => ({ ...p })), drops: [...this.drops, ...this.folk.filter(f => f.load).map(f => ({ x: f.x, y: f.y, v: f.load }))].map(({ x, y, v }) => ({ x, y, v })),
-      grid: this.grid.filter(Boolean).map(b => ({ c: b.c, type: b.type, evo: b.evo, lvl: b.lvl, prog: b.prog, hp: b.max ? b.hp / b.max : 1 })) };
+      lv: { ...this.lv }, earn: { ...this.earn }, jobs: { ...this.jobs }, lost: this.lost, timers: { ...this.timers }, recruits: this.recruits, fell: { ...this.fell }, inside: { ...this.inside }, folk: this.folk.map(f => ({ job: f.job, waves: f.waves, wound: 1 - f.hp / this.maxOf(f) })), plan: this.plan.map(p => ({ ...p })), drops: [...this.drops, ...this.folk.filter(f => f.load).map(f => ({ x: f.x, y: f.y, v: f.load }))].map(({ x, y, v }) => ({ x, y, v })),
+      grid: this.grid.filter(Boolean).map(b => ({ c: b.c, type: b.type, evo: b.evo, first: b.first, lvl: b.lvl, prog: b.prog, hp: b.max ? b.hp / b.max : 1 })) };
   }
 
   emit(e) { if (!this.cfg.quiet) this.fx.push(e); }
@@ -61,13 +61,13 @@ export class Run {
     S.range *= 1 + this.card('glass');
     S.multi += this.card('volley');
     let shrine = 0;
-    for (const b of this.grid) if (b?.type === 'shrine' && b.prog >= 1) shrine += D.shrineBonus(b.lvl, this.cfg.towers.shrine || 0) * (b.B.income || 1);
+    for (const b of this.grid) if (b?.type === 'shrine' && b.prog >= 1) shrine += D.shrineBonus(b.lvl, this.cfg.towers.shrine || 0) * (b.B.income || 1) * (1 + (b.boost || 0));
     this.towers = this.grid.filter(b => b?.B.kind === 'tower' && b.prog >= 1);
     S.manaMult = S.manaKill * (1 + this.card('tome')) * (1 + shrine);
     S.goldMult = S.goldKill * (1 + this.card('sack')) * (1 + shrine) * D.tierGold(this.tier);
     this.S = S;
     if (old && S.health > old) this.hp += S.health - old; // buying health also heals by the amount gained
-    for (const b of this.grid) if (b?.max) { const m = this.maxHp(b.type, b.evo); b.hp *= m / b.max; b.max = m; }
+    for (const b of this.grid) if (b?.max) { const m = this.maxHp(b.type, b.evo, b.lvl); b.hp *= m / b.max; b.max = m; }
     this.staff();
   }
 
@@ -80,7 +80,7 @@ export class Run {
   }
 
   // --- building -------------------------------------------------------------
-  maxHp(type, evo) { return (D.BUILD[type].hp || 0) * (evo ? D.EVOLVE_HP : 1) * this.S.masonry * D.shopPower(this.cfg.towers[type] || 0); }
+  maxHp(type, evo, lvl = 1) { return (D.BUILD[type].hp || 0) * (evo ? D.EVOLVE_HP : 1) * (D.BUILD[type].kind === 'post' ? D.postHp(lvl) : 1) * this.S.masonry * D.shopPower(this.cfg.towers[type] || 0); }
   make(c, type, evo = false) { const B = D.formOf(type, evo), max = this.maxHp(type, evo); return { c, type, evo, B, ...D.cellPos(c), lvl: 1, prog: 0, max, hp: max * 0.3, t: 0, tick: 0 }; }
   count(f) { return this.grid.filter(b => b && f(b)).length; }
   solid(c) { return this.grid[c] && this.grid[c].B.kind !== 'trap'; }
@@ -95,6 +95,7 @@ export class Run {
     if (cur && !(cur.B.kind === 'wall' && B.kind === 'wall' && B.hp > cur.B.hp)) return 'Already built here';
     if (B.kind === 'tower' && this.count(b => b.B.kind === 'tower') >= this.cfg.permits) return 'No tower permits left';
     if (B.kind === 'tower' && this.count(b => b.type === type) >= (B.one ? 1 : 2)) return `Only ${B.one ? 'one' : 'two'} allowed`;
+    if (B.cap && this.count(b => b.type === type) >= B.cap) return `Only ${B.cap} allowed`;
     if (B.kind !== 'trap' && !cur && this.enemies.some(e => D.cellAt(e.x, e.y) === c)) return 'Enemies in the way';
     if (this.mana < this.buildCost(type)) return 'Not enough supplies';
     return '';
@@ -109,7 +110,7 @@ export class Run {
   }
   upgrade(c) {
     const b = this.grid[c];
-    if (!b || b.B.kind !== 'tower' || b.lvl >= D.TOWER_MAX || this.mana < D.upgradeCost(b.type, b.lvl)) return false;
+    if (!b || b.lvl >= D.maxLv(b.type) || this.mana < D.upgradeCost(b.type, b.lvl)) return false;
     this.mana -= D.upgradeCost(b.type, b.lvl); b.lvl++; this.recalc(); this.emit({ k: 'build', x: b.x, y: b.y }); return true;
   }
   knows(type) { return !!D.EVOLVE[type] && this.cfg.unlocks.has('evo-' + type); }
@@ -120,16 +121,18 @@ export class Run {
     this.emit({ k: 'evolve', x: b.x, y: b.y, name: b.B.name }); return true;
   }
   of(type) { return this.towers.filter(b => b.type === type); } // the finished ones
-  bannerAt(p, f) { let v = 0; for (const b of this.towers) if (b.type === 'banner' && b !== p && dist(b, p) < b.B.range) v = Math.max(v, f(b.lvl, this.cfg.towers.banner || 0)); return v; } // two banners do not add up
+  bannerAt(p, f) { let v = 0; for (const b of this.towers) if (b.type === 'banner' && b !== p && dist(b, p) < b.B.range) v = Math.max(v, f(b.lvl, this.cfg.towers.banner || 0) * (1 + (b.boost || 0))); return v; } // two banners do not add up
   haste(p) { return 1 + this.bannerAt(p, D.bannerHaste) * (this.wardT > 0 ? D.WARD_HASTE : 1); }
-  guarded(p) { return (1 - this.bannerAt(p, D.bannerGuard)) * (this.wardT > 0 ? 1 - this.weapon('ward', 'power') : 1); } // share of damage that gets through
+  guarded(p) { return (1 - Math.min(0.65, this.bannerAt(p, D.bannerGuard))) * (this.wardT > 0 ? 1 - this.weapon('ward', 'power') : 1); } // share of damage that gets through
   link(type) { return 1 + D.LINK * (this.cfg.weapons[D.BUILD[type].with]?.power || 0); } // runes spent on a special also strengthen its tower
   force(type, B, lvl) { return this.S.damage * B.mult * D.towerPower(lvl, this.cfg.towers[type] || 0) * this.link(type); }
-  echo(b) { return D.echoShare(b.lvl, this.cfg.towers[b.type] || 0, b.evo); }
+  echo(b) { return D.echoShare(b.lvl, this.cfg.towers[b.type] || 0, b.evo) * (1 + (b.boost || 0)); }
+  forceOf(b) { return this.force(b.type, b.B, b.lvl) * (1 + (b.boost || 0)); }
   refund(c) { const b = this.grid[c]; let v = b.B.build; for (let l = 1; l < b.lvl; l++) v += D.upgradeCost(b.type, l); if (b.evo) v += D.evolveCost(b.type); return Math.floor(v * 0.5); }
   remove(c) {
     this.plan = this.plan.filter(p => p.c !== c);
-    if (this.grid[c]) { this.mana += this.refund(c); this.grid[c] = null; this.dirty = true; this.recalc(); }
+    const b = this.grid[c];
+    if (b) { this.mana += this.refund(c); this.grid[c] = null; this.dirty = true; this.eject(b); this.recalc(); }
   }
   left() { return this.plan.filter(p => this.grid[p.c]?.type !== p.type); } // planned pieces not standing yet
   planned(c) { return this.plan.find(p => p.c === c); }
@@ -142,26 +145,34 @@ export class Run {
       this.thorn(e);
     }
     if (b.hp <= 0 && this.grid[b.c] === b) {
-      this.grid[b.c] = null; this.dirty = true; this.recalc(); this.tally.ruined++; this.emit({ k: 'crumble', x: b.x, y: b.y, type: b.type });
+      this.grid[b.c] = null; this.dirty = true; this.recalc(); this.tally.ruined++; this.emit({ k: 'crumble', x: b.x, y: b.y, type: b.type }); this.eject(b, true);
     }
   }
 
   // --- castle folk ----------------------------------------------------------
+  rookie() { return this.cfg.unlocks.has('elite') ? D.RANKS[2][1] : this.cfg.unlocks.has('vets') ? D.RANKS[1][1] : 0; } // waves of experience people start with
+  skill(f) { return 1 + D.RANK_GAIN * D.rankOf(f); }
+  maxOf(f) { return this.S.grit * D.JOBS[f.job].tough * this.skill(f); }
+  join1(job, wound = 0, waves = this.rookie()) {
+    const f = { job, waves, x: (Math.random() - 0.5) * 60, y: 44, t: Math.random(), ph: 0, load: 0, n2: 0, salve: D.SALVE }; f.hp = this.maxOf(f) * (1 - wound); this.folk.push(f); return f;
+  }
   staff() { // hire up to the number of villagers trained, minus those who fell
     const J = this.jobs, keys = Object.keys(D.JOBS), sum = () => keys.reduce((a, k) => a + J[k], 0), g = this.S.grit;
-    if (this.grit && g > this.grit) for (const f of this.folk) f.hp += g - this.grit; // better gear, same wounds
+    if (this.grit && g > this.grit) for (const f of this.folk) f.hp += this.maxOf(f) * (1 - this.grit / g); // better gear, same wounds
     this.grit = g;
-    const total = Math.max(0, this.S.folk - this.lost), add = (job, hp) => { this.folk.push({ job, hp, x: (Math.random() - 0.5) * 60, y: 44, t: Math.random(), ph: 0, load: 0, n2: 0 }); };
-    if (this.saved) { for (const f of this.saved) add(f.job, g * (1 - f.wound)); this.saved = null; for (const k of keys) J[k] = this.folk.filter(f => f.job === k).length; }
-    if (!this.folk.length) { while (sum() > total) J[keys.reduce((a, k) => J[k] > J[a] ? k : a)]--; for (const k of keys) for (let i = 0; i < J[k]; i++) add(k, g); }
-    while (this.folk.length < total) { const k = keys.reduce((a, k) => J[k] < J[a] ? k : a, 'gatherer'); J[k]++; add(k, g); }
+    const total = Math.max(0, this.S.folk - this.lost);
+    if (this.saved) { for (const f of this.saved) this.join1(f.job, f.wound, f.waves || 0); this.saved = null; for (const k of keys) J[k] = this.folk.filter(f => f.job === k).length; }
+    if (!this.folk.length) { while (sum() > total) J[keys.reduce((a, k) => J[k] > J[a] ? k : a)]--; for (const k of keys) for (let i = 0; i < J[k]; i++) this.join1(k); }
+    while (this.folk.length < total) { const k = keys.filter(k => J[k]).reduce((a, k) => J[k] < J[a] ? k : a, 'gatherer'); J[k]++; this.join1(k); }
     for (const k of keys) this.folk.filter(f => f.job === k).forEach((f, i) => { f.n = i; });
   }
+  hasJob(k) { const l = D.JOBS[k].lock; return !l || this.cfg.unlocks.has(l); }
   assign(job) { // move one person into this job from the busiest other one, healthiest first
     const from = Object.keys(D.JOBS).filter(k => k !== job).reduce((a, k) => this.jobs[k] > this.jobs[a] ? k : a);
-    if (!this.jobs[from]) return false;
-    const f = this.folk.filter(f => f.job === from).reduce((a, b) => b.hp > a.hp ? b : a);
-    this.jobs[from]--; this.jobs[job]++; f.job = job; f.tgt = null; f.post = undefined; this.staff(); return true;
+    if (!this.jobs[from] || !this.hasJob(job)) return false;
+    const w = f => f.hp / this.maxOf(f), f = this.folk.filter(f => f.job === from).reduce((a, b) => w(b) > w(a) ? b : a), h = w(f);
+    if (f.at) this.leave(f); if (f.drop) { f.drop.by = null; f.drop = null; }
+    this.jobs[from]--; this.jobs[job]++; f.job = job; f.hp = this.maxOf(f) * h; f.tgt = f.goal = null; f.post = undefined; f.look = 0; f.working = f.aim = f.mending = false; this.staff(); return true;
   }
   recruitCost() { return D.recruitCost(this.wave, this.recruits); }
   recruit() { // replace someone who fell
@@ -172,21 +183,68 @@ export class Run {
     this.lost--;
     const k = Object.keys(this.fell).reduce((a, k) => this.fell[k] > this.fell[a] ? k : a); // take the place of the fallen
     if (this.fell[k]) this.fell[k]--;
-    this.jobs[k]++; this.folk.push({ job: k, hp: this.S.grit, x: 0, y: 44, t: 0, ph: 0, load: 0, n2: 0 }); this.staff();
+    this.jobs[k]++; Object.assign(this.join1(k), { x: 0 }); this.staff();
   }
   wound(f, dmg, arrow) {
     if (f.in || f.hp <= 0) return;
     if (arrow && this.grid.some(b => b && b.B.kind === 'wall' && b.prog >= 1 && dist(b, f) < 27)) dmg *= D.COVER;
     dmg *= D.PEOPLE_HIT * this.guarded(f); f.hp -= dmg; f.flash = 0.12; this.emit({ k: 'ouch', x: f.x, y: f.y });
-    if (f.hp > 0) return;
+    if (f.hp <= 0) this.die(f);
+  }
+  die(f) {
     if (f.drop) f.drop.by = null;
     if (f.load) this.drops.push({ x: f.x, y: f.y, v: f.load });
     this.folk.splice(this.folk.indexOf(f), 1); this.lost++; this.jobs[f.job]--; this.fell[f.job]++;
     this.emit({ k: 'slain', x: f.x, y: f.y, job: f.job, flip: f.flip, dir: f.dir }); this.staff();
   }
-  staysIn(f) { return !this.calm && (this.inside[f.job] || f.hp < this.S.grit * D.BADLY_HURT); }
+  staysIn(f) {
+    if (this.calm) return false;
+    f.rest = f.hp < this.maxOf(f) * (f.rest && this.jobs.healer ? D.REST_TO : D.BADLY_HURT); // with a healer about, the badly hurt wait to be mended
+    return this.inside[f.job] || f.rest;
+  }
+  // --- people inside buildings: f.at is where someone is, f.goal where they are heading
+  roomIn(b, f) { return (b.B.kind === 'post' ? D.postRoom(b) : b.evo ? 2 : 1) - this.folk.filter(o => o !== f && (o.at === b || o.goal === b)).length; }
+  stands(b) { return this.grid[b.c] === b && b.prog >= 1; }
+  door(b) { const q = Math.hypot(b.x, b.y) || 1; return { x: b.x - b.x / q * 17, y: b.y - b.y / q * 17 }; }
+  man(b) { // count the apprentices stationed here
+    b.boost = this.folk.reduce((a, f) => a + (f.at === b && f.job === 'apprentice' && b.B.kind === 'tower' ? D.CREW * this.skill(f) : 0), 0); if (b.type === 'shrine') this.recalc();
+  }
+  enter(f, dt) { // walk to the goal and get in; true once inside
+    const b = f.goal; if (f.at === b) return true;
+    const p = this.door(b); if (!this.walk(f, p.x, p.y, dt)) return false;
+    if (f.load) this.deposit(f);
+    f.at = b; f.in = true; f.moving = false; this.man(b); return true;
+  }
+  leave(f) { const b = f.at; f.at = null; f.in = false; this.man(b); }
+  eject(b, crushed) {
+    for (const f of [...this.folk]) { if (f.goal === b) f.goal = null; if (f.at === b) { f.at = null; f.in = false; if (crushed) { f.hp -= this.maxOf(f) * D.FALL; f.flash = 0.3; if (f.hp <= 0) this.die(f); } } }
+    b.boost = 0;
+  }
+  bunkerFor(f, within) { let best = null; for (const b of this.grid) if (b?.type === 'bunker' && b.prog >= 1) { const d = dist(f, b); if (d < within && this.roomIn(b, f) > 0) { within = d; best = b; } } return best; }
+  shelter(f, dt, far = dist(f, { x: 0, y: 44 })) { // into the nearest bunker, or the wizard's tower
+    if (!f.goal || f.goal.type !== 'bunker' || !this.stands(f.goal)) f.goal = f.at?.type === 'bunker' ? f.at : this.bunkerFor(f, far);
+    if (!f.goal) return this.home(f, dt);
+    if (this.enter(f, dt) && D.JOBS[f.job].shoots) this.shoot(f, dt);
+  }
+  afraid(f, dt) {
+    if (this.calm || f.job === 'guard' || (f.at && f.at.type !== 'bunker')) return false;
+    if ((f.wary = (f.wary || 0) - dt) <= 0) {
+      f.wary = 0.25; const b = f.at || this.bunkerFor(f, 150);
+      if (b && this.enemies.some(e => dist(e, f) < D.FEAR + (f.at ? 20 : 0) && this.clear(e, f, f.at?.c))) f.fear = 1.5;
+    }
+    return f.fear > 0 && (f.fear -= dt) > 0;
+  }
+  shoot(f, dt) { // archers, alchemists and apprentices
+    const J = D.JOBS[f.job], up = f.at?.type === 'watch' ? f.at : null;
+    f.t -= dt * this.haste(f); if (f.t > 0) return;
+    const range = J.range * (up ? up.B.far : 1), e = this.nearest(f, range)[0]; f.aim = !!e; if (!e) return;
+    f.t = J.cd; turn(f, e.x - f.x, e.y - f.y);
+    const from = up ? { x: up.x, y: up.y - 34 } : { x: f.x, y: f.y - 8 }, dmg = this.S.damage * this.S.drill * J.mult * this.skill(f) * (up ? D.postPower(up.lvl) * D.shopPower(this.cfg.towers.watch || 0) : 1);
+    if (J.blast) { const c = this.crowd(f, range) || e; this.shots.push({ k: 'shell', by: f.job, size: 13, small: true, ...from, tx: c.x, ty: c.y, t: 0, dur: 0.55, r: J.blast, dmg }); }
+    else this.shots.push({ k: 'bow', by: f.job === 'bowman' ? 'bow' : f.job, ...from, e, spd: 260, dmg });
+  }
   walk(f, x, y, dt) {
-    f.in = false;
+    if (f.at) this.leave(f); f.in = false;
     const dx = x - f.x, dy = y - f.y, d = Math.hypot(dx, dy), m = (this.calm ? 105 : 70) * dt;
     f.moving = d > 2; if (f.moving) turn(f, dx, dy); if (d <= m) { f.x = x; f.y = y; return true; }
     f.x += dx / d * m; f.y += dy / d * m; f.ph += m; return d < 4;
@@ -202,20 +260,19 @@ export class Run {
       const list = Object.entries(best).sort((a, b) => Math.abs(a[0]) - Math.abs(b[0])).map(e => e[1]);
       return list.length ? list : [-1, 0, 1].map(i => ({ x: f.x * 52 + f.y * i * 18, y: f.y * 52 + f.x * i * 18 }));
     });
-    for (let i = 0; i < 12; i++) { const f = F[i % F.length]; out.push(f[Math.floor(i / F.length) % f.length]); }
+    for (let i = 0; i < 16; i++) { const f = F[i % F.length]; out.push(f[Math.floor(i / F.length) % f.length]); }
     return out;
   }
+  deposit(f) { this.mana += f.load; this.tally.supplies += f.load; this.emit({ k: 'deposit', x: f.x, y: f.y, v: f.load }); f.load = 0; f.n2 = 0; }
   home(f, dt) {
-    if (this.walk(f, f.load ? 0 : -40 + (f.n * 17 + (f.job === 'builder' ? 0 : 9)) % 80, f.load ? 40 : 46, dt)) {
-      f.in = !this.calm; if (!f.load) return; // in battle, the tower door shuts behind them
-      this.mana += f.load; this.tally.supplies += f.load; this.emit({ k: 'deposit', x: f.x, y: f.y, v: f.load }); f.load = 0; f.n2 = 0;
-    }
+    f.goal = null;
+    if (this.walk(f, f.load ? 0 : -40 + (f.n * 17 + (f.job === 'builder' ? 0 : 9)) % 80, f.load ? 40 : 46, dt)) { f.in = !this.calm; if (f.load) this.deposit(f); } // in battle, the tower door shuts behind them
   }
   collect(f, dt) { // returns false when there is nothing left to fetch
     if (f.drop && !this.drops.includes(f.drop)) f.drop = null;
     const risky = d => !this.calm && (dist(d, WIZ) > (this.S.land + 1) * CS || this.enemies.some(e => dist(e, d) < D.WARY));
     if (f.drop && risky(f.drop)) { f.drop.by = null; f.drop = null; }
-    if (!f.drop && f.n2 < D.CARRY[f.job]) {
+    if (!f.drop && f.n2 < D.JOBS[f.job].carry) {
       let bd = Infinity; for (const d of this.drops) if (!d.by) { const q = dist(d, f); if (q < bd && !risky(d)) { bd = q; f.drop = d; } }
       if (f.drop) f.drop.by = f;
     }
@@ -225,9 +282,11 @@ export class Run {
   }
   people(dt) {
     const busy = new Set(); let posts;
-    for (const f of this.folk) {
-      f.working = false; if (f.flash > 0) f.flash -= dt;
-      if (this.staysIn(f)) { if (f.drop) { f.drop.by = null; f.drop = null; } f.tgt = null; this.home(f, dt); continue; }
+    for (const f of [...this.folk]) {
+      f.working = f.mending = false; if (f.flash > 0) f.flash -= dt;
+      if (f.goal && !this.stands(f.goal)) f.goal = null;
+      const stay = this.staysIn(f);
+      if (stay || this.afraid(f, dt)) { if (f.drop) { f.drop.by = null; f.drop = null; } f.tgt = null; this.shelter(f, dt, stay ? undefined : 200); continue; }
       if (f.stoop > 0) { f.stoop -= dt; continue; }
       if (f.job === 'builder') {
         if (f.tgt && (this.grid[f.tgt.c] !== f.tgt || (f.tgt.prog >= 1 && f.tgt.hp >= f.tgt.max))) f.tgt = null;
@@ -237,25 +296,58 @@ export class Run {
           if (f.tgt && f.drop) { f.drop.by = null; f.drop = null; }
         }
         const b = f.tgt;
-        if (b) { busy.add(b); const q = Math.hypot(b.x, b.y) || 1, o = f.n % 2 ? 7 : -7; f.working = this.walk(f, b.x - b.x / q * 19 + b.y / q * o, b.y - b.y / q * 19 + b.x / q * o, dt); if (f.working) { turn(f, b.x - f.x, b.y - f.y); this.work(b, dt); } }
+        if (b) { busy.add(b); const q = Math.hypot(b.x, b.y) || 1, o = f.n % 2 ? 7 : -7; f.working = this.walk(f, b.x - b.x / q * 19 + b.y / q * o, b.y - b.y / q * 19 + b.x / q * o, dt); if (f.working) { turn(f, b.x - f.x, b.y - f.y); this.work(b, dt * this.skill(f)); } }
         else if (!this.calm && !f.load || !this.collect(f, dt)) this.home(f, dt);
-      } else if (f.job === 'bowman') {
-        if (this.calm) { if (!this.collect(f, dt)) this.home(f, dt); continue; }
-        if (f.load) { this.home(f, dt); continue; }
-        posts ||= this.posts();
-        if ((f.look = (f.look || 0) - dt) <= 0 || !f.post) { // go where the enemy is closest, spreading out
-          f.look = 0.8; const used = new Set(this.folk.filter(o => o !== f && o.job === 'bowman').map(o => o.post)); let bs = Infinity;
-          for (let i = 0; i < 12; i++) { const e = this.nearest(posts[i], 260)[0], q = (e ? dist(e, posts[i]) : 300 + i) + (used.has(i) ? 45 : 0) + dist(f, posts[i]) * 0.3; if (q < bs) { bs = q; f.post = i; } }
-        }
-        const p = posts[f.post], there = this.walk(f, p.x + (f.n % 3 - 1) * 3, p.y, dt);
-        f.t -= dt * this.haste(f);
-        if (f.t <= 0 && there) {
-          const e = this.nearest(f, D.BOW_RANGE)[0];
-          f.aim = !!e; if (e) { f.t = 1; turn(f, e.x - f.x, e.y - f.y); this.shots.push({ k: 'bow', x: f.x, y: f.y - 8, e, spd: 260, dmg: this.S.damage * this.S.drill }); }
-        }
-      } else if (!this.collect(f, dt)) this.home(f, dt);
+      } else if (f.job === 'gatherer') { if (!this.collect(f, dt)) this.home(f, dt); }
+      else if (f.job === 'healer') { if (!this.heal(f, dt)) { if (!this.calm && !f.load || !this.collect(f, dt)) this.home(f, dt); } }
+      else if (this.calm) { if (!this.collect(f, dt)) this.home(f, dt); }
+      else if (f.load) this.home(f, dt);
+      else this.fight(f, dt, posts ||= this.posts());
     }
     for (const b of this.grid) if (b && b.prog < 1) this.work(b, dt * 0.25); // sites creep along even with no builders
+  }
+  fight(f, dt, posts) {
+    const J = D.JOBS[f.job];
+    if ((f.look = (f.look || 0) - dt) <= 0 || !f.goal && !f.post && f.post !== 0) { // where to stand: a tower to man, a platform to climb, or behind the wall where the enemy is closest
+      f.look = 0.8; const now = f.goal; let bs = Infinity; f.goal = null;
+      if (f.job === 'apprentice') for (const b of this.towers) if (this.roomIn(b, f) > 0) { const q = -(b.first ? 1000 : 0) - (b.evo ? 50 : 0) - b.lvl - (now === b ? 6 : 0); if (q < bs) { bs = q; f.goal = b; } }
+      if (!f.goal) {
+        const used = new Set(this.folk.filter(o => o !== f && !o.goal && o.post !== undefined).map(o => o.post)), near = (p, r) => { const e = this.nearest(p, r)[0]; return e ? dist(e, p) : 0; };
+        for (let i = 0; i < posts.length; i++) { const q = (near(posts[i], 260) || 300 + i) + (used.has(i) ? 45 : 0) + dist(f, posts[i]) * 0.3; if (q < bs) { bs = q; f.post = i; } }
+        if (J.shoots) for (const b of this.grid) if (b?.type === 'watch' && b.prog >= 1 && this.roomIn(b, f) > 0) { const q = (near(b, 260) || 300) - 70 - (now === b ? 40 : 0) + dist(f, b) * 0.3; if (q < bs) { bs = q; f.goal = b; } }
+      }
+    }
+    if (f.goal) { if (this.enter(f, dt) && f.at.type === 'watch') this.shoot(f, dt); return; }
+    const p = posts[f.post];
+    if (f.job === 'guard') {
+      f.t -= dt * this.haste(f); const e = this.nearest(f, 80, 4).find(e => dist(e, f) - e.E.r <= J.range || dist(e, WIZ) < (this.S.land + 0.7) * CS && this.clear(e, f)); f.aim = false;
+      if (!e) { this.walk(f, p.x, p.y, dt); return; }
+      if (dist(e, f) - e.E.r > J.range) { this.walk(f, e.x, e.y, dt); return; }
+      f.moving = false; f.aim = true; turn(f, e.x - f.x, e.y - f.y);
+      if (f.t <= 0) { f.t = J.cd; this.emit({ k: 'jab', x: f.x, y: f.y - 5, to: { x: e.x, y: e.y } }); this.hit(e, this.S.damage * this.S.drill * J.mult * this.skill(f), 'guard'); }
+      return;
+    }
+    if (this.walk(f, p.x + (f.n % 3 - 1) * 3, p.y, dt)) this.shoot(f, dt); else f.t -= dt;
+  }
+  heal(f, dt) { // go to whoever is worst off; false when there is no one to help or no salve left
+    const w = o => o.hp / this.maxOf(o);
+    if (f.salve <= 0 || f.load) return false;
+    if (!f.pat || !this.folk.includes(f.pat) || w(f.pat) >= 1 || (f.eye = (f.eye || 0) - dt) <= 0) {
+      f.eye = 1; f.pat = null; let bw = 0.93; const safe = o => this.calm || o.in || !this.enemies.some(e => dist(e, o) < D.WARY);
+      for (const o of this.folk) if (o !== f && w(o) < bw && safe(o) && !this.folk.some(h => h !== f && h.pat === o)) { bw = w(o); f.pat = o; } }
+    const o = f.pat; if (!o) return false;
+    if (f.drop) { f.drop.by = null; f.drop = null; }
+    if (dist(f, o) > 16) { const to = o.at ? this.door(o.at) : o; if (!this.walk(f, to.x, to.y, dt)) return true; }
+    const m = this.maxOf(o), v = Math.min(m - o.hp, m * D.HEAL * this.skill(f) * dt * (this.calm ? 3 : 1), m * f.salve);
+    o.hp += v; f.salve -= v / m; this.tally.healed = (this.tally.healed || 0) + v; f.moving = false; f.working = f.mending = true; turn(f, o.x - f.x, o.y - f.y);
+    if ((f.puff = (f.puff || 0) - dt) <= 0) { f.puff = 0.5; this.emit({ k: 'mend', x: o.x, y: o.y }); }
+    return true;
+  }
+  promote() { // everyone still standing has one more wave behind them
+    for (const f of this.folk) {
+      const r = D.rankOf(f), h = f.hp / this.maxOf(f); f.waves = (f.waves || 0) + 1; f.salve = D.SALVE * this.skill(f);
+      if (D.rankOf(f) > r) { f.hp = this.maxOf(f) * h; this.emit({ k: 'rank', x: f.at ? f.at.x : f.x, y: f.at ? f.at.y : f.y, name: D.RANKS[r + 1][0] }); }
+    }
   }
   work(b, dt) {
     if (this.calm) dt *= D.CALM_WORK;
@@ -282,12 +374,12 @@ export class Run {
     this.calm = false; this.started = true; this.waveT = 0; this.tally.last = {}; this.queueWave(); this.emit({ k: 'horn' });
     for (const f of this.folk) if (f.drop) { f.drop.by = null; f.drop = null; }
   }
-  settled() { return !this.drops.length && !this.folk.some(f => f.load) && !this.grid.some(b => b && (b.prog < 1 || b.hp < b.max * 0.97)); }
+  settled() { return !this.drops.length && !this.folk.some(f => f.mending) && !this.folk.some(f => f.load) && !this.grid.some(b => b && (b.prog < 1 || b.hp < b.max * 0.97)); }
   endWave() {
     const S = this.S;
     this.wave++; this.calm = true; this.calmT = 0; this.newWave = true; this.rifts = []; this.fires = [];
     this.mana += S.manaWave * (1 + this.card('tome')) + Math.min(this.mana * S.interest, 500 * this.tier);
-    this.gold(S.goldWave);
+    this.gold(S.goldWave); this.promote();
     for (let i = 0; i < D.FREE_RETURN && this.lost; i++) { this.bringBack(); this.tally.back = (this.tally.back || 0) + 1; this.emit({ k: 'back' }); } // so losing everyone is never the end
     this.emit({ k: 'wave', w: this.wave });
   }
@@ -448,7 +540,7 @@ export class Run {
       const t = this.nearest(WIZ, S.range, Math.random() < S.multi ? 3 : 1);
       if (t.length) {
         for (const e of t) this.shots.push({ k: 'bolt', ...this.tip(), e, spd: 330, crit: Math.random() < S.crit, bounce: Math.random() < S.bounce ? 2 : 0 });
-        this.atkT = Math.max(0, this.atkT + 1 / S.speed); this.emit({ k: 'shoot' });
+        this.atkT = Math.max(0, this.atkT + 1 / S.speed); this.emit({ k: 'shoot', x: t[0].x, y: t[0].y });
       } else this.atkT = 0;
     }
 
@@ -470,7 +562,7 @@ export class Run {
         const d = dist(p, p.e), m = p.spd * dt;
         p.a = Math.atan2(p.e.y - p.y, p.e.x - p.x);
         if (d > m + 4) { p.x += (p.e.x - p.x) / d * m; p.y += (p.e.y - p.y) / d * m; continue; }
-        if (p.k === 'bow') { this.hit(p.e, p.dmg, 'bow'); p.done = true; continue; }
+        if (p.k === 'bow') { this.hit(p.e, p.dmg, p.by); p.done = true; continue; }
         const dmg = this.boltDamage() * (p.crit ? S.critMult : 1), e = p.e;
         this.hit(e, dmg, 'bolt', p.crit);
         if (S.steal) this.hp = Math.min(S.health, this.hp + dmg * S.steal);
@@ -502,12 +594,12 @@ export class Run {
 
   prey(e, range) { // the nearest of your people caught outside
     let best = null, bd = range;
-    for (const f of this.folk) if (!f.in) { const d = dist(e, f); if (d < bd) { bd = d; best = f; } }
+    for (const f of this.folk) if (!f.in) { const d = dist(e, f) * (f.job === 'guard' ? D.TAUNT : 1); if (d < bd) { bd = d; best = f; } }
     return best;
   }
-  clear(a, b) { // no wall or tower in between
+  clear(a, b, skip) { // no wall or tower in between
     const n = Math.ceil(dist(a, b) / 10);
-    for (let i = 1; i <= n; i++) { const c = D.cellAt(a.x + (b.x - a.x) * i / n, a.y + (b.y - a.y) * i / n); if (c >= 0 && this.solid(c)) return false; }
+    for (let i = 1; i <= n; i++) { const c = D.cellAt(a.x + (b.x - a.x) * i / n, a.y + (b.y - a.y) * i / n); if (c >= 0 && c !== skip && this.solid(c)) return false; }
     return true;
   }
   march(e, dt) {
@@ -568,16 +660,16 @@ export class Run {
 
   tower(b, dt) {
     const B = b.B, shop = this.cfg.towers[b.type] || 0;
-    if (B.kind === 'wall' || B.kind === 'tower' && !B.mult) return;
+    if (B.kind === 'wall' || !B.mult) return;
     if (B.kind === 'trap') {
       if ((b.tick -= dt) > 0) return;
       b.tick = 0.5; const d = this.S.damage * B.mult * 0.5 * D.shopPower(shop);
       for (const e of this.enemies) if (!e.dead && D.cellAt(e.x, e.y) === b.c) this.hit(e, d, b.type);
       return;
     }
-    const dmg = this.force(b.type, B, b.lvl), by = b.evo ? B.img : b.type; dt *= this.haste(b);
+    const dmg = this.forceOf(b), by = b.evo ? B.img : b.type; dt *= this.haste(b);
     if (b.type === 'frost') {
-      const sl = D.frostSlow(b.lvl, shop); for (const e of this.enemies) if (dist(e, b) < B.range) e.slow = Math.max(e.slow, sl);
+      const sl = Math.min(0.7, D.frostSlow(b.lvl, shop) * (1 + (b.boost || 0) / 2)); for (const e of this.enemies) if (dist(e, b) < B.range) e.slow = Math.max(e.slow, sl);
       if ((b.tick -= dt) <= 0 && this.nearest(b, B.range)[0]) { b.tick = B.every; this.freeze(b, B.range, B.freeze); }
     }
     if (b.type === 'shrine' && this.goldenT > 0) dt *= 2; // the dragon loves a Golden Hour
@@ -606,7 +698,7 @@ export class Run {
     for (const o of this.enemies) if (!o.dead && dist(o, b) < r + o.E.r) { this.hit(o, dmg, b.type); if (!o.dead) { o.stun = 0.5; this.shove(o, WIZ, 14); } }
   }
   freeze(b, r, secs, dmg = 0) {
-    const by = b.evo ? b.B.img : b.type, sh = b.B.shatter && this.force(b.type, b.B, b.lvl) * b.B.shatter;
+    const by = b.evo ? b.B.img : b.type, sh = b.B.shatter && this.forceOf(b) * b.B.shatter;
     for (const e of this.enemies) if (!e.dead && dist(e, b) < r + e.E.r) { e.frozen = Math.max(e.frozen || 0, secs); if (sh) e.shatter = sh; if (dmg) this.hit(e, dmg, by); }
     this.emit({ k: 'freeze', x: b.x, y: b.y, r });
   }
@@ -617,6 +709,7 @@ export class Run {
 
   // --- the wizard's specials ---
   tip() { return D.keepFor(this.S.land).tip; } // the tower's crystal
+  focus() { return 1 + this.folk.reduce((a, f) => a + (f.job === 'apprentice' && f.at?.B.kind === 'tower' ? D.FOCUS * this.skill(f) : 0), 0); } // stationed apprentices help the wizard's specials recharge
   reach() { return this.S.range * D.SPELL_REACH; }
   ready(id) { return !!this.cfg.weapons[id] && !D.WEAPONS[id].passive && !this.calm && !this.over && !(this.timers[id] > 0); }
   cast(id, x, y) { // aimed specials without a spot go for the thickest group
@@ -638,7 +731,7 @@ export class Run {
       const a = Math.random() * 6.3, d = i ? Math.sqrt(Math.random()) * 50 : 0;
       this.shots.push({ k: 'meteor', by: id, size: 36, ...this.tip(), tx: x + Math.cos(a) * d, ty: y + Math.sin(a) * d, t: -i * 0.22, dur: 0.85, r: 40, dmg: S.damage * w('power') });
     }
-    this.timers[id] = w('cd'); this.emit({ k: 'cast', id }); this.join(id, x, y); return true;
+    this.timers[id] = w('cd'); this.emit({ k: 'cast', id, x, y }); this.join(id, x, y); return true;
   }
   join(id, x, y) { // towers paired with this special take part
     const spots = [{ x, y }], w = k => this.weapon(id, k);
@@ -650,7 +743,7 @@ export class Run {
       else if (b.type === 'cauldron') { const c = this.crowd(WIZ, this.reach(), spots) || { x, y }; spots.push({ x: c.x, y: c.y }); this.openRift(b, c, 50, w('dur'), dmg, true); }
       else if (b.type === 'shrine') { this.goldenT += B.longer; b.t = 0; }
       else if (b.type === 'banner') this.wardT += B.longer;
-      else if (b.type === 'colossus') { this.slam(b, this.force(b.type, B, b.lvl) * 2, B.range * 1.7); b.t = B.cd; }
+      else if (b.type === 'colossus') { this.slam(b, this.forceOf(b) * 2, B.range * 1.7); b.t = B.cd; }
     }
   }
   weapons(dt) {
@@ -664,7 +757,7 @@ export class Run {
       if (v.t <= 0 && v.collapse) { this.splash(v.x, v.y, v.r * 1.2, v.dmg * v.collapse, v.by); this.emit({ k: 'implode', x: v.x, y: v.y, r: v.r * 1.2 }); }
     }
     if (this.rifts.length) this.rifts = this.rifts.filter(v => v.t > 0);
-    for (const id in this.cfg.weapons) if (this.timers[id] > 0) this.timers[id] -= dt;
+    const quick = dt * this.focus(); for (const id in this.cfg.weapons) if (this.timers[id] > 0) this.timers[id] -= quick;
     if (this.autoCast && (this.castT = (this.castT || 0) - dt) <= 0) {
       this.castT = 0.5;
       for (const id in this.cfg.weapons) if (this.ready(id)) {
