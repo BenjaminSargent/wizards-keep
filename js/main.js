@@ -246,7 +246,7 @@ function sizes() {
   const app = !!navigator.standalone || matchMedia('(display-mode: standalone)').matches, tall = Math.max(screen.height, screen.width), high = Math.round(Math.max(innerHeight, visualViewport?.height || 0));
   return { app, gap, tall, high, upright: innerHeight > innerWidth };
 }
-let raised = false;
+let raised = false, sideways = false;
 function fit() {
   if (document.activeElement?.tagName === 'INPUT') return; // the keyboard makes the page short too
   const z = sizes(); let by = null; try { by = localStorage.getItem(FIT); } catch { /* fine */ }
@@ -485,6 +485,7 @@ function frame(t) {
   requestAnimationFrame(frame);
   const el = Math.min(0.1, (t - lastT) / 1000); lastT = t;
   if (!run) return;
+  if (sideways) return;
   if (!paused && !run.over && !run.planner) {
     acc += el * meta.d.speed;
     while (acc >= DT && !run.over) {
@@ -496,10 +497,23 @@ function frame(t) {
   view.absorb(run.fx, sound); run.fx.length = 0;
   view.draw(run, paused ? 0 : el);
   if (!paused && t - savedAt > D.SAVE_EVERY * 1000) keep();
-  if ((uiT += el) > 0.12) { uiT = 0; hud(); }
+  if ((uiT += el) > 0.12) { uiT = 0; hud(); unscroll(); }
   if (run.over && !endShown) { if (run.hp <= 0) { endShown = true; const r = run; setTimeout(() => { if (run === r) { endShown = false; finish(); } }, 900); } else finish(); }
 }
-addEventListener('resize', layout); addEventListener('focusout', () => setTimeout(layout, 300)); fit();
+// iPhones ignore a web app's wish to stay upright, and turning one there and back leaves the page scrolled up by the height of the clock, more than once
+// and only after the resize event. So the page is put back whenever it has moved, and on its side the game waits behind a cover.
+const typing = () => document.activeElement?.tagName === 'INPUT';
+function unscroll() { const d = document.scrollingElement; if (!typing() && (scrollY || d.scrollTop || document.body.scrollTop || $('#app').scrollTop)) { scrollTo(0, 0); d.scrollTop = document.body.scrollTop = $('#app').scrollTop = 0; } }
+function settle() {
+  if (!typing()) { sideways = innerWidth > innerHeight && innerHeight < 500 && matchMedia('(pointer:coarse)').matches; $('#turn').hidden = !sideways; }
+  if (!sideways) { unscroll(); layout(); }
+}
+let settling = [];
+function turned() { settling.forEach(clearTimeout); settle(); settling = [120, 400, 900, 1800].map(ms => setTimeout(settle, ms)); }
+for (const e of ['resize', 'orientationchange', 'pageshow']) addEventListener(e, turned);
+visualViewport?.addEventListener('resize', turned); addEventListener('scroll', unscroll); addEventListener('focusout', () => setTimeout(turned, 300));
+try { screen.orientation.lock('portrait').catch(() => {}); } catch { /* only some Android phones allow it */ }
+fit(); settle();
 const newer = () => { try { return !stale && localStorage.getItem(OWN) !== me; } catch { return false; } };
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) { if (newer()) location.reload(); else look(); return; } // another copy was played meanwhile: pick up its progress
