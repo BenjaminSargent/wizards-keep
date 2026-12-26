@@ -1,7 +1,7 @@
 // Everything that lasts between runs: gold, gems, runes, and what they bought.
 import * as D from './data.js';
 
-export const fresh = () => ({ v: 6, vet: false, hints: {}, hintsOff: false, fresh: [], gold: 0, gems: 0, runes: 0, shop: {}, towers: {}, cards: {}, equip: [], cardSlots: 1, weapons: {}, best: {}, claimed: [], plan: [], last: [], auto: true, autoWall: true, autoHorn: false, autoCast: false, autoRecruit: false, jobs: { builder: 1, bowman: 1, gatherer: 1 }, tier: 1, runs: 0, kills: 0, speed: 1, fast: 0, mute: false, snap: null, tot: {}, deeds: {}, day: null });
+export const fresh = () => ({ v: 6, vet: false, hints: {}, hintsOff: false, fresh: [], gold: 0, gems: 0, runes: 0, shop: {}, towers: {}, cards: {}, equip: [], cardSlots: 1, weapons: {}, best: {}, claimed: [], plan: [], last: [], auto: true, autoWall: true, autoHorn: false, autoCast: false, autoRecruit: false, jobs: { builder: 1, bowman: 1, gatherer: 1 }, tier: 1, runs: 0, kills: 0, speed: 1, fast: 0, mute: false, snap: null, tot: {}, deeds: {}, day: null, gifts: { chest: 0, days: [], week: '', month: '', owed: [] } });
 
 export class Meta {
   constructor(data) {
@@ -80,6 +80,23 @@ export class Meta {
   daily(day = D.today()) { // today's siege; a new day brings a new one
     const d = this.d; if (d.day?.on !== day) { let t = this.maxTier(); while (t > 1 && (d.best[t] || 0) < 15) t--; d.day = { on: day, twist: D.twistOf(day), tier: t, best: 0, got: 0, snap: null }; }
     return d.day;
+  }
+  // --- gifts ---
+  spans(now) { const m = new Date(now); m.setDate(m.getDate() - (m.getDay() + 6) % 7); const day = D.today(new Date(now)); return { week: D.today(m), month: day.slice(0, 7) }; } // this week's Monday, and this month
+  visited(kind, now = Date.now()) { const from = this.spans(now)[kind], day = D.today(new Date(now)); return this.d.gifts.days.filter(x => x >= from && x <= day).length; }
+  visit(now = Date.now()) { // count today; a reward that has been earned waits until it is collected, even into the next week
+    const g = this.d.gifts, day = D.today(new Date(now)), at = this.spans(now); if (g.chest > now) g.chest = now; // the clock was moved
+    if (!g.days.includes(day)) g.days = [...g.days, day].sort().slice(-60);
+    for (const k in D.VISITS) if (g[k] !== at[k] && this.visited(k, now) >= D.VISITS[k].days) { g[k] = at[k]; g.owed.push(k); }
+  }
+  chestIn(now = Date.now()) { return Math.max(0, this.d.gifts.chest + D.CHEST.hours * 36e5 - now); }
+  chestGold() { const t = this.maxTier(); return Math.floor(Math.max(D.CHEST.share * (this.d.tot.gold || 0), 25 * D.tierGold(t) * (1 + (this.d.best[t] || 0) / 10))); }
+  giftReady(now) { return !this.chestIn(now) || this.d.gifts.owed.length > 0; }
+  openGift(k, now = Date.now()) {
+    const d = this.d, g = d.gifts; let p;
+    if (k === 'chest') { if (this.chestIn(now)) return null; p = { gold: this.chestGold(), gems: D.CHEST.gems }; g.chest = now; }
+    else { const i = g.owed.indexOf(k); if (i < 0) return null; g.owed.splice(i, 1); p = D.VISITS[k]; }
+    d.gold += p.gold || 0; d.gems += p.gems; d.runes += p.runes || 0; return { gold: p.gold, gems: p.gems, runes: p.runes };
   }
   reachDaily(wave) { // hands out the day's rewards
     const y = this.d.day, got = []; y.best = Math.max(y.best, wave);

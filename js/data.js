@@ -1,7 +1,7 @@
 // All tunable game numbers live here. No drawing, no saving.
 export const SAVE_EVERY = 3; // seconds between saves during a siege
-export const VERSION = '1.40'; // shown in the game; tools/publish.sh raises it
-export const RELEASE = 40; // counts every update ever: cloud saves and file addresses compare this one
+export const VERSION = '1.41'; // shown in the game; tools/publish.sh raises it
+export const RELEASE = 41; // counts every update ever: cloud saves and file addresses compare this one
 
 // The world is a set of rings around the wizard's tower at (0, 0). Each ring is cut into slots about CS wide.
 // Slot 0 of a ring points north and they run clockwise. Cell 0 is the castle itself; buildable rings start at 2.
@@ -396,3 +396,6 @@ export const twistOf = day => { const k = Object.keys(TWISTS), n = Math.round(Da
 // Each upgrade's picture; a card that raises the same thing shares its picture.
 export const STAT_IMG = { damage: 'up-damage', speed: 'boots', crit: 'target', critMult: 'up-critMult', range: 'spyglass', multi: 'arrows', bounce: 'up-bounce', drill: 'up-drill', health: 'heart', masonry: 'up-masonry', grit: 'up-grit', regen: 'potion', armor: 'up-armor', thorns: 'up-thorns', steal: 'up-steal',
   folk: 'up-folk', land: 'up-land', manaKill: 'up-plunder', manaWave: 'book', goldKill: 'sack', interest: 'up-interest' };
+// Gifts for coming back: a chest that refills, and rewards for the days played in a week and in a month (no streak to lose).
+export const CHEST = { hours: 4, gems: 5, share: 0.1 }; // share: gold, as a part of your best siege's
+export const VISITS = { week: { days: 5, gems: 40, runes: 5, img: 'sack', name: 'Weekly reward' }, month: { days: 20, gems: 150, runes: 20, img: 'crystal2', name: 'Monthly reward' } };

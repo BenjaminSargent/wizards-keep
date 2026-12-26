@@ -75,3 +75,4 @@ Every building shares the keep's look: dark slate-blue stone, black outline, cur
 - **Tower fall, wave flourish**: `collapse()` and `cheer()` in `js/render.js`. Card flip: `.reveal` in `style.css`.
 - **Upgrade pictures**: `STAT_IMG`. **Worn walls**: `wornArt()`; a wall only gets a health bar below 35%, or when selected.
 - `tools/balance.mjs` takes `FROM` (tier), `SHOP`, `SECS` and `TWIST`.
+- **Gifts** (`CHEST`, `VISITS` in `js/data.js`; `visit()`/`openGift()` in `js/meta.js`): a chest every 4 hours, and rewards for days played in a week (from Monday) and a month. Login days alone are not progress to the cloud save (`mark()` in `js/cloud.js`).

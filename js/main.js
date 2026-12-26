@@ -84,7 +84,7 @@ const shut = { shop: () => !meta.d.vet && !meta.d.kills && meta.d.gold < 10 && !
 const pages = {
   siege() {
     const d = meta.d, t = d.tier, best = d.best[t] || 0, next = D.MILESTONES.find(m => m.t === t && !d.claimed.includes(m.id)), s = d.snap;
-    return `<div class="hero"><canvas id="scene" aria-label="Your tower in Tier ${t}"></canvas><h1>Wizard's Keep</h1></div>
+    return `<div class="hero"><canvas id="scene" aria-label="Your tower in Tier ${t}"></canvas><h1>Wizard's Keep</h1>${meta.past(5) ? giftBtn() : ''}</div>
     <div class="tier"><button class="btn" data-act="tier" data-v="-1" aria-label="Lower tier" ${t <= 1 ? 'disabled' : ''}>‹</button><div><strong>Tier ${t}</strong><small>Best wave ${best || '–'} · Gold ×${D.tierGold(t)}</small></div><button class="btn" data-act="tier" data-v="1" aria-label="Higher tier" ${t >= meta.maxTier() ? 'disabled' : ''}>›</button></div>
     ${s ? `<button class="btn gold big" data-act="resume">Continue siege · wave ${s.wave}</button><div style="height:8px"></div><button class="btn big" data-act="start">Start a new siege</button>` : `<button class="btn gold big" data-act="start">Defend the castle</button>`}
     ${meta.past(D.DAILY_AFTER) ? dailyBtn() : ''}${meta.past(10) ? `<button class="btn big" style="margin-top:8px;font-size:15px" data-act="plan">Plan your defenses${d.plan.length ? ` · ${d.plan.length} piece${d.plan.length > 1 ? 's' : ''}` : ''}</button>` : ''}
@@ -140,6 +140,14 @@ function dailyBtn() {
   const y = meta.daily(), T = D.TWISTS[y.twist];
   return `<button class="daily" data-act="daily"><img src="assets/${T.img}.png" alt=""><span><small>Daily siege</small><b>${T.name}</b></span><span class="steps">${D.DAILY.map((_, i) => `<i class="${i < y.got ? 'on' : ''}"></i>`).join('')}</span></button>`;
 }
+const wait4 = ms => { const m = Math.ceil(ms / 6e4); return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`; };
+const giftBtn = () => { const on = meta.giftReady(); return `<button class="gift ${on ? 'on' : ''}" data-act="gifts" aria-label="Gifts"><img src="assets/up-plunder.png" alt=""><span>${on ? 'Open!' : wait4(meta.chestIn())}</span></button>`; };
+function giftCard() {
+  const left = meta.chestIn(), g = meta.d.gifts, row = (img, name, text, pay, btn, bar = '') => `<div class="item deed ${btn ? 'ready' : ''}"><img src="assets/${img}.png" alt=""><div><b>${name}</b><p>${text}</p>${bar}</div>${btn ? `<button class="btn gold" data-act="gift" data-v="${btn}">Collect<br>${pay}</button>` : `<span class="pay">${pay}</span>`}</div>`;
+  modal(`<h2>Gifts</h2><div class="gifts">${row('up-plunder', 'Supply chest', left ? `Refills in ${wait4(left)}` : 'Ready to open', `${cur('gold', fmt(meta.chestGold()))} ${cur('gem', D.CHEST.gems)}`, left ? '' : 'chest')}
+    ${Object.entries(D.VISITS).map(([k, V]) => { const n = Math.min(V.days, meta.visited(k)), owed = g.owed.includes(k), got = g[k] === meta.spans(Date.now())[k] && !owed; return row(V.img, V.name, owed ? 'Earned! Collect it' : got ? `Collected. A new one starts next ${k}` : `Play on ${V.days} days this ${k}: ${n} so far`, reward(V).replace(/<b>.*?<\/b>/, ''), owed ? k : '', `<div class="meter"><i style="width:${owed || got ? 100 : n / V.days * 100}%"></i></div>`); }).join('')}</div>
+    <p>Any days count, so missing one never sets you back. The chest refills every ${D.CHEST.hours} hours.</p><button class="btn" data-act="close">Done</button>`);
+}
 function dailyCard() {
   const y = meta.daily(), T = D.TWISTS[y.twist], end = new Date(); end.setHours(24, 0, 0, 0); const h = Math.ceil((end - Date.now()) / 36e5);
   modal(`<h2>${T.name}</h2><div class="felled"><img src="assets/${T.img}.png" alt=""><span>${T.say}</span></div><p>Today's siege is fought in Tier ${y.tier}. Your upgrades, cards and plan come with you, and the gold is yours to keep. Try as often as you like: a new one comes in ${h > 1 ? h + ' hours' : 'less than an hour'}.</p>
@@ -152,6 +160,7 @@ function cardHtml(id, C) {
   return `<button class="card r${C.rar} ${meta.d.equip.includes(id) ? 'on' : ''}" data-act="equip" data-v="${id}" data-info="card:${id}"><img src="assets/${C.img}.png" alt=""><b>${C.name}</b><small>${C.d(C.v(l))}</small><small>Lv ${l}${need ? ` · ${n}/${need}` : ' · MAX'}</small></button>`;
 }
 function home() {
+  meta.visit();
   const d = meta.d;
   paint($('#purse'), cur('gold', fmt(Math.floor(d.gold))) + cur('gem', d.gems) + cur('rune', d.runes) + `<span class="sp"></span><button class="sq" data-act="settings" aria-label="Settings"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="5.5" stroke-width="3.5"/><circle cx="12" cy="12" r="9" stroke-width="3.5" stroke-dasharray="3.53 3.54"/></svg></button>`);
   const dots = { rewards: Object.keys(D.DEEDS).some(id => meta.deedReady(id)), shop: Object.keys(D.STATS).some(id => (!D.STATS[id].lock || meta.unlocks().has(D.STATS[id].lock)) && (d.shop[id] || 0) < D.STATS[id].max && d.gold >= meta.shopCost(id)), cards: d.gems >= D.CARD_COST, arcana: Object.entries(meta.specials()).some(([id, o]) => Object.keys(D.WEAPONS[id].tracks).some(k => (o[k] || 0) < D.WEAPON_MAX && d.runes >= D.weaponCost(o[k] || 0))) };
@@ -324,7 +333,7 @@ function bank(ended) {
     for (const m of got) { meta.d.fresh.push(...[m.unlock, m.also].filter(Boolean)); toast(`Wave ${m.w}! ${reward(m)}${m.why && !meta.d.vet ? `<br><small>${m.why}</small>` : ''}`, !!m.why); } sound('loot');
     const up = got.find(m => m.unlock?.startsWith('tier')); if (up && !ended) tierOpen(+up.unlock.slice(4));
   }
-  if (ended) d.kills += run.kills;
+  if (ended) d.kills += run.kills; d.tot.gold = Math.max(d.tot.gold || 0, run.earn.gold);
   const snap = ended ? null : run.snapshot(); if (run.daily) d.day.snap = snap; else d.snap = snap;
   for (const id in D.DEEDS) if (!waiting.has(id) && meta.deedReady(id)) { waiting.add(id); toast(`<img src="assets/${D.DEEDS[id].img}.png"><span><b>Achievement: ${D.DEEDS[id].name}</b><br>Collect it under Rewards.</span>`, true); }
   savedAt = performance.now(); save(); if (ended) sync(); return got;
@@ -372,7 +381,7 @@ let clash = null, told = false;
 const about = d => { const t = Math.max(1, ...Object.keys(d.best || {}).map(Number)); return [['Furthest', `Tier ${t}, wave ${d.best?.[t] || 1}`], ['Gold', fmt(d.gold)], ['Gems and runes', `${fmt(d.gems)} and ${fmt(d.runes)}`], ['Workshop levels', fmt(Object.values(d.shop || {}).reduce((a, b) => a + b, 0))], ['Siege under way', d.snap ? `Wave ${d.snap.wave}` : 'None']]; };
 const when = at => at ? new Date(at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
 function takeCloud(r, code) { // play on from the cloud's save
-  try { localStorage.setItem(KEY + '-before', JSON.stringify(meta.d)); localStorage.setItem(KEY, JSON.stringify(r.data.save)); cloud.use(code, r, true); } catch { toast('This browser could not store the cloud save.'); return; }
+  try { localStorage.setItem(KEY + '-before', JSON.stringify(meta.d)); const s = r.data.save; if (s.gifts) s.gifts.days = [...new Set([...s.gifts.days, ...meta.d.gifts.days])].sort().slice(-60); /* days played on either device count */ localStorage.setItem(KEY, JSON.stringify(s)); cloud.use(code, r, true); } catch { toast('This browser could not store the cloud save.'); return; }
   stale = true; location.reload();
 }
 function heard(a) {
@@ -435,6 +444,7 @@ const act = {
   tier(v) { meta.d.tier = Math.max(1, Math.min(meta.maxTier(), meta.d.tier + +v)); msTier = 0; }, msTier(v) { msTier = Math.max(1, Math.min(D.TIERS, (msTier || meta.d.tier) + +v)); },
   mute() { meta.d.mute = !meta.d.mute; setMuted(meta.d.mute); },
   start() { if (meta.d.snap) modal(`<h2>Start over?</h2><p>Your siege at wave ${meta.d.snap.wave} will end. Gold earned so far is already yours.</p><button class="btn gold big" data-act="startNew">Start a new siege</button><button class="btn" data-act="close">Cancel</button>`); else begin(); },
+  gifts() { meta.visit(); giftCard(); }, gift(k) { const p = meta.openGift(k); if (p) { toast(`${p.gold ? cur('gold', fmt(p.gold)) + ' ' : ''}${reward(p)}`); sound('loot'); } giftCard(); },
   daily() { if (page === 'siege' && !run) dailyCard(); }, dailyGo() { meta.daily(); beginDaily(); }, dailyOn() { const y = meta.daily(); beginDaily(y.snap); if (!run.calm) act.pause(); },
   goals(v) { goalTab = v; $('#page').scrollTop = 0; }, collect(id) { const p = meta.collect(id); if (p) { toast(`${D.DEEDS[id].name}: ${reward(p)}`); sound('loot'); } },
   startNew() { begin(); }, resume() { begin(meta.d.snap); if (!run.calm) act.pause(); }, reload() { location.reload(); },
@@ -604,6 +614,7 @@ addEventListener('pagehide', () => { if (!newer()) run ? keep() : save(); });
 
 // A new version was stored while playing. Load it at once if the player has only just opened the game and touched nothing; otherwise offer it on the Siege page.
 let touched = false; addEventListener('pointerdown', () => { touched = true; }, { once: true, capture: true });
+setInterval(() => { if (stale || document.hidden) return; if (run) meta.visit(); else if (page === 'siege' && !$('#home').hidden && $('#modal').hidden) home(); }, 15000); // the chest's clock, and a day that starts mid-game
 startOffline(() => { if (!touched && !run && !stale) return location.reload(); if (!run && page === 'siege' && $('#modal').hidden) home(); });
 view = new View($('#cv')); wireCanvas($('#cv'));
 if (location.hostname === 'localhost') window.game = { meta, get run() { return run; }, view, save, home };
