@@ -1,6 +1,6 @@
 // All tunable game numbers live here. No drawing, no saving.
 export const SAVE_EVERY = 3; // seconds between saves during a siege
-export const VERSION = 29; // shown in the game; tools/publish.sh raises it
+export const VERSION = 30; // shown in the game; tools/publish.sh raises it
 
 // The world is a set of rings around the wizard's tower at (0, 0). Each ring is cut into slots about CS wide.
 // Slot 0 of a ring points north and they run clockwise. Cell 0 is the castle itself; buildable rings start at 2.
@@ -84,7 +84,7 @@ export const STATS = {
 
   health:   { tab: 'defense', name: 'Castle Health', desc: 'How much punishment the castle can take once the enemy reaches the tower.', max: 999, val: l => 25 * (1 + 0.6 * l) * Math.pow(1.025, l), f: num, run: [5, 1.085], shop: [10, 1.085] },
   masonry:  { tab: 'defense', name: 'Masonry', desc: 'Strength of every wall and tower you place.', max: 999, val: l => (1 + 0.3 * l) * Math.pow(1.015, l), f: v => '×' + v.toFixed(2), run: [6, 1.085], shop: [10, 1.085] },
-  grit:     { tab: 'defense', name: 'Villager Health', desc: 'How many blows your people can take. Wounds last the whole siege.', max: 999, val: l => 8 * (1 + 0.3 * l) * Math.pow(1.015, l), f: num, run: [5, 1.085], shop: [10, 1.085] },
+  grit:     { tab: 'defense', name: 'Villager Health', desc: 'How many blows your people can take. Wounds last until someone mends them.', max: 999, val: l => 8 * (1 + 0.25 * l), f: num, run: [5, 1.085], shop: [10, 1.085] },
   regen:    { tab: 'defense', name: 'Castle Repair', desc: 'Castle health restored every second.', max: 999, val: l => 0.3 * l * Math.pow(1.03, l), f: v => num(v) + '/s', run: [6, 1.09], shop: [12, 1.09] },
   armor:    { tab: 'defense', name: 'Armor', desc: 'Percentage of damage blocked by the castle, walls and towers.', max: 100, val: l => 0.006 * l, f: pct, run: [12, 1.08], shop: [30, 1.08] },
   thorns:   { tab: 'defense', name: 'Thorns', desc: 'Attackers lose this much of their full health per hit. Bosses take a quarter.', max: 50, val: l => 0.01 * l, f: pct, run: [30, 1.12], shop: [80, 1.12], lock: 'thorns' },
@@ -95,7 +95,6 @@ export const STATS = {
   manaKill: { tab: 'utility', name: 'Plunder', desc: 'How much every enemy drops.', max: 150, val: l => 1 + 0.03 * l, f: v => '×' + v.toFixed(2), run: [8, 1.1], shop: [15, 1.1] },
   manaWave: { tab: 'utility', name: 'Wave Supplies', desc: 'Supplies when a wave is beaten.', max: 150, val: l => 6 + 5 * l, f: num, run: [10, 1.1], shop: [15, 1.1] },
   goldKill: { tab: 'utility', name: 'Gold Bonus', desc: 'Multiplies all gold you earn.', max: 150, val: l => 1 + 0.02 * l, f: v => '×' + v.toFixed(2), run: [15, 1.12], shop: [25, 1.1] },
-  goldWave: { tab: 'utility', name: 'Gold per Wave', desc: 'Gold when a wave is beaten.', max: 150, val: l => 1 + 1 * l, f: num, run: [15, 1.12], shop: [20, 1.1] },
   interest: { tab: 'utility', name: 'Interest', desc: 'Extra supplies after each wave, as a share of what you hold (up to 500 × tier).', max: 40, val: l => 0.0025 * l, f: pct, run: [30, 1.13], shop: [120, 1.13], lock: 'interest' },
 };
 
@@ -186,7 +185,9 @@ export const FEAR = 58;                      // with a bunker nearby, people run
 export const FALL = 0.25;                    // health lost when the building around someone collapses
 export const POST_MAX = 5, postRoom = b => b.B.room + (b.lvl >> 1), postHp = lvl => 1 + 0.35 * (lvl - 1), postPower = lvl => 1.2 + 0.1 * (lvl - 1);
 export const WARY = 60;         // gatherers leave a drop alone if an enemy is this close to it
-export const PEOPLE_HIT = 1.7;  // how hard blows land on people
+// How hard an enemy of strength 1 hits a person. This climbs far more slowly than the blows on walls and the tower,
+// so that people never fall to a single scratch and every level of Villager Health counts.
+export const peopleHit = (w, t) => 3.5 * (1 + 0.15 * w) * Math.pow(1.005, w) * Math.pow(1.7, t - 1);
 export const COVER = 0.5;        // share of arrow damage that reaches someone standing right behind a wall
 export const REST_TO = 0.5;       // and with a healer around, they wait until they are back to this
 export const BADLY_HURT = 0.2;  // below this share of health, people stay inside during battle

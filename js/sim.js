@@ -228,7 +228,7 @@ export class Run {
   wound(f, dmg, arrow) {
     if (f.in || f.hp <= 0) return;
     if (arrow && this.grid.some(b => b && b.B.kind === 'wall' && b.prog >= 1 && dist(b, f) < 27)) dmg *= D.COVER;
-    dmg *= D.PEOPLE_HIT * this.guarded(f) * (f.job === 'guard' && this.postNear('barracks', f) ? D.GUARD_COVER : 1); f.hp -= dmg; f.flash = 0.12; this.emit({ k: 'ouch', x: f.x, y: f.y });
+    dmg *= D.peopleHit(this.wave, this.tier) / (D.waveDmg(this.wave) * D.tierDmg(this.tier)) * this.guarded(f) * (f.job === 'guard' && this.postNear('barracks', f) ? D.GUARD_COVER : 1); f.hp -= dmg; f.flash = 0.12; this.emit({ k: 'ouch', x: f.x, y: f.y });
     if (f.hp <= 0) this.die(f);
   }
   die(f) {
@@ -445,7 +445,7 @@ export class Run {
     const S = this.S;
     this.wave++; this.calm = true; this.calmT = 0; this.newWave = true; this.rebornT = 0; this.rifts = []; this.fires = [];
     this.mana += S.manaWave * (1 + this.card('tome')) + Math.min(this.mana * S.interest, 500 * this.tier);
-    this.gold(S.goldWave); this.promote();
+    this.promote();
     for (let i = 0; i < D.FREE_RETURN && this.lost; i++) { this.bringBack(); this.tally.back = (this.tally.back || 0) + 1; this.emit({ k: 'back' }); } // so losing everyone is never the end
     this.emit({ k: 'wave', w: this.wave });
   }

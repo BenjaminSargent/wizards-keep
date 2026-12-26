@@ -5,7 +5,7 @@ import * as D from './data.js';
 const { fmt } = D, pct = v => +(v * 100).toFixed(v < 0.1 ? 1 : 0) + '%', secs = v => +v.toFixed(1) + 's', rings = v => +(v / D.CS).toFixed(1) + ' rings';
 const blow = (r, type) => D.ENEMIES[type].dmg * D.waveDmg(r.wave) * D.tierDmg(r.tier);
 const hitsOnWall = (r, hp, type) => Math.ceil(hp / (blow(r, type) * D.ENEMIES[type].siege * (1 - r.S.armor)));
-const hitsOnFolk = (r, type) => Math.ceil(r.S.grit / (blow(r, type) * D.PEOPLE_HIT));
+const hitsOnFolk = (r, type, tough = 1) => Math.ceil(r.S.grit * tough / (D.ENEMIES[type].dmg * D.peopleHit(r.wave, r.tier)));
 const critAvg = S => 1 + Math.min(1, S.crit) * (S.critMult - 1);
 const shopLv = (r, id) => r.cfg.towers[id] || 0;
 const open = (r, kind) => Object.keys(D.BUILD).filter(id => D.BUILD[id].kind === kind && r.unlocked(id));
@@ -23,7 +23,7 @@ const EFFECTS = {
   drill: r => Object.values(D.JOBS).filter(J => J.mult && (!J.lock || r.cfg.unlocks.has(J.lock))).map(J => [J.one, `${fmt(r.S.damage * r.S.drill * J.mult)} every ${J.cd === 1 ? 'second' : J.cd + 's'}`]),
   health: r => ['goblin', 'orc', 'troll'].map(t => [D.ENEMIES[t].name + ' hits to fall', fmt(Math.ceil(r.S.health / (blow(r, t) * D.CASTLE_HIT * (1 - r.S.armor))))]),
   masonry: r => open(r, 'wall').map(id => [D.BUILD[id].name + ' strength', fmt(r.maxHp(id))]),
-  grit: r => ['goblin', 'wolf', 'orc', 'archer'].map(t => [D.ENEMIES[t].name + ' hits to kill', hitsOnFolk(r, t)]),
+  grit: r => ['goblin', 'wolf', 'orc', 'archer'].map(t => [`${D.ENEMIES[t].name} hits, wave ${r.wave}`, hitsOnFolk(r, t)]),
   regen: r => [['Full repair takes', r.S.regen > 0 ? fmt(r.S.health / r.S.regen) + 's of battle' : 'never']],
   armor: r => [['A blow of 100 becomes', fmt(100 * (1 - r.S.armor))]],
   thorns: r => [['Warlords lose', pct(r.S.thorns / 4)]],
@@ -33,7 +33,6 @@ const EFFECTS = {
   manaKill: r => [['With cards and shrines', '×' + r.S.manaMult.toFixed(2)], ['A goblin drops', fmt(D.waveMana(r.wave) * r.S.manaMult)], ['A troll drops', fmt(D.ENEMIES.troll.mana * D.waveMana(r.wave) * r.S.manaMult)]],
   manaWave: r => [['With cards', fmt(r.S.manaWave * (1 + r.card('tome')))]],
   goldKill: r => [['With tier, cards and shrines', '×' + r.S.goldMult.toFixed(2)]],
-  goldWave: r => [['After all gold bonuses', fmt(r.S.goldWave * r.S.goldMult)]],
   interest: r => [['Next payout', '+' + fmt(Math.min(r.mana * r.S.interest, 500 * r.tier))], ['Most per wave', 500 * r.tier]],
 };
 const NOTES = {
@@ -149,12 +148,12 @@ function job(r, id) {
   if (id === 'apprentice') more.push(['Tower they are stationed in', pc(D.CREW) + ' power'], ['Room per tower', '1, or 2 once evolved'], ['All specials recharge', pc(D.FOCUS) + ' faster each']);
   if (id === 'healer') more.push(['Mends each second', pct(D.HEAL) + ' of full health'], ['Salve per wave', pct(D.SALVE) + ' of one person\'s health']);
   for (const [n, w] of D.RANKS.slice(1)) more.push([`${n}, after ${w} waves`, `${pc(D.RANK_GAIN * D.rankOf({ waves: w }))} health and skill`]);
-  const hits = t => Math.ceil(r.S.grit * J.tough / (blow(r, t) * D.PEOPLE_HIT)); for (const t of ['goblin', 'wolf', 'orc', 'archer']) more.push([D.ENEMIES[t].name + ' hits to kill', hits(t)]);
+  const hits = t => hitsOnFolk(r, t, J.tough); for (const t of ['goblin', 'wolf', 'orc', 'archer']) more.push([D.ENEMIES[t].name + ' hits to kill', hits(t)]);
   return { title: J.name, img: J.img, desc: J.desc + '.', rows, more, note: r.hasJob(id) ? `Anyone below ${pct(D.BADLY_HURT)} health takes shelter on their own. Between waves, everyone helps collect drops.` : 'Unlock: ' + lockText(J.lock) };
 }
 
 function enemy(r, e) {
-  const E = e.E, rows = [['Health', `${fmt(e.hp)} of ${fmt(e.max)}`], ['Hits the castle for', fmt(e.dmg * D.CASTLE_HIT * (1 - r.S.armor))], ['Hits walls for', fmt(e.dmg * E.siege * (1 - r.S.armor))], ['Hits people for', fmt(e.dmg * D.PEOPLE_HIT)]];
+  const E = e.E, rows = [['Health', `${fmt(e.hp)} of ${fmt(e.max)}`], ['Hits the castle for', fmt(e.dmg * D.CASTLE_HIT * (1 - r.S.armor))], ['Hits walls for', fmt(e.dmg * E.siege * (1 - r.S.armor))], ['Hits people for', fmt(e.E.dmg * D.peopleHit(r.wave, r.tier))]];
   const speed = E.spd > 40 ? 'Very fast' : E.spd > 22 ? 'Quick' : E.spd > 16 ? 'Steady' : 'Slow';
   return { title: E.name, img: E.img, desc: E.smash ? 'Heads straight for the tower and breaks whatever is in the way.' : E.shoot ? 'Shoots people, walls and towers as it advances, and the castle once close.' : 'Looks for a gap in your walls, and chases people caught outside.',
     rows, more: [['Speed', speed], ...(E.hunt ? [['Spots people from', rings(E.hunt)]] : []), ['Drops', fmt(E.mana * D.waveMana(e.wave) * r.S.manaMult) + ' supplies']] };

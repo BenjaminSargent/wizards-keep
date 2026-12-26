@@ -1,13 +1,14 @@
 // Everything that lasts between runs: gold, gems, runes, and what they bought.
 import * as D from './data.js';
 
-export const fresh = () => ({ v: 4, gold: 0, gems: 0, runes: 0, shop: {}, towers: {}, cards: {}, equip: [], cardSlots: 1, weapons: {}, best: {}, claimed: [], plan: [], last: [], auto: true, autoWall: true, autoHorn: false, autoCast: false, autoRecruit: false, jobs: { builder: 1, bowman: 1, gatherer: 1 }, tier: 1, runs: 0, kills: 0, speed: 1, fast: 0, mute: false, snap: null });
+export const fresh = () => ({ v: 5, gold: 0, gems: 0, runes: 0, shop: {}, towers: {}, cards: {}, equip: [], cardSlots: 1, weapons: {}, best: {}, claimed: [], plan: [], last: [], auto: true, autoWall: true, autoHorn: false, autoCast: false, autoRecruit: false, jobs: { builder: 1, bowman: 1, gatherer: 1 }, tier: 1, runs: 0, kills: 0, speed: 1, fast: 0, mute: false, snap: null });
 
 export class Meta {
   constructor(data) {
     this.d = Object.assign(fresh(), data || {});
     if (this.d.v < 3) this.toRings();
     if (this.d.v < 4) this.oneWall();
+    if (this.d.v < 5) this.dropGoldWave();
     for (const t in this.d.best) this.reach(+t, this.d.best[t]); // rewards added in an update, for waves already reached
   }
   toRings() { // older saves: move square tiles onto the rings, towers first; supplies back for any that no longer fit
@@ -29,6 +30,12 @@ export class Meta {
     d.gold += Math.max(0, paid - sum(D.BUILD.palisade.shop, top)); for (const k of D.WALLS) delete d.towers[k]; if (top) d.towers.palisade = top;
     for (const l of [d.plan, d.last, d.snap?.plan]) for (const p of l || []) if (D.isWall(p.type)) p.type = 'palisade';
     d.v = 4;
+  }
+  dropGoldWave() { // Gold per Wave is gone: everything spent on it comes back
+    const d = this.d, back = (c, l) => { let v = 0; for (let i = 0; i < (l || 0); i++) v += D.cost(c, i); return v; };
+    d.gold += back([20, 1.1], d.shop.goldWave); delete d.shop.goldWave;
+    if (d.snap) { d.snap.mana += back([15, 1.12], d.snap.lv?.goldWave); if (d.snap.lv) delete d.snap.lv.goldWave; }
+    d.v = 5;
   }
   // unlocked specials with their upgrade levels
   specials() {
