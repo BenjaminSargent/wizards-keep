@@ -68,3 +68,10 @@ Every building shares the keep's look: dark slate-blue stone, black outline, cur
 
 ## Offline
 `sw.js` keeps a whole copy of the game on the device and serves it from there. `tools/stamp.py` lists every file in it with a fingerprint; a new release is stored only when all files match, then the page moves to it (at once if nobody has touched the screen, otherwise by a button on the Siege page). `js/offline.js` registers it, but not on localhost unless the address has `?offline`.
+
+## Goals, newcomers and big moments
+- **Enemies by tier**: `ENEMIES` in `js/data.js`. `t`/`w` say when a newcomer first appears and `share` how common it is; `bossOf(tier)` picks the boss. Their tricks (healing, digging, summoning, fire) are in `tricks()` in `js/sim.js`.
+- **Achievements** are `DEEDS` (steps, payouts in `DEED_PAY`), counted from lifetime totals in `Meta.count()`. **The daily siege** is `TWISTS`, `DAILY` and `twistOf(day)`; its save sits in `meta.d.day.snap`, apart from the normal siege.
+- **Tower fall, wave flourish**: `collapse()` and `cheer()` in `js/render.js`. Card flip: `.reveal` in `style.css`.
+- **Upgrade pictures**: `STAT_IMG`. **Worn walls**: `wornArt()`; a wall only gets a health bar below 35%, or when selected.
+- `tools/balance.mjs` takes `FROM` (tier), `SHOP`, `SECS` and `TWIST`.
