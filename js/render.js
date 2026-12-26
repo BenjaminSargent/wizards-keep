@@ -37,16 +37,16 @@ function wallArt(kind) {
     for (let i = 0; i < 5; i++) {
       const x = [0, 6, 13, 19, 26][i], w = [6, 7, 6, 7, 6][i], top = [5, 3, 6, 4, 5][i];
       px(x, top + 3, w, 43 - top, '#2a1a10'); px(x + 1, top + 1, w - 2, 3, '#2a1a10'); px(x + 2, top, w - 4, 1, '#2a1a10');
-      px(x + 1, top + 4, w - 2, 40 - top, '#7a5230'); px(x + 2, top + 2, w - 4, 3, '#c79a62'); px(x + 1, top + 5, 1, 38 - top, '#a87643'); px(x + w - 2, top + 5, 1, 38 - top, '#553520');
+      px(x + 1, top + 4, w - 2, 40 - top, '#604331'); px(x + 2, top + 2, w - 4, 3, '#ab8558'); px(x + 1, top + 5, 1, 38 - top, '#86613f'); px(x + w - 2, top + 5, 1, 38 - top, '#553520');
       px(x + 2, 22 + i * 3 % 7, 2, 1, '#553520');
     }
-    for (const y of [17, 33]) { px(0, y, 32, 4, '#2a1a10'); px(0, y + 1, 32, 2, '#94663a'); px(0, y + 1, 32, 1, '#b98a55'); for (const x of [3, 16, 28]) px(x, y + 1, 2, 2, '#d8c79a'); }
+    for (const y of [17, 33]) { px(0, y, 32, 4, '#2a1a10'); px(0, y + 1, 32, 2, '#745239'); px(0, y + 1, 32, 1, '#977149'); for (const x of [3, 16, 28]) px(x, y + 1, 2, 2, '#d8c79a'); }
     if (kind === 'timber') { // iron bands and a braced walkway
-      px(0, 8, 32, 5, '#17151f'); px(0, 9, 32, 3, '#6b4526'); px(0, 9, 32, 1, '#9a6c40');
+      px(0, 8, 32, 5, '#17151f'); px(0, 9, 32, 3, '#583c2a'); px(0, 9, 32, 1, '#7e5a3b');
       for (const y of [16, 32]) { px(0, y, 32, 6, '#17151f'); px(0, y + 1, 32, 4, '#5f6673'); px(0, y + 1, 32, 1, '#a3abb8'); for (const x of [2, 10, 18, 26]) px(x, y + 2, 2, 2, '#d5dbe4'); }
     }
   } else {
-    const rune = kind === 'runewall', C = rune ? ['#17151f', '#3a3a50', '#4d4d68', '#66668a', '#2a2a3a'] : ['#1e1f27', '#6d7079', '#858993', '#a9adb5', '#50535c'];
+    const rune = kind === 'runewall', C = rune ? ['#10121d', '#2f3f5c', '#3f5578', '#5d779e', '#202b42'] : ['#11151f', '#3f5873', '#50708e', '#6d90ae', '#2c4059'];
     px(0, 6, 32, 40, C[0]); px(0, 7, 32, 7, C[2]); px(0, 7, 32, 1, C[3]); // walkway on top
     for (const x of [0, 11, 22]) { px(x, 0, 9, 9, C[0]); px(x + 1, 1, 7, 7, C[2]); px(x + 1, 1, 7, 2, C[3]); }
     for (let r = 0; r < 4; r++) for (let x = r % 2 ? -5 : 0; x < 32; x += 11) {
@@ -75,6 +75,8 @@ function wallPosts(type, c) {
 }
 
 
+// How large each building is drawn: about the same pixel size as the wizard's tower, so nothing dwarfs it.
+const BIG = { watch: 0.68, turret: 0.7, bunker: 0.8, tent: 0.85, den: 0.85, yard: 0.8, barracks: 0.85, inferno: 0.72, winterheart: 0.68, starfall: 0.72, maw: 0.68, tempest: 0.75, roost: 0.68, colossus: 0.75, colossus2: 0.75, spikes: 1, lava: 1 }, sizeOf = n => BIG[n] || 0.88;
 const GLOW = { fireball: '#ff8a2b', nova: '#8fdcff', ward: '#ffe08a', meteor: '#ff5a3c', vortex: '#b57bff', golden: '#ffd13c', chain: '#7fb0ff' }; // each special's colour, at the crystal and on the tower paired with it
 
 // The tower with its crystal and the wizard in place, as a picture for the menus.
@@ -194,29 +196,29 @@ export class View {
   }
   building(b, run) {
     const x = b.x + (b.shake > 0 ? Math.sin(this.t * 90) * 1.5 : 0), foot = b.y + 16, done = b.prog >= 1, g = this.g;
-    const im = img[b.type === 'colossus' && b.slam > 0 ? 'colossus2' : b.B.img];
-    if (b.B.kind !== 'trap' && done) this.shadow(x, foot - 2, b.evo || b.type === 'colossus' ? 21 : 15);
-    if (b.evo) this.glow(x, foot - 8, 26 + Math.sin(this.t * 3 + b.c) * 2, GLOW[b.B.with] || '#ff8a3c', 0.28);
+    const n = b.type === 'colossus' && b.slam > 0 ? 'colossus2' : b.B.img, im = img[n], k = sizeOf(n), W = im.width * k, H = im.height * k;
+    if (b.B.kind !== 'trap' && done) this.shadow(x, foot - 2, b.evo || b.B.kind === 'post' || b.type === 'colossus' ? 18 : 13);
+    if (b.evo && b.B.kind !== 'post') this.glow(x, foot - 8, 26 + Math.sin(this.t * 3 + b.c) * 2, GLOW[b.B.with] || '#ff8a3c', 0.28);
     if (!done) {
-      const h = im.height * b.prog;
-      this.sprite(im, x, foot, { a: 0.25 });
-      g.save(); g.beginPath(); g.rect(x - im.width / 2, foot - h, im.width, h); g.clip(); this.sprite(im, x, foot); g.restore();
+      const h = H * b.prog;
+      this.sprite(im, x, foot, { a: 0.25, sx: k, sy: k });
+      g.save(); g.beginPath(); g.rect(x - W / 2, foot - h, W, h); g.clip(); this.sprite(im, x, foot, { sx: k, sy: k }); g.restore();
       this.bar(b.x, foot - 2, 24, b.prog, '#f2c14e'); return;
     }
-    this.sprite(im, x, foot, { sy: b.kick > 0 ? 0.88 : 1, sx: b.kick > 0 ? 1.08 : 1 });
-    if (b.type === 'shrine' && b.evo && !run.shots.some(p => p.k === 'dragon' && p.c === b.c)) this.dragon(x, foot - 32, 34, false, 0); // home on its nest
+    this.sprite(im, x, foot, { sy: b.kick > 0 ? k * 0.9 : k, sx: b.kick > 0 ? k * 1.06 : k });
+    if (b.type === 'shrine' && b.evo && !run.shots.some(p => p.k === 'dragon' && p.c === b.c)) this.dragon(x, foot - 36, 30, false, 0); // home on its nest
     this.crew(b, run, x, foot);
-    if (b.B.kind !== 'trap' && run.canEvolve(b)) { const y = foot - im.height - 6 + Math.sin(this.t * 5) * 2; g.fillStyle = '#000'; g.beginPath(); g.moveTo(b.x, y - 9); g.lineTo(b.x + 8, y + 1); g.lineTo(b.x - 8, y + 1); g.fill(); g.fillStyle = '#ffd36c'; g.beginPath(); g.moveTo(b.x, y - 7); g.lineTo(b.x + 5.5, y); g.lineTo(b.x - 5.5, y); g.fill(); }
+    if (b.B.kind !== 'trap' && run.canEvolve(b)) { const y = foot - H - 6 + Math.sin(this.t * 5) * 2; g.fillStyle = '#000'; g.beginPath(); g.moveTo(b.x, y - 9); g.lineTo(b.x + 8, y + 1); g.lineTo(b.x - 8, y + 1); g.fill(); g.fillStyle = '#ffd36c'; g.beginPath(); g.moveTo(b.x, y - 7); g.lineTo(b.x + 5.5, y); g.lineTo(b.x - 5.5, y); g.fill(); }
     if (b.max && b.hp < b.max * 0.99) this.bar(b.x, foot - 3, 24, b.hp / b.max, b.hp > b.max * 0.4 ? '#74b85a' : '#d8504a');
     if (b.B.kind !== 'trap' && b.lvl > 1) this.text('Lv' + b.lvl, b.x, foot + 4, 7, '#ffe9a8');
   }
   crew(b, run, x, foot) { // whoever is on or in this building
     if (b.B.kind === 'trap' || !run.folk.length) return; const g = this.g, who = run.folk.filter(f => f.at === b), n = who.length; if (!n) return;
     if (b.type === 'watch') { // standing on the platform, behind its front rail
-      who.forEach((f, i) => this.figure(f, x + (i - (n - 1) / 2) * 8, foot - 38 + (i % 2) * 2, 0.8));
-      const im = img.watch; g.drawImage(im, 0, 17, im.width, 9, x - im.width / 2, foot - im.height + 17, im.width, 9);
+      who.forEach((f, i) => this.figure(f, x + (i - (n - 1) / 2) * (n > 3 ? 5.5 : 7.5), foot - 30 + (i % 2) * 2, 0.72));
+      const im = img[b.B.img], k = sizeOf(b.B.img); g.drawImage(im, 0, 17, im.width, 9, x - im.width * k / 2, foot - (im.height - 17) * k, im.width * k, 9 * k);
     } else if (b.type === 'den') who.forEach((f, i) => this.figure(f, x + (i - (n - 1) / 2) * 13, foot + 1, 0.8));
-    else if (b.B.kind === 'post') who.forEach((f, i) => { g.fillStyle = '#000'; g.fillRect(x - n * 3 + i * 6, foot - 31, 5, 5); g.fillStyle = D.JOBS[f.job].shoots ? '#f2c14e' : '#74b85a'; g.fillRect(x - n * 3 + i * 6 + 1, foot - 30, 3, 3); });
+    else if (b.B.kind === 'post') who.forEach((f, i) => { const up = foot - img[b.B.img].height * sizeOf(b.B.img) - 6; g.fillStyle = '#000'; g.fillRect(x - n * 3 + i * 6, up, 5, 5); g.fillStyle = D.JOBS[f.job].shoots ? '#f2c14e' : '#74b85a'; g.fillRect(x - n * 3 + i * 6 + 1, up + 1, 3, 3); });
     else { this.glow(x, foot - 14, 20 + Math.sin(this.t * 4 + b.c) * 2, GLOW[b.B.with] || '#c79bff', 0.3); who.forEach((f, i) => { f.dir = 0; this.figure(f, x + (i ? 15 : -15), foot + 2, 0.85, Math.floor(this.t * 9 + i * 4) % 9); }); }
   }
   dragon(x, y, w, flip, flap) { const g = this.g, im = img[flap ? 'dragon2' : 'dragon']; g.save(); g.translate(x, y); if (flip) g.scale(-1, 1); g.drawImage(im, -w / 2, -w / 2, w, w * im.height / im.width); g.restore(); }
@@ -238,12 +240,12 @@ export class View {
       g.strokeStyle = '#ffffff14'; g.lineWidth = 1; for (let k = 2; k <= S.land; k++) { g.beginPath(); g.arc(0, 0, k * D.CS, 0, 7); g.stroke(); }
       g.fillStyle = this.placing ? '#ffffff80' : '#ffffff38'; for (let c = 1; c < D.CELLS && D.ring(c) <= S.land; c++) if (!run.grid[c]) { const p = D.cellPos(c); g.beginPath(); g.arc(p.x, p.y, 1.8, 0, 7); g.fill(); }
     }
-    for (const p of run.plan) if (!run.grid[p.c]) { if (walls[p.type]) this.wall(p.type, p.c, 0.28); else { const q = D.cellPos(p.c); this.sprite(img[D.BUILD[p.type].img], q.x, q.y + 16, { a: 0.28 }); } }
+    for (const p of run.plan) if (!run.grid[p.c]) { if (walls[p.type]) this.wall(p.type, p.c, 0.28); else { const q = D.cellPos(p.c); const n = D.BUILD[p.type].img; this.sprite(img[n], q.x, q.y + 16, { a: 0.28, sx: sizeOf(n), sy: sizeOf(n) }); } }
     for (const d of run.drops) { this.shadow(d.x, d.y + 5, 6); g.drawImage(img.supply, d.x - 7, d.y - 9 + Math.sin(this.t * 3 + d.x) * 0.8, 14, 14); }
     const circle = (x, y, r, col) => { g.strokeStyle = col; g.lineWidth = 1.5; g.setLineDash([5, 5]); g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke(); g.setLineDash([]); };
     if (this.placing && this.hover > 0) {
       const p = D.cellPos(this.hover), B = D.BUILD[this.placing]; g.fillStyle = run.why(this.hover, this.placing) ? '#d8504a66' : '#74b85a77'; this.slotPath(this.hover); g.fill();
-      if (walls[this.placing]) this.wall(this.placing, this.hover, 0.6); else this.sprite(img[B.img], p.x, p.y + 16, { a: 0.6 });
+      if (walls[this.placing]) this.wall(this.placing, this.hover, 0.6); else this.sprite(img[B.img], p.x, p.y + 16, { a: 0.6, sx: sizeOf(B.img), sy: sizeOf(B.img) });
       if (B.range) { g.fillStyle = '#f2c14e18'; g.beginPath(); g.arc(p.x, p.y, B.range, 0, 7); g.fill(); circle(p.x, p.y, B.range, '#f2c14e'); }
     }
     if (this.showGrid) {

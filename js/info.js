@@ -79,10 +79,11 @@ function fights(r, id, B, lvl, shop) {
 }
 const joins = B => B.joins ? ` ${B.with === '*' ? 'Whenever you cast a special' : `With ${D.WEAPONS[B.with].name}`}: ${B.joins}` : '';
 const pit = (r, id, B, lvl) => [['Damage per second', fmt(r.force(id, B, lvl))], ...(B.share ? [['Also burns away', pct(B.share) + ' of full health a second']] : []), ['Slows by', pct(B.slow)]];
+const perch = (B, lvl, shop) => [['Damage from up there', '+' + pct(D.postPower(lvl) * (B.strong || 1) * D.shopPower(shop) - 1)], ['Range from up there', '+' + pct(B.far - 1)]];
 function evo(r, id) { // a look ahead at the evolved form
   const F = D.EVOLVE[id], b = r.grid.find(b => b?.type === id), lvl = Math.max(D.EVOLVE_LV, b?.lvl || 0);
   return { title: F.name, img: F.img, desc: F.desc + joins(F), rows: [['Evolves from', D.BUILD[id].name], ['Needs', `level ${D.EVOLVE_LV}`], ['Cost', fmt(D.evolveCost(id)) + ' supplies'], ...(F.hp ? [['Strength', fmt(r.maxHp(id, true))]] : [])],
-    more: (F.kind === 'trap' ? pit(r, id, F, lvl) : fights(r, id, F, lvl, shopLv(r, id))).map(([k, v], i) => i ? [k, v] : [`${k} (Lv ${lvl})`, v]), note: r.knows(id) ? `Raise it to level ${D.EVOLVE_LV}, then evolve it from the Upgrade list or by tapping it. It lasts until the siege ends.` : 'Unlock: ' + lockText('evo-' + id) };
+    more: (F.kind === 'trap' ? pit(r, id, F, lvl) : F.kind === 'post' ? [['Room for', D.postRoom({ B: F, lvl }) + ' people'], ...perch(F, lvl, shopLv(r, id))] : fights(r, id, F, lvl, shopLv(r, id))).map(([k, v], i) => i ? [k, v] : [`${k} (Lv ${lvl})`, v]), note: r.knows(id) ? `Raise it to level ${D.EVOLVE_LV}, then evolve it from the Upgrade list or by tapping it. It lasts until the siege ends.` : 'Unlock: ' + lockText('evo-' + id) };
 }
 
 function build(r, id, b) { // b: the one standing on the map, if any
@@ -101,7 +102,7 @@ function build(r, id, b) { // b: the one standing on the map, if any
   if (B.kind === 'trap') { more.push(...pit(r, id, B, lvl)); if (b && lvl < D.TOWER_MAX) more.push(['Next level', fmt(r.force(id, B, lvl + 1)) + ' a second'], ['Upgrade cost', fmt(D.upgradeCost(id, lvl)) + ' supplies']); }
   if (B.kind === 'post') {
     const at = l => D.postRoom({ B, lvl: l }); more.push(['Room for', at(lvl) + (lvl < D.POST_MAX ? ` people (${at(D.POST_MAX)} at level ${D.POST_MAX})` : ' people')]);
-    if (id === 'watch') more.push(['Damage from up there', '+' + pct(D.postPower(lvl) * D.shopPower(shop) - 1)], ['Range from up there', '+' + pct(B.far - 1)]);
+    if (id === 'watch') more.push(...perch(B, lvl, shop));
     const mt = D.postPower(lvl) * D.shopPower(shop); if (B.range) more.push(['Reaches', rings(B.range)]);
     if (id === 'tent') more.push(['Each healer mends', pct(D.HEAL * mt) + ' of full health a second']);
     if (id === 'den') more.push(['Flask damage', '+' + pct(mt - 1)], ['Range', '+' + pct(B.far - 1)], ['Blast size', '+' + pct(B.wide - 1)], ['Burning ground', `${fmt(r.S.damage * r.S.drill * D.JOBS.bomber.mult * mt * B.fire)} a second for ${B.fireT}s`]);

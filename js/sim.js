@@ -260,7 +260,7 @@ export class Run {
     for (const f of [...this.folk]) { if (f.goal === b) f.goal = null; if (f.at === b) { f.at = null; f.in = false; if (crushed) { f.hp -= this.maxOf(f) * D.FALL; f.flash = 0.3; if (f.hp <= 0) this.die(f); } } }
     b.boost = 0;
   }
-  might(b) { return D.postPower(b.lvl) * D.shopPower(this.cfg.towers[b.type] || 0); }
+  might(b) { return D.postPower(b.lvl) * (b.B.strong || 1) * D.shopPower(this.cfg.towers[b.type] || 0); }
   postNear(type, p) { let best = null; for (const b of this.grid) if (b?.type === type && b.prog >= 1 && dist(b, p) < b.B.range && (!best || b.lvl > best.lvl)) best = b; return best; }
   harbors(b, f) { return b.type === 'bunker' || f.rest && (b.type === 'tent' && this.jobs.healer > 0 || b.type === 'barracks' && f.job === 'guard'); }
   bunkerFor(f, within) { // the hurt would rather go where they are looked after; patients leave a healer's place free
@@ -572,7 +572,7 @@ export class Run {
       if (e) { used.add(b); b.kick = 0.15; run([at, this.top(b)], e, b.B.relay, b.B.stun || stun); }
     }
   }
-  top(b) { return { x: b.x, y: b.y - (b.evo ? 34 : 18) }; } // where a tower's magic comes from
+  top(b) { return { x: b.x, y: b.y - (b.evo ? 22 : 10) }; } // where a tower's magic comes from
   storm(e) { // Chain Lightning, from one of the wizard's bolts
     const o = this.of('obelisk'), sum = k => o.reduce((a, b) => a + b.B[k], 0);
     this.chain(this.tip(), this.nearest(e, 60, 1, new Set([e]))[0] || e, this.weapon('chain', 'count') + sum('more'), this.S.damage * this.weapon('chain', 'power'), 'chain', 60 + Math.max(0, ...o.map(b => b.B.farther)));

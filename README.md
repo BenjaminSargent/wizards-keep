@@ -62,3 +62,6 @@ Cloud saves (`js/cloud.js`) are optional and use a private code. `tools/supabase
 ## Home-screen icon
 
 iOS fixes an icon's settings when it is added. Icons open `?app=2`, which tells the game that iOS starts it below the clock (`fit()` in `js/main.js`). Do not bring back `black-translucent`: WebKit bugs 301994 and 313800.
+
+## Building art
+Every building shares the keep's look: dark slate-blue stone, black outline, curved claws, one glowing colour per special (PixelLab, with `keep.png` as the style image). Pictures are cropped to the drawing; `BIG` in `js/render.js` sets how large each is drawn, at about the keep's pixel size, so nothing looks bigger than the tower. `watch.png` and `turret.png` keep their full 48×60 frame, because the archers' platform is measured from it.

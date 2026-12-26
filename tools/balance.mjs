@@ -61,7 +61,7 @@ function battle(meta, cap = 400) {
       for (const b of run.grid) if (b?.B.kind === 'tower' && b.lvl < D.TOWER_MAX) {
         const c = D.upgradeCost(b.type, b.lvl), v = c / 3; if (v < bs) { bs = v; best = () => run.upgrade(b.c); best.c = c; }
       }
-      for (const b of run.grid) if (b?.B.kind === 'tower' && run.knows(b.type) && !b.evo && !process.env.NOEVO) {
+      for (const b of run.grid) if ((b?.B.kind === 'tower' || b?.B.kind === 'post' && !process.env.NOTURRET) && run.knows(b.type) && !b.evo && !process.env.NOEVO) {
         const late = b.lvl >= D.EVOLVE_LV, c = late ? D.evolveCost(b.type) : D.upgradeCost(b.type, b.lvl), v = c / 9; if (v < bs) { bs = v; best = () => late ? run.evolve(b.c) : run.upgrade(b.c); best.c = c; }
       }
       if (!process.env.NOPITS) for (const b of run.grid) if (b?.B.kind === 'trap' && b.prog >= 1) {

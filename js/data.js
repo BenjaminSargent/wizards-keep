@@ -1,7 +1,7 @@
 // All tunable game numbers live here. No drawing, no saving.
 export const SAVE_EVERY = 3; // seconds between saves during a siege
-export const VERSION = '1.31'; // shown in the game; tools/publish.sh raises it
-export const RELEASE = 31; // counts every update ever: cloud saves and file addresses compare this one
+export const VERSION = '1.32'; // shown in the game; tools/publish.sh raises it
+export const RELEASE = 32; // counts every update ever: cloud saves and file addresses compare this one
 
 // The world is a set of rings around the wizard's tower at (0, 0). Each ring is cut into slots about CS wide.
 // Slot 0 of a ring points north and they run clockwise. Cell 0 is the castle itself; buildable rings start at 2.
@@ -142,6 +142,7 @@ export const EVOLVE = {
   obelisk:  { name: 'Tempest Spire', img: 'tempest', desc: 'Lightning that leaps farther and stuns. Any lightning passing within its range jumps through it, stuns, and leaps on for longer.', joins: 'It makes Chain Lightning strike much more often, leap farther and hit 2 more enemies.', range: 150, mult: 2, leaps: 7, leap: 90, stun: 0.6, relay: 5, chance: 0.08, more: 2, farther: 30 },
   shrine:   { name: 'Dragon Roost', img: 'roost', desc: 'A dragon flies out to breathe fire on the thickest crowd. Raises gold and supplies even more.', joins: 'Golden Hour lasts 5s longer, enemies drop twice the supplies, and the dragon hunts twice as often.', range: 230, cd: 7, mult: 2, income: 1.5, longer: 5, bounty: 1 },
 };
+EVOLVE.watch = { name: 'Stone Turret', img: 'turret', desc: 'A turret of the same dark stone as your keep. It is three times as tough and has room for two more, who shoot farther and hit half as hard again from up there.', room: 4, far: 1.5, strong: 1.5 };
 EVOLVE.spikes = { name: 'Molten Pit', img: 'lava', desc: 'Spikes in molten rock. Twice the damage, slows more, and burns away a share of whatever health an enemy started with, so it hurts trolls and warlords as well as goblins.', mult: 1.1, slow: 0.4, share: 0.03 };
 for (const id in EVOLVE) EVOLVE[id] = { ...BUILD[id], ...EVOLVE[id] };
 export const formOf = (type, evo) => evo ? EVOLVE[type] : BUILD[type];
@@ -319,6 +320,7 @@ export const MILESTONES = (() => {
     { t: 1, w: 80, unlock: 'bounce', name: 'Ricochet upgrade', runes: 10 },
     { t: 1, w: 100, gems: 60, runes: 15 },
     { t: 2, w: 10, unlock: 'runewall', name: 'Wall upgrade: Runes', gems: 20, info: 'build:runewall' },
+    { t: 2, w: 15, unlock: 'evo-watch', name: 'Archer Tower evolves: Stone Turret', gems: 10, info: 'evo:watch' },
     { t: 2, w: 20, unlock: 'shrine', name: 'Dragon Shrine tower', runes: 5 },
     { t: 2, w: 30, unlock: 'slot', name: 'Fourth tower permit', gems: 30 },
     { t: 2, w: 40, unlock: 'steal', name: 'Life Drain upgrade', runes: 10 },
