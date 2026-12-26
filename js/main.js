@@ -183,7 +183,7 @@ function palette(n) { // what can be placed, one group at a time, and a list for
   const G = (split ? GROUPS.map((g, i) => [i, g[0], open.filter(id => g[1].includes(D.BUILD[id].kind))]) : [[0, 'Build', open]]).filter(g => g[2].length); if (!run.planner && kinds().length) G.push([UP, 'Upgrade']);
   const at = G.find(g => g[0] === palTab) || G[0], seg = G.length > 1 ? `<div class="seg">${G.map(g => `<button data-act="palTab" data-v="${g[0]}" class="${at === g ? 'on' : ''}">${g[1]}</button>`).join('')}</div>` : '';
   if (at[0] === UP) return seg + upList();
-  return seg + `<div class="pal">${at[2].map(id => { const B = D.BUILD[id], c = run.buildCost(id); return `<button data-act="place" data-v="${id}" data-info="build:${id}" aria-label="${B.name}" class="${view.placing === id ? 'sel' : ''} ${run.mana < c || B.kind === 'tower' && n >= run.cfg.permits ? 'no' : ''}"><img src="${icon(id)}" alt="">${pair(B)}${cur('supply', fmt(c))}</button>`; }).join('')}</div>`;
+  return seg + `<div class="pal">${at[2].map(id => { const B = D.BUILD[id], c = run.placeCost(id); return `<button data-act="place" data-v="${id}" data-info="build:${id}" aria-label="${B.name}" class="${view.placing === id ? 'sel' : ''} ${run.mana < c || B.kind === 'tower' && n >= run.cfg.permits ? 'no' : ''}"><img src="${icon(D.isWall(id) ? run.wallNow().type : id)}" alt="">${pair(B)}${cur('supply', fmt(c))}</button>`; }).join('')}</div>`;
 }
 const stageName = b => b.B.kind === 'wall' ? D.BUILD[D.nextWall(b.type)].stage : 'Lv ' + (b.lvl + 1);
 function groupBtn(type, cls = '') { // one step up for every piece of this kind that is furthest behind
@@ -215,13 +215,13 @@ function buildPanel() {
   }
   const q = !b && !view.placing && run.planned(view.sel);
   if (q) { // a faint piece: planned, not built yet
-    const B = D.BUILD[q.type], why = run.why(q.c, q.type), c = run.buildCost(q.type);
+    const B = D.BUILD[q.type], why = run.why(q.c, q.type), c = run.placeCost(q.type);
     return `<div class="hint"><span>Planned here, not built yet. Changes here last for this siege only.</span><button class="chip" data-act="deselect">Done</button></div><div class="item" data-info="build:${q.type}"><img src="${icon(q.type)}" alt=""><div><b>${B.name}</b><p>${why || (run.auto ? 'Your people will build it when its turn comes' : 'Auto-build is off')}</p></div></div>
     <div class="grid"><button class="btn gold" data-act="buildNow" ${why ? 'disabled' : ''}>Build now ${cur('supply', fmt(c))}</button><button class="btn" data-act="order" data-v="1">Build first</button><button class="btn red wide" data-act="remove">Skip it this siege</button></div>`;
   }
   const n = run.count(b => b.B.kind === 'tower'), P = view.placing && D.BUILD[view.placing], left = run.left();
   const rest = left.length && !P ? `<div class="hint"><span><b>Your plan:</b> ${left.length} left to build, shown faintly. Tap one to change it.</span><button class="chip" data-act="dropRest">Skip the rest</button></div>` : '';
-  const hint = P ? `<b>${P.name}.</b> ${P.desc} ${P.with ? `<b>${P.with === '*' ? 'Any special' : D.WEAPONS[P.with].name}:</b> ${P.joins} ` : ''}${P.kind === 'wall' ? 'Tap or drag a line. Upgrade them all under Upgrade.' : P.kind === 'tower' ? 'Tap to see its range, tap again to build.' : 'Tap to place.'}` : `Pick something to build, or tap a building. Hold anything for details. Towers ${n}/${run.cfg.permits}.`;
+  const hint = P ? `<b>${P.name}.</b> ${P.desc} ${P.with ? `<b>${P.with === '*' ? 'Any special' : D.WEAPONS[P.with].name}:</b> ${P.joins} ` : ''}${P.kind === 'wall' ? 'Tap or drag a line. New walls go straight to your best level so far, or as far as supplies allow.' : P.kind === 'tower' ? 'Tap to see its range, tap again to build.' : 'Tap to place.'}` : `Pick something to build, or tap a building. Hold anything for details. Towers ${n}/${run.cfg.permits}.`;
   if (palTab === UP && !P && kinds().length) return `<div class="hint"><span>Upgrades the whole kind, weakest first.</span>${kinds().some(D.isWall) ? wallAuto() : ''}</div>${palette(n)}`;
   return `<div class="hint"><span>${hint}</span>${auto}</div>${rest}${palette(n)}`;
 }

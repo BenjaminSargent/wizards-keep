@@ -31,7 +31,7 @@ export class Run {
       if (s.tally) { this.tally = structuredClone(s.tally); const d = this.tally.dealt; for (const k in D.WAS) if (d[k]) { d[D.WAS[k]] = (d[D.WAS[k]] || 0) + d[k]; delete d[k]; } }
       this.plan = s.plan; this.drops = s.drops.map(d => ({ ...d }));
     }
-    this.autoCast = !!cfg.autoCast; this.autoRecruit = !!cfg.autoRecruit; this.autoWall = cfg.autoWall !== false; this.wardT = 0; Object.assign(this.timers, s?.timers);
+    this.topWall = s ? s.topWall ?? Math.max(0, ...s.grid.map(b => D.WALLS.indexOf(b.type))) : 0; this.autoCast = !!cfg.autoCast; this.autoRecruit = !!cfg.autoRecruit; this.autoWall = cfg.autoWall !== false; this.wardT = 0; Object.assign(this.timers, s?.timers);
     this.recalc();
     if (s) for (const b of s.grid) { const o = this.make(b.c, b.type, b.evo); o.lvl = b.lvl; o.first = b.first; o.prog = b.prog; o.hp = o.max * b.hp; this.grid[b.c] = o; }
     this.recalc();
@@ -53,7 +53,7 @@ export class Run {
 
   snapshot() {
     return { ...(this.calm ? {} : { fight: this.battle() }), tally: structuredClone(this.tally), tier: this.tier, wave: this.wave, mana: this.mana, hp: this.hp, kills: this.kills, usedPhoenix: this.usedPhoenix, auto: this.auto,
-      lv: { ...this.lv }, earn: { ...this.earn }, jobs: { ...this.jobs }, lost: this.lost, timers: { ...this.timers }, recruits: this.recruits, fell: { ...this.fell }, inside: { ...this.inside }, folk: this.folk.map(f => ({ job: f.job, waves: f.waves, wound: 1 - f.hp / this.maxOf(f) })), plan: this.plan.map(p => ({ ...p })), drops: [...this.drops, ...this.folk.filter(f => f.load).map(f => ({ x: f.x, y: f.y, v: f.load }))].map(({ x, y, v }) => ({ x, y, v })),
+      topWall: this.topWall, lv: { ...this.lv }, earn: { ...this.earn }, jobs: { ...this.jobs }, lost: this.lost, timers: { ...this.timers }, recruits: this.recruits, fell: { ...this.fell }, inside: { ...this.inside }, folk: this.folk.map(f => ({ job: f.job, waves: f.waves, wound: 1 - f.hp / this.maxOf(f) })), plan: this.plan.map(p => ({ ...p })), drops: [...this.drops, ...this.folk.filter(f => f.load).map(f => ({ x: f.x, y: f.y, v: f.load }))].map(({ x, y, v }) => ({ x, y, v })),
       grid: this.grid.filter(Boolean).map(b => ({ c: b.c, type: b.type, evo: b.evo, first: b.first, lvl: b.lvl, prog: b.prog, hp: b.max ? b.hp / b.max : 1 })) };
   }
 
@@ -99,6 +99,14 @@ export class Run {
   solid(c) { return this.grid[c] && this.grid[c].B.kind !== 'trap'; }
   unlocked(type) { const l = D.BUILD[type].lock; return !l || this.cfg.unlocks.has(l); }
   buildCost(type) { return Math.ceil(D.BUILD[type].build * Math.pow(D.BUILD[type].grow || 1, this.count(b => b.type === type))); }
+  // New and rebuilt walls go straight to the best stage reached this siege, for what the steps there would cost, or as far as supplies stretch.
+  wallNow(mana = this.mana) {
+    let type = 'palisade', cost = this.buildCost(type);
+    for (let i = 1; i <= this.topWall; i++) { const n = D.WALLS[i], c = this.stepCost(n); if (cost + c > mana) break; cost += c; type = n; }
+    return { type, cost };
+  }
+  stepCost(n) { return Math.ceil((D.BUILD[n].build - D.BUILD[D.WALLS[D.WALLS.indexOf(n) - 1]].build) * Math.pow(D.BUILD[n].grow, this.count(o => o.type === n))); }
+  placeCost(type) { return D.isWall(type) ? this.wallNow().cost : this.buildCost(type); } // what placing one takes right now
   // Returns '' when allowed, otherwise the reason.
   why(c, type) {
     const B = D.BUILD[type], cur = this.grid[c];
@@ -115,15 +123,15 @@ export class Run {
   }
   build(c, type, planned) {
     if (this.why(c, type)) return false;
-    const c0 = this.buildCost(type); this.mana -= c0; this.spent = (this.spent || 0) + c0;
-    this.grid[c] = this.make(c, type); this.dirty = true;
+    const w = D.isWall(type) && this.wallNow(), c0 = w ? w.cost : this.buildCost(type); this.mana -= c0; this.spent = (this.spent || 0) + c0;
+    this.grid[c] = this.make(c, w ? w.type : type); this.dirty = true;
     if (!planned) { this.plan = this.plan.filter(p => p.c !== c); this.plan.push({ c, type }); }
     this.emit({ k: 'build', ...D.cellPos(c) });
     return true;
   }
   upCost(b) { // null when it cannot go any higher
     if (b.B.kind !== 'wall') return b.lvl < D.maxLv(b.type) ? D.upgradeCost(b.type, b.lvl) : null;
-    const n = D.nextWall(b.type); return n && b.prog >= 1 && this.unlocked(n) ? Math.ceil((D.BUILD[n].build - b.B.build) * Math.pow(D.BUILD[n].grow, this.count(o => o.type === n))) : null;
+    const n = D.nextWall(b.type); return n && b.prog >= 1 && this.unlocked(n) ? this.stepCost(n) : null;
   }
   rank(b) { return b.B.kind === 'wall' ? D.WALLS.indexOf(b.type) : b.lvl; }
   lowest(type) { // the pieces of this kind that are furthest behind
@@ -140,7 +148,7 @@ export class Run {
     const b = this.grid[c], cost = b ? this.upCost(b) : null;
     if (cost === null || this.mana < cost) return false;
     this.mana -= cost;
-    if (b.B.kind === 'wall') { this.spent = (this.spent || 0) + cost; b.type = D.nextWall(b.type); b.B = D.BUILD[b.type]; b.max = this.maxHp(b.type); this.dirty = true; } // stays standing; builders bring it up to its new strength
+    if (b.B.kind === 'wall') { this.spent = (this.spent || 0) + cost; b.type = D.nextWall(b.type); b.B = D.BUILD[b.type]; b.max = this.maxHp(b.type); this.topWall = Math.max(this.topWall, D.WALLS.indexOf(b.type)); this.dirty = true; } // stays standing; builders bring it up to its new strength
     else b.lvl++;
     this.recalc(); this.emit({ k: 'build', x: b.x, y: b.y }); return true;
   }
