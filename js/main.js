@@ -35,7 +35,7 @@ setMuted(meta.d.mute);
 
 let run = null, banked = null, paused = false, page = 'siege', mapOpen = false, room = null, picks = {}, msTier = 0, tab = 'build', goalTab = 'waves', bulk = 1, view, acc = 0, lastT = 0, uiT = 0, erasing = false, cleared = null;
 
-const cur = (k, v) => `<span class="cur"><img src="assets/${k}.png" alt="${{ gold: 'Gold', gem: 'Gems', rune: 'Runes', supply: 'Supplies', flame: 'Flames' }[k]}">${v}</span>`;
+const cur = (k, v) => `<span class="cur"><img src="assets/${k}.png" alt="${{ gold: 'Gold', gem: 'Gems', rune: 'Runes', supply: 'Supplies', ember: 'Flames' }[k]}">${v}</span>`;
 const reward = m => [m.name && `<b>${m.name}</b>`, m.also && `<b class="head">${m.alsoName}</b>`, m.gems && cur('gem', m.gems), m.runes && cur('rune', m.runes)].filter(Boolean).join(' ');
 
 // Update only what changed, so a tap is never lost to a redraw and scrolling stays put.
@@ -177,7 +177,7 @@ function festCard() {
   const f = meta.fest(), on = D.festOn(); if (!f) return closeModal(); const n = meta.festReady(f), all = D.FEST.steps.length, p = meta.festPay(f.lit), { had, need } = flames(f), today = f.day === D.today() ? f.n : 0;
   modal(`<h2>${D.FEST.name}</h2><p>Goblins have carried off the castle's lights. Win back the flames and light all ${all} lanterns.</p>
     <div class="lanterns" aria-label="${f.lit} of ${all} lit">${D.FEST.steps.map((_, i) => `<i class="${i < f.lit ? 'on' : i < f.lit + n ? 'ready' : ''}"><img src="assets/lantern.png" alt=""></i>`).join('')}</div>
-    ${f.lit >= all ? `<p><b>Every lantern is lit.</b> ${on ? 'The castle thanks you!' : ''}</p>` : `<div class="prize"><small>Lantern ${f.lit + 1}</small>${festPrize(p)}</div>${n ? '<button class="btn gold big" data-act="light">Light it</button>' : `<div class="meter"><i style="width:${had / need * 100}%"></i></div><small>${cur('flame', `${had} of ${need}`)}</small>`}`}
+    ${f.lit >= all ? `<p><b>Every lantern is lit.</b> ${on ? 'The castle thanks you!' : ''}</p>` : `<div class="prize"><small>Lantern ${f.lit + 1}</small>${festPrize(p)}</div>${n ? '<button class="btn gold big" data-act="light">Light it</button>' : `<div class="meter"><i style="width:${had / need * 100}%"></i></div><small>${cur('ember', `${had} of ${need}`)}</small>`}`}
     ${on ? `<p><small>Every wave you beat wins 1 flame. Lamp thieves carry ${D.FEST.thief}: one comes every fifth wave.<br>Today: ${today} of ${D.FEST.cap}${today >= D.FEST.cap ? ', all you can win today' : ''}. ${on.left} day${on.left > 1 ? 's' : ''} left.</small></p>` : '<p><small>The festival is over, but what you earned is still yours.</small></p>'}<button class="btn" data-act="close">Done</button>`);
 }
 const giftBtn = () => { const on = meta.giftReady(); return `<button class="gift ${on ? 'on' : ''}" data-act="gifts" aria-label="Gifts"><img src="assets/up-plunder.png" alt=""><span>${on ? 'Open!' : wait4(meta.chestIn())}</span></button>`; };
@@ -396,7 +396,7 @@ function finish() {
   const early = !meta.d.vet && meta.d.runs <= 3, nx = run.daily ? D.DAILY[meta.d.day.got] : D.MILESTONES.find(m => m.t === run.tier && !meta.d.claimed.includes(m.id));
   const fell = run.hp <= 0 && D.ENEMIES[run.killer], T = run.tally, an = n => (/^[AEIOU]/.test(n) ? 'an ' : 'a ') + n;
   modal(`<h2>${run.hp <= 0 ? 'The tower has fallen' : 'You retreat'}</h2>${fell ? `<div class="felled"><img src="assets/${fell.img}.png" alt=""><span>The final blow came from <b>${an(fell.name)}</b></span></div>` : ''}
-    <div>${run.daily ? `${run.twist.name}, ` : ''}${D.landName(run.tier)}, wave ${run.wave}${r ? ' · best yet' : ` · best ${before}`}</div><div class="won">${cur('gold', '+' + fmt(Math.floor(run.earn.gold)))}${run.earn.gems ? cur('gem', '+' + run.earn.gems) : ''}${run.earn.runes ? cur('rune', '+' + run.earn.runes) : ''}${flamesWon ? cur('flame', '+' + flamesWon) : ''}</div>
+    <div>${run.daily ? `${run.twist.name}, ` : ''}${D.landName(run.tier)}, wave ${run.wave}${r ? ' · best yet' : ` · best ${before}`}</div><div class="won">${cur('gold', '+' + fmt(Math.floor(run.earn.gold)))}${run.earn.gems ? cur('gem', '+' + run.earn.gems) : ''}${run.earn.runes ? cur('rune', '+' + run.earn.runes) : ''}${flamesWon ? cur('ember', '+' + flamesWon) : ''}</div>
     ${early ? `<p>${fell ? 'Every tower falls in the end. ' : ''}Your gold is yours to keep: make your wizard stronger, then go farther.</p>` : ''}${nx ? `<p><small>Next reward at wave ${nx.w}: ${reward(nx)}</small></p>` : ''}
     ${recap(fell ? 'What brought it down (last wave)' : 'Damage to your tower', shares(fell ? T.last : T.tower, k => D.ENEMIES[k].name, 3))}
     ${run.card('phoenix') ? recap('Phoenix', !run.usedPhoenix ? [['Not needed', 'Still waiting']] : T.phoenix ? [['Brought your tower back', `Wave ${T.phoenix.wave}`], ['After a blow from', an(D.ENEMIES[T.phoenix.by].name)], ['Kept you going for', run.wave > T.phoenix.wave ? `${run.wave - T.phoenix.wave} more wave${run.wave - T.phoenix.wave > 1 ? 's' : ''}` : 'The same wave'], ['Extra damage it left you', `+${Math.round(run.fervor() * 100)}%`], ['Enemies slain since', fmt(run.kills - T.phoenix.kills)]] : [['Brought your tower back', 'Earlier this siege']]) : ''}

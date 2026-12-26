@@ -537,7 +537,7 @@ export class Run {
     if (e.frozen > 0 && e.shatter) { this.emit({ k: 'shatter', x: e.x, y: e.y }); this.splash(e.x, e.y, 40, e.shatter, 'winterheart'); }
     const v = e.E.mana * D.waveMana(e.wave) * this.S.manaMult * (this.goldenT > 0 ? 1 + this.of('shrine').reduce((a, b) => a + b.B.bounty, 0) : 1), near = this.drops.find(d => !d.by && Math.abs(d.x - e.x) < 22 && Math.abs(d.y - e.y) < 22);
     if (near) near.v += v; else this.drops.push({ x: e.x, y: e.y + 6, v });
-    if (e.lamp) { this.earn.flames += D.FEST.thief; this.emit({ k: 'loot', x: e.x, y: e.y, img: 'flame' }); }
+    if (e.lamp) { this.earn.flames += D.FEST.thief; this.emit({ k: 'loot', x: e.x, y: e.y, img: 'ember' }); }
     const gold = this.gold(e.E.gold * (1 + e.wave * 0.02));
     if (e.E.boss) {
       this.earn.gems += 1 + Math.floor(this.tier / 2);

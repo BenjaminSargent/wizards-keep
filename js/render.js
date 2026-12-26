@@ -4,7 +4,7 @@ import { landFor, GS } from './land.js';
 import { aura, drawTower, flicker, wind } from './alive.js';
 import { ANIMS } from './anims.js';
 
-const names = [...D.KEEPS.map(k => k.img), 'crystal', 'crystal2', 'lantern', 'flame', 'pine', 'rock', 'deadtree', 'burnt', 'wreck', 'spears', 'bones', 'vent', 'corrupt', 'rise', 'rise2', 'fireball', 'wizard', 'colossus2', 'dragon', 'dragon2', ...Object.values(D.BUILD).map(f => f.img).filter(Boolean), ...Object.values(D.EVOLVE).map(f => f.img),
+const names = [...D.KEEPS.map(k => k.img), 'crystal', 'crystal2', 'lantern', 'ember', 'pine', 'rock', 'deadtree', 'burnt', 'wreck', 'spears', 'bones', 'vent', 'corrupt', 'rise', 'rise2', 'fireball', 'wizard', 'colossus2', 'dragon', 'dragon2', ...Object.values(D.BUILD).map(f => f.img).filter(Boolean), ...Object.values(D.EVOLVE).map(f => f.img),
   'meteor', 'bigmoon', 'cloud', 'gold', 'gem', 'rune', 'supply'];
 export const img = {};
 export const sheets = {}; // the characters' walk and attack frames, built by tools/build_anims.py
