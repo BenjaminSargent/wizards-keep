@@ -115,7 +115,7 @@ const pages = {
   },
   arcana() {
     const d = meta.d, have = meta.specials(), all = Object.keys(D.WEAPONS), ids = [...all.filter(id => have[id]), ...soon(all.filter(id => !have[id]), id => 'sp-' + id, 2)];
-    return `<h2>Specials</h2><p>Your wizard's own spells. Tap one in battle to cast it, then wait for it to recharge. Runes come from rewards and Orc Warlords.</p>` + ids.map(id => {
+    return `<h2>Specials</h2><p>Your wizard's own spells. Tap one in battle to cast it, then wait for it to recharge. Runes come from rewards and bosses.</p>` + ids.map(id => {
       const w = D.WEAPONS[id], own = have[id];
       return `<div class="item ${own ? '' : 'lock'}" data-info="spec:${id}"><img src="assets/${w.img}.png" alt=""><div><b>${w.name}${w.passive ? ' · always on' : ''}</b><p>${w.desc}</p>${helps(id)}${own ? '' : `<p>Unlock: ${lockName('sp-' + id)}</p>`}</div></div>` +
         (own ? `<div class="track">${Object.entries(w.tracks).map(([k, T]) => { const l = own[k] || 0, m = l >= D.WEAPON_MAX, p = D.weaponCost(l); return `<button class="up ${m ? 'max' : d.runes >= p ? 'can' : 'no'}" data-act="track" data-v="${id}" data-k="${k}" data-info="spec:${id}"><b>${T.name}</b><small>${T.f(T.val(l))}${m ? '' : ' → ' + T.f(T.val(l + 1))}</small>${m ? '<span class="cur">MAX</span>' : cur('rune', p)}</button>`; }).join('')}</div>` : '');
@@ -247,6 +247,10 @@ function folkPanel() {
   }).join('') + (shut ? `<p style="margin:8px 0">Next job: <b>${shut.name}</b>. ${lockName(shut.lock)}.</p>` : '') + (run.lost ? `<button class="btn" style="width:100%" data-act="recruit" ${run.mana < c ? 'disabled' : ''}>Replace a fallen villager (${run.lost} lost) ${cur('supply', fmt(c))}</button>` : '') + '<button class="btn" style="width:100%;margin-top:8px" data-act="folkHelp">How your people work</button>';
 }
 const allIn = () => Object.values(run.inside).every(Boolean);
+// The first time a new kind of enemy turns up, say who it is and what it does.
+function meet() {
+  for (const k of new Set([...run.pending, ...run.enemies].map(p => p.type))) { const E = D.ENEMIES[k], h = meta.d.hints; if (!E.tell || h['met-' + k]) continue; h['met-' + k] = 1; toast(`<img src="assets/${E.img}.png"><span><b>New enemy: ${E.name}</b><br>It ${E.short}.</span>`, true); }
+}
 function banner(t) { const b = $('#banner'); b.textContent = t; b.classList.remove('show'); void b.offsetWidth; b.classList.add('show'); }
 
 // A home-screen icon keeps the settings it was added with. Old icons (before version 19) draw behind the clock: iOS then blurs the top and leaves
@@ -528,7 +532,7 @@ function frame(t) {
       if (run.newWave) { const best = meta.d.best[run.tier] || 0; bank(false); easeOff(best); banner(`Wave ${run.wave - 1} beaten`); view.showGrid = tab === 'build'; }
     }
   }
-  if (run.fx.some(f => f.k === 'horn')) banner(run.wave % 10 ? 'They are coming!' : 'Orc Warlord!');
+  if (run.fx.some(f => f.k === 'horn')) { banner(run.wave % 10 ? 'They are coming!' : D.ENEMIES[D.bossOf(run.tier)].name + '!'); meet(); }
   view.absorb(run.fx, sound); run.fx.length = 0;
   view.draw(run, paused ? 0 : el);
   if (!paused && t - savedAt > D.SAVE_EVERY * 1000) keep();

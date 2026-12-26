@@ -20,7 +20,7 @@ function sheet(n, tint) {
   })();
 }
 // Pixels travelled per full walk cycle, and how much to scale each drawing.
-export const STRIDE = { goblin: 20, wolf: 44, orc: 21, troll: 26, gobarcher: 18, ram: 24, boss: 26, builder: 38, bowman: 38, gatherer: 38, guard: 38, apprentice: 38, healer: 38, bomber: 38 }, SCALE = { gatherer: 0.7, guard: 0.72, apprentice: 0.68, healer: 0.7, bomber: 0.7, mage: 0.75, mage2: 0.76, mage3: 0.78, mage4: 0.8, mage5: 0.82, mage6: 0.84 }, headOf = (n, k = 1) => ANIMS[n].tall * (SCALE[n] || 1) * k, FEET = 8, HIT = 5;
+export const STRIDE = { goblin: 20, wolf: 44, orc: 21, troll: 26, gobarcher: 18, ram: 24, boss: 26, builder: 38, bowman: 38, gatherer: 38, guard: 38, apprentice: 38, healer: 38, bomber: 38, shaman: 18, digger: 18, wraith: 22, imp: 24, king: 28, lich: 26, drake: 16, demon: 28 }, SCALE = { shaman: 0.88, digger: 0.92, wraith: 0.92, imp: 0.95, gatherer: 0.7, guard: 0.72, apprentice: 0.68, healer: 0.7, bomber: 0.7, mage: 0.75, mage2: 0.76, mage3: 0.78, mage4: 0.8, mage5: 0.82, mage6: 0.84 }, headOf = (n, k = 1) => ANIMS[n].tall * (SCALE[n] || 1) * k, FEET = 8, HIT = 5;
 const walkCol = (n, ph) => Math.floor(ph / STRIDE[n] * 8) % 8;
 // Which attack frame to show: the blow lands on HIT just as the simulation deals its damage.
 const swing = (wait, since) => since > 0 ? Math.min(8, HIT + Math.floor((1 - since / D.FOLLOW) * 4)) : wait < D.WINDUP ? Math.max(0, Math.min(HIT - 1, Math.floor((1 - wait / D.WINDUP) * HIT))) : 0;
@@ -140,6 +140,10 @@ export class View {
       else if (e.k === 'freeze') { this.fx.push({ ...e, t: 0, d: 0.6 }); sound('zap'); }
       else if (e.k === 'shatter') { this.burst(e.x, e.y, 9, '#c9f1ff'); sound('crumble'); }
       else if (e.k === 'slam') { this.fx.push({ ...e, t: 0, d: 0.4 }); this.burst(e.x, e.y, 10, '#c9b48a'); this.shake = Math.max(this.shake, 3); sound('boom'); }
+      else if (e.k === 'stomp') { this.fx.push({ ...e, t: 0, d: 0.6 }); this.burst(e.x, e.y, 16, e.hot ? '#ff8a3a' : '#c9b48a'); this.shake = Math.max(this.shake, 5); sound('boom'); }
+      else if (e.k === 'hex') { this.fx.push({ ...e, t: 0, d: 0.7 }); this.fx.push({ k: 'plus', x: e.x, y: e.y - 6, t: 0, d: 0.8 }); }
+      else if (e.k === 'summon') { this.fx.push({ ...e, t: 0, d: 0.7 }); this.burst(e.x, e.y, 8, e.col); }
+      else if (e.k === 'dirt') this.burst(e.x, e.y + 4, 9, '#8a643d');
       else if (e.k === 'evolve') { for (const c of ['#ffd36c', '#fff', '#c79bff']) this.burst(e.x, e.y - 8, 14, c); this.fx.push({ k: 'bloom', x: e.x, y: e.y - 8, t: 0, d: 1 }); this.fx.push({ k: 'num', x: e.x, y: e.y - 34, t: 0, d: 2, s: e.name + '!', crit: true }); this.shake = 4; sound('loot'); sound('cast'); }
       else if (e.k === 'join') { this.fx.push({ ...e, t: 0, d: 0.6 }); }
       else if (e.k === 'implode') { this.fx.push({ ...e, t: 0, d: 0.4 }); this.burst(e.x, e.y, 10, '#c79bff'); this.shake = Math.max(this.shake, 2); sound('boom'); }
@@ -302,9 +306,15 @@ export class View {
     const held = e.frozen > 0 || e.stun > 0, rest = !held && ANIMS[n].idle && (hitting ? waiting(e.busy ? e.t : 9, e.lunge) : this.t - w.t > 0.2);
     const col = rest ? idleCol(n, e.dir, this.t + w.n * 0.37) : hitting ? swing(e.busy ? e.t : 9, e.lunge) : walkCol(n, e.ph);
     const push = hitting && e.lunge > 0 ? Math.sin(e.lunge / D.FOLLOW * Math.PI) * (n === 'wolf' || n === 'ram' ? 5 : 2) : 0; // lean into the blow
-    this.shadow(e.x, foot, e.E.r);
-    this.actor(n, e.dir, rest ? 'idle' : hitting, col, e.x + (e.dir === 1 ? (e.flip ? -push : push) : 0), foot + (e.dir === 0 ? push : e.dir === 2 ? -push : 0), { flip: e.flip, tint: e.frozen > 0 ? 'ice' : e.stun > 0 ? 'shock' : e.flash > 0 ? 'hit' : e.slow > 0.1 ? 'slow' : null });
-    if (e.hp < e.max) this.bar(e.x, foot - ANIMS[n].tall - 5, e.E.boss ? 44 : e.E.r * 1.7, e.hp / e.max, '#d8504a');
+    if (e.under) { // only a moving heap of earth shows where a digger is
+      const g = this.g, j = Math.sin(e.ph * 0.8) * 1.2; g.fillStyle = '#2a1c10'; g.beginPath(); g.ellipse(e.x, foot, 11, 5, 0, 0, 7); g.fill(); g.fillStyle = '#6b4a2b'; g.beginPath(); g.ellipse(e.x, foot - 3 + j * 0.4, 9, 5, 0, 0, 7); g.fill(); g.fillStyle = '#8a643d'; g.beginPath(); g.ellipse(e.x - 2, foot - 5 + j * 0.4, 5, 2.6, 0, 0, 7); g.fill();
+      if (Math.random() < 0.15) this.burst(e.x, foot - 4, 1, '#8a643d'); if (e.hp < e.max) this.bar(e.x, foot - 16, e.E.r * 1.7, e.hp / e.max, '#d8504a'); return;
+    }
+    const up = n === 'drake' ? 20 + Math.sin(this.t * 3) * 3 : n === 'wraith' ? 4 + Math.sin(this.t * 2.4 + w.n) * 2 : 0; // how high it floats
+    if (n === 'demon') this.glow(e.x, foot - 6, 34, '#ff6a1a', 0.35 + 0.1 * Math.sin(this.t * 5)); if (n === 'lich') this.glow(e.x, foot - 6, 32, '#4dff9a', 0.28 + 0.08 * Math.sin(this.t * 3));
+    this.shadow(e.x, foot, e.E.r * (up > 10 ? 0.9 : 1));
+    this.actor(n, e.dir, rest ? 'idle' : hitting, col, e.x + (e.dir === 1 ? (e.flip ? -push : push) : 0), foot - up + (e.dir === 0 ? push : e.dir === 2 ? -push : 0), { flip: e.flip, ...(n === 'wraith' ? { a: 0.82 } : {}), tint: e.frozen > 0 ? 'ice' : e.stun > 0 ? 'shock' : e.flash > 0 ? 'hit' : e.slow > 0.1 ? 'slow' : null });
+    if (e.hp < e.max) this.bar(e.x, foot - up - headOf(n) - 5, e.E.boss ? 44 : e.E.r * 1.7, e.hp / e.max, '#d8504a');
   }
   pose(f) { // [attacking?, frame]
     const n = D.JOBS[f.job].img, cd = D.JOBS[f.job].cd;
@@ -353,6 +363,7 @@ export class View {
     const g = this.g; g.save();
     if (p.k === 'bolt') { g.translate(p.x, p.y); g.rotate(p.a || -1.5); g.fillStyle = p.crit ? '#ffd36c' : '#6cc4f5'; g.fillRect(-9, -1.5, 9, 3); g.fillStyle = '#fff'; g.fillRect(-2, -2, 5, 4); }
     else if (p.k === 'bow') { g.translate(p.x, p.y); g.rotate(p.a || 0); if (p.by === 'apprentice') { g.fillStyle = '#b57bff'; g.fillRect(-6, -1, 8, 2); g.fillStyle = '#fff'; g.fillRect(0, -1, 3, 2); } else { g.fillStyle = '#e8dcc0'; g.fillRect(-5, -0.5, 9, 1); } }
+    else if (p.k === 'arrow' && (p.flame || p.hex)) { const r = p.flame ? 13 : 7; this.glow(p.x, p.y, r * 1.8, p.flame ? '#ff7a1f' : '#4dff9a', 0.9); this.glow(p.x, p.y, r * 0.7, p.flame ? '#fff0b0' : '#eafff0', 1); if (p.flame && Math.random() < 0.6) this.burst(p.x, p.y, 1, '#ff9a3c'); }
     else if (p.k === 'arrow') { g.translate(p.x, p.y); g.rotate(p.a || 0); g.fillStyle = '#c03a2b'; g.fillRect(-5, -0.5, 9, 1.4); }
     else if ((p.k === 'shell' || p.k === 'meteor') && p.t > 0) { // both leave the crystal, or a tower: a fireball straight at its target, meteors up and over
       const fire = p.k === 'shell', at = u => { const v = 1 - u, cx = p.x + (p.tx - p.x) * 0.45, cy = Math.min(p.y, p.ty) - (p.size < 36 ? 130 : 190); return fire ? [p.x + (p.tx - p.x) * u, p.y + (p.ty - p.y) * u - Math.sin(u * Math.PI) * 14] : [v * v * p.x + 2 * v * u * cx + u * u * p.tx, v * v * p.y + 2 * v * u * cy + u * u * p.ty]; };
@@ -417,6 +428,9 @@ export class View {
       else if (f.k === 'frost') { g.globalAlpha = (1 - u) * 0.45; g.strokeStyle = '#a8e6ff'; g.lineWidth = 3; g.beginPath(); g.arc(f.x, f.y, f.r * u, 0, 7); g.stroke(); g.globalAlpha = 1; }
       else if (f.k === 'freeze') { g.globalAlpha = (1 - u) * 0.4; g.fillStyle = '#c9f1ff'; g.beginPath(); g.arc(f.x, f.y, f.r * Math.sqrt(u), 0, 7); g.fill(); g.globalAlpha = 1 - u; g.strokeStyle = '#fff'; g.lineWidth = 2; g.stroke(); g.globalAlpha = 1; }
       else if (f.k === 'slam') { g.globalAlpha = (1 - u) * 0.8; g.strokeStyle = '#b98cff'; g.lineWidth = 5 * (1 - u) + 1; g.beginPath(); g.ellipse(f.x, f.y, f.r * u, f.r * u * 0.8, 0, 0, 7); g.stroke(); g.globalAlpha = 1; }
+      else if (f.k === 'stomp') { for (const [w, c] of [[1, f.hot ? '#ff7a1f' : '#d9c49a'], [0.72, f.hot ? '#ffd36c' : '#8d7a55']]) { g.globalAlpha = (1 - u) * 0.8; g.strokeStyle = c; g.lineWidth = 6 * (1 - u) + 1; g.beginPath(); g.ellipse(f.x, f.y, f.r * w * Math.sqrt(u), f.r * w * 0.75 * Math.sqrt(u), 0, 0, 7); g.stroke(); } g.globalAlpha = 1; }
+      else if (f.k === 'hex') { const h = Math.min(1, u * 2); g.globalAlpha = 1 - u; g.strokeStyle = '#6dffa8'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(f.from.x, f.from.y); g.quadraticCurveTo((f.from.x + f.x) / 2, Math.min(f.from.y, f.y) - 14, f.from.x + (f.x - f.from.x) * h, f.from.y + (f.y - f.from.y) * h); g.stroke(); g.globalAlpha = 1; this.glow(f.x, f.y, 12, '#4dff9a', (1 - u) * 0.7); }
+      else if (f.k === 'summon') { this.glow(f.x, f.y, 26, f.col, 1 - u); g.globalAlpha = 1 - u; g.strokeStyle = f.col; g.lineWidth = 2; g.beginPath(); g.ellipse(f.x, f.y + 8, 16 * u + 4, 6 * u + 2, 0, 0, 7); g.stroke(); g.globalAlpha = 1; }
       else if (f.k === 'bloom') { this.glow(f.x, f.y, 20 + 50 * u, '#ffd36c', 1 - u); this.rays(f.x, f.y, 30 + u * 60, 10, u * 2, '#ffe9a8', (1 - u) * 0.6); }
       else if (f.k === 'flare') { const p = this.tip; this.glow(p.x, p.y, 14 + 46 * Math.sin(Math.min(1, u * 1.6) * Math.PI / 2), f.col, 1 - u); this.rays(p.x, p.y, 20 + u * 60, 8, 0.4, f.col, (1 - u) * 0.55); }
       else if (f.k === 'nova') { // frost pours down the tower, then sweeps outward as a ring of ice

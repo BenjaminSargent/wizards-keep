@@ -26,7 +26,7 @@ const EFFECTS = {
   grit: r => ['goblin', 'wolf', 'orc', 'archer'].map(t => [`${D.ENEMIES[t].name} hits, wave ${r.wave}`, hitsOnFolk(r, t)]),
   regen: r => [['Full repair takes', r.S.regen > 0 ? fmt(r.S.health / r.S.regen) + 's of battle' : 'never']],
   armor: r => [['A blow of 100 becomes', fmt(100 * (1 - r.S.armor))]],
-  thorns: r => [['Warlords lose', pct(r.S.thorns / 4)]],
+  thorns: r => [['Bosses lose', pct(r.S.thorns / 4)]],
   steal: r => [['Health per bolt', '+' + (r.S.damage * r.S.steal).toFixed(2)]],
   folk: r => [['People now', r.folk.length], ['Lost this siege', r.lost]],
   land: r => [['Building spots', D.SLOTS.slice(2, r.S.land + 1).reduce((a, b) => a + b, 0)]],
@@ -156,7 +156,7 @@ function job(r, id) {
 function enemy(r, e) {
   const E = e.E, rows = [['Health', `${fmt(e.hp)} of ${fmt(e.max)}`], ['Hits the castle for', fmt(e.dmg * D.CASTLE_HIT * (1 - r.S.armor))], ['Hits walls for', fmt(e.dmg * E.siege * (1 - r.S.armor))], ['Hits people for', fmt(e.E.dmg * D.peopleHit(r.wave, r.tier))]];
   const speed = E.spd > 40 ? 'Very fast' : E.spd > 22 ? 'Quick' : E.spd > 16 ? 'Steady' : 'Slow';
-  return { title: E.name, img: E.img, desc: E.smash ? 'Heads straight for the tower and breaks whatever is in the way.' : E.shoot ? 'Shoots people, walls and towers as it advances, and the castle once close.' : 'Looks for a gap in your walls, and chases people caught outside.',
+  return { title: E.name, img: E.img, desc: E.tell || E.smash && 'Heads straight for the tower and breaks whatever is in the way.' || (E.shoot ? 'Shoots people, walls and towers as it advances, and the castle once close.' : 'Looks for a gap in your walls, and chases people caught outside.'),
     rows, more: [['Speed', speed], ...(E.hunt ? [['Spots people from', rings(E.hunt)]] : []), ['Drops', fmt(E.mana * D.waveMana(e.wave) * r.S.manaMult) + ' supplies']] };
 }
 

@@ -42,7 +42,7 @@ export class Run {
   battle() {
     const pick = (o, ks) => Object.fromEntries(ks.filter(k => o[k]).map(k => [k, o[k]]));
     return { waveT: this.waveT, rebornT: this.rebornT, wardT: this.wardT, goldenT: this.goldenT, pending: this.pending.map(p => ({ ...p })), fires: this.fires.map(f => ({ ...f })), rifts: this.rifts.map(v => ({ ...v })),
-      enemies: this.enemies.filter(e => !e.dead).map(e => pick(e, ['type', 'x', 'y', 'ox', 'oy', 'hp', 'max', 'dmg', 't', 'wave', 'dir', 'flip', 'frozen', 'stun', 'shatter'])),
+      enemies: this.enemies.filter(e => !e.dead).map(e => pick(e, ['type', 'x', 'y', 'ox', 'oy', 'hp', 'max', 'dmg', 't', 'wave', 'dir', 'flip', 'frozen', 'stun', 'shatter', 'under', 'deep', 'cool', 'called'])),
       folk: this.folk.map(f => ({ ...(f.at || f.in ? { in: true } : { x: f.x, y: f.y }), salve: f.salve })) };
   }
   rejoin(b) {
@@ -459,19 +459,44 @@ export class Run {
       else if (w >= 5 && r < 0.45) type = 'orc';
       else if (w >= 9 && r < 0.6) type = 'archer';
       else if (w >= 12 && r > 0.93) type = 'troll';
+      if (type !== 'troll') { let s = Math.random(); for (const k of D.NEWCOMERS) { const N = D.ENEMIES[k]; if (this.tier < N.t || w < N.w) continue; if ((s -= N.share) < 0) { type = k; break; } } }
       this.pending.push({ type, at: (i % bursts) * D.BURST_GAP + Math.random() * 3 });
     }
     if (w % 5 === 0 && w >= 5 && w % 10) this.pending.push({ type: 'troll', at: 2 });
     if (w >= 14 && w % 3 === 2) for (let i = 0; i < 1 + Math.floor(w / 40); i++) this.pending.push({ type: 'ram', at: 5 + i * 2 });
-    if (w % 10 === 0) this.pending.push({ type: 'boss', at: 3 });
+    if (w % 10 === 0) this.pending.push({ type: D.bossOf(this.tier), at: 3 });
+    for (const k of D.NEWCOMERS) if (this.tier === D.ENEMIES[k].t && w === D.ENEMIES[k].w && !this.pending.some(p => p.type === k)) this.pending.push({ type: k, at: 2 }); // the first one always turns up
     this.pending.sort((a, b) => a.at - b.at);
   }
 
-  spawn(type) {
+  spawn(type, by) { // by: the boss who called it, or nobody
     const E = D.ENEMIES[type], soft = D.soft(this.wave, this.tier), hp = E.hp * D.waveHp(this.wave) * D.tierHp(this.tier) * soft;
     const F = D.fronts(this.wave), f = F[E.boss ? 0 : Math.floor(Math.random() * F.length)], d = D.spawnDist(this.S.land), a = (Math.random() - 0.5) * 2 * Math.min(110 / d, 0.5), c = Math.cos(a) * d, l = Math.sin(a) * d;
     this.enemies.push({ type, E, x: f.x * c + f.y * l, y: f.y * c + f.x * l, ox: (Math.random() - 0.5) * 18, oy: (Math.random() - 0.5) * 14, hp, max: hp,
       dmg: E.dmg * D.waveDmg(this.wave) * D.tierDmg(this.tier) * soft, t: 0.4, wave: this.wave, slow: 0, weak: 0, flash: 0, ph: Math.random() * 40, dir: 0 });
+    const e = this.enemies.at(-1); if (E.every) e.cool = E.every * 0.6; if (by) { const a = Math.random() * 6.3; e.x = by.x + Math.cos(a) * 26; e.y = by.y + Math.sin(a) * 22; const c = D.cellAt(e.x, e.y); if (c >= 0 && this.solid(c) && !E.ghost) { e.x = by.x; e.y = by.y; } e.called = true; }
+    return e;
+  }
+  // What some enemies do besides walking and hitting.
+  tricks(e, dt) {
+    const E = e.E; if (!E.mend && !E.every || (e.cool = (e.cool ?? 1) - dt) > 0) return;
+    if (E.mend) {
+      e.cool = 0.5; const hurt = this.enemies.filter(o => !o.dead && o !== e && o.hp < o.max * 0.95 && dist(o, e) < 72); if (!hurt.length) return;
+      e.cool = 3; e.lunge = D.FOLLOW; for (const o of hurt.sort((a, b) => a.hp / a.max - b.hp / b.max).slice(0, 5)) { o.hp = Math.min(o.max, o.hp + o.max * E.mend * (o.E.boss ? 0.15 : 1)); this.emit({ k: 'hex', x: o.x, y: o.y - o.E.r, from: { x: e.x, y: e.y - 22 } }); }
+      return;
+    }
+    e.cool = 0.5; const near = this.grid.filter(b => b && b.B.kind !== 'trap' && dist(b, e) < (E.stomp || 0));
+    if (E.calls && dist(e, WIZ) < D.spawnDist(this.S.land) - 20) {
+      const n = Math.min(E.calls[1], D.CALLED_MAX - this.enemies.filter(o => o.called && !o.dead).length); if (n > 0) { e.cool = E.every; for (let i = 0; i < n; i++) { const o = this.spawn(E.calls[0], e); this.emit({ k: 'summon', x: o.x, y: o.y, col: E.calls[0] === 'imp' ? '#ff8a3a' : '#7dffb0' }); } }
+    }
+    if (near.length) { e.cool = E.every; e.lunge = D.FOLLOW; this.emit({ k: 'stomp', x: e.x, y: e.y + E.r * 0.7, r: E.stomp, hot: !!E.calls }); for (const b of near) this.damageBuilding(b, e.dmg * D.STOMP_HIT); }
+  }
+  explode(e) { // an imp reaches its goal: everything close by suffers
+    this.emit({ k: 'boom', x: e.x, y: e.y, r: D.BLAST }); const d = e.dmg * e.E.bomb; e.spent = true;
+    for (const b of this.grid) if (b && b.B.kind !== 'trap' && dist(b, e) < D.BLAST) this.damageBuilding(b, d);
+    for (const f of this.folk) if (!f.in && dist(f, e) < D.BLAST) this.wound(f, e.dmg);
+    if (dist(e, WIZ) < KEEP_R + 14) this.hurt(e, d * 0.6);
+    if (!e.dead) this.kill(e);
   }
 
   // Shortest way to the tower from every cell; solid cells can be crossed at a price (by breaking them).
@@ -499,7 +524,7 @@ export class Run {
   note(k, id, v) { const t = this.tally[k]; t[id] = (t[id] || 0) + v; }
   hit(e, dmg, by, crit) { // by: what dealt it, for the recap
     if (e.dead) return;
-    dmg *= 1 + e.weak;
+    dmg *= (1 + e.weak) * (e.under ? 0.5 : 1);
     this.note('dealt', by, Math.min(dmg, e.hp));
     e.hp -= dmg; e.flash = 0.1;
     this.emit({ k: 'dmg', x: e.x, y: e.y - e.E.r, v: dmg, crit });
@@ -517,6 +542,7 @@ export class Run {
       this.emit({ k: 'loot', x: e.x, y: e.y - 14, img: 'gem' });
     }
     this.emit({ k: 'die', x: e.x, y: e.y, type: e.type, gold, flip: e.flip, dir: e.dir });
+    if (e.E.bomb && !e.spent) { this.emit({ k: 'boom', x: e.x, y: e.y, r: D.BLAST }); this.splash(e.x, e.y, D.BLAST, e.max, 'imp'); }
   }
   shove(e, from, far) { // thrown back, but never through a wall
     const d = dist(e, from) || 1, k = (e.E.boss ? 0.25 : 1) * far, x = e.x + (e.x - from.x) / d * k, y = e.y + (e.y - from.y) / d * k, c = D.cellAt(x, y);
@@ -655,6 +681,11 @@ export class Run {
         p.a = Math.atan2(p.to.y - p.y, p.to.x - p.x);
         if (d > m + (p.to.c === undefined && !p.to.job ? 24 : 5)) { p.x += (p.to.x - p.x) / d * m; p.y += (p.to.y - p.y) / d * m; continue; }
         p.done = true;
+        if (p.flame) { // dragon fire washes over everything close to where it lands
+          this.emit({ k: 'boom', x: p.x, y: p.y, r: p.flame });
+          for (const b of this.grid) if (b && b !== p.to && b.B.kind !== 'trap' && dist(b, p) < p.flame) this.damageBuilding(b, p.dmg * 0.6);
+          for (const f of this.folk) if (!f.in && f !== p.to && dist(f, p) < p.flame) this.wound(f, p.dmg * 0.6, true);
+        }
         if (p.to.job) this.wound(p.to, p.dmg, true); else if (p.to.c === undefined) this.hurt(p.e, p.dmg); else if (this.grid[p.to.c] === p.to) this.damageBuilding(p.to, p.dmg);
       }
     }
@@ -667,6 +698,7 @@ export class Run {
     return best;
   }
   clear(a, b, skip) { // no wall or tower in between
+    if (a.E?.ghost) return true;
     const n = Math.ceil(dist(a, b) / 10);
     for (let i = 1; i <= n; i++) { const c = D.cellAt(a.x + (b.x - a.x) * i / n, a.y + (b.y - a.y) * i / n); if (c >= 0 && c !== skip && this.solid(c)) return false; }
     return true;
@@ -676,13 +708,14 @@ export class Run {
     e.flash -= dt; if (e.lunge > 0) e.lunge -= dt;
     if (e.stun > 0) { e.stun -= dt; if (!E.boss) return; }
     if (e.frozen > 0) { e.frozen -= dt; if (!E.boss) return; e.slow = Math.max(e.slow, 0.5); }
+    this.tricks(e, dt); if (e.dead) return;
     const v = this.rifts.find(v => dist(e, v) < v.r + E.r);
     if (v) {
       const k = (E.boss ? 0.4 : v.hold ? 2.2 : 1.3) * dt; e.x += (v.x - e.x) * k; e.y += (v.y - e.y) * k;
       if (v.hold && !E.boss) return; e.slow = Math.max(e.slow, 0.5); // a well's small ones only hinder
     }
     let tx, ty, foe = null; // foe: a building, or 'castle'
-    const far = dist(e, WIZ), prey = E.shoot ? null : this.prey(e, Math.max(E.hunt || 0, 16 + E.r));
+    const far = dist(e, WIZ), prey = E.shoot || E.bomb || e.under ? null : this.prey(e, Math.max(E.hunt || 0, 16 + E.r));
     if (prey) {
       if (dist(e, prey) < 14 + E.r * 0.6) foe = prey;
       else if (E.hunt && this.clear(e, prey)) { tx = prey.x; ty = prey.y; }
@@ -694,20 +727,21 @@ export class Run {
         if (far < E.shoot + 10) foe = 'castle';
         else if ((e.t -= dt) <= 0) { // loose arrows at walls and towers without breaking stride
           let bd = E.shoot, b0 = this.prey(e, E.shoot); if (!b0) for (const b of this.grid) if (b && b.B.kind !== 'trap') { const d = dist(e, b); if (d < bd) { bd = d; b0 = b; } }
-          e.t = b0 ? 1.4 : 0.2; if (b0) { e.lunge = D.FOLLOW; turn(e, b0.x - e.x, b0.y - e.y); this.shots.push({ k: 'arrow', x: e.x, y: e.y - 4, e, to: b0, dmg: e.dmg }); }
+          e.t = b0 ? E.pace || 1.4 : 0.2; if (b0) { e.lunge = D.FOLLOW; turn(e, b0.x - e.x, b0.y - e.y); this.loose(e, b0); }
         }
       }
       if (!foe) {
         const c = D.cellAt(e.x, e.y), under = this.grid[c];
-        if (under && under.B.kind === 'trap' && under.prog >= 1) e.slow = Math.max(e.slow, under.B.slow);
-        const n = c < 0 ? -1 : (E.smash ? this.flow.smash : this.flow.normal)[c];
-        if (n < 0) { tx = 0; ty = 0; }
+        if (under && under.B.kind === 'trap' && under.prog >= 1 && !E.ghost) e.slow = Math.max(e.slow, under.B.slow);
+        const n = c < 0 ? -1 : (E.smash || E.dig ? this.flow.smash : this.flow.normal)[c];
+        if (e.under) { if (c >= 0 && this.solid(c)) e.deep = true; else if (e.deep || n < 0 || !this.solid(n)) { e.under = e.deep = false; this.emit({ k: 'dirt', x: e.x, y: e.y }); } }
+        if (n < 0 || E.ghost) { tx = 0; ty = 0; }
         else {
           const p = D.cellPos(n), b = this.solid(n) ? this.grid[n] : null;
           tx = p.x + e.ox; ty = p.y + e.oy;
           if (b) { // spread out along the wall instead of queueing for its middle
             const q = Math.hypot(p.x, p.y), out = D.ring(n) !== D.ring(c); tx = p.x + (out ? -p.y : p.x) / q * e.ox; ty = p.y + (out ? p.x : p.y) / q * e.ox;
-            if (dist(e, p) < 25 + E.r * 0.3) foe = b;
+            if (dist(e, p) < 25 + E.r * 0.3) { if (E.dig && b.B.kind === 'wall') { if (!e.under) this.emit({ k: 'dirt', x: e.x, y: e.y }); e.under = true; tx = p.x; ty = p.y; } else foe = b; }
           }
         }
       }
@@ -720,20 +754,22 @@ export class Run {
     if (foe === 'castle') turn(e, -e.x, -e.y); else turn(e, foe.x - e.x, foe.y - e.y);
     e.busy = true;
     if ((e.t -= dt) > 0) return;
-    e.t = 1.2; e.lunge = D.FOLLOW;
-    if (E.shoot) this.shots.push({ k: 'arrow', x: e.x, y: e.y - 4, e, to: foe === 'castle' ? { x: 0, y: -10 } : foe, dmg: e.dmg });
+    e.t = E.pace || 1.2; e.lunge = D.FOLLOW;
+    if (E.bomb) return this.explode(e);
+    if (E.shoot) this.loose(e, foe === 'castle' ? { x: 0, y: -10 } : foe);
     else if (foe === 'castle') this.hurt(e, e.dmg);
     else if (foe.job) this.wound(foe, e.dmg);
     else this.damageBuilding(foe, e.dmg * E.siege, e);
   }
 
+  loose(e, to) { this.shots.push({ k: 'arrow', x: e.x, y: e.y - (e.E.flame ? 40 : 4), e, to, dmg: e.dmg, flame: e.E.flame, hex: !!e.E.mend }); }
   tower(b, dt) {
     const B = b.B, shop = this.cfg.towers[b.type] || 0;
     if (B.kind === 'wall' || !B.mult) return;
     if (B.kind === 'trap') {
       if ((b.tick -= dt) > 0) return;
       b.tick = 0.5; const d = this.forceOf(b) * 0.5;
-      for (const e of this.enemies) if (!e.dead && D.cellAt(e.x, e.y) === b.c) this.hit(e, d + (B.share ? e.max * B.share * 0.5 * (e.E.boss ? 0.25 : 1) : 0), b.evo ? B.img : b.type);
+      for (const e of this.enemies) if (!e.dead && !e.E.ghost && D.cellAt(e.x, e.y) === b.c) this.hit(e, d + (B.share ? e.max * B.share * 0.5 * (e.E.boss ? 0.25 : 1) : 0), b.evo ? B.img : b.type);
       return;
     }
     const dmg = this.forceOf(b), by = b.evo ? B.img : b.type; dt *= this.haste(b);

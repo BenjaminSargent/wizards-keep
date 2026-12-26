@@ -7,7 +7,7 @@
 Each character downloads as a ZIP. assets/anim/<name>.png gets 9 columns and 9
 rows: walk (8 frames) facing south, east, north, then attack (9 frames, the blow
 lands on column 5), then idle (up to 9 frames, played forward and back) in the
-same order. The ram has no idle. <name>_m.png is for the Siege page: idle and a
+same order. RESTLESS ones have no idle. <name>_m.png is for the Siege page: idle and a
 habit, facing south-east. West is east mirrored by the game. Feet
 sit FOOT px above the bottom of every cell; js/anims.js holds the sizes.
 Needs ffmpeg.
@@ -25,10 +25,13 @@ IDS = {
     'bowman': '753505c3-e10b-43aa-960d-ce89a485748f', 'gatherer': '0daee511-c366-49b7-8995-0c3b232d9b65',
     'guard': 'd533cf36-3cee-4e4e-9150-34676da365d7', 'apprentice': 'cac6e8b8-9deb-4f32-898d-fa81e76574ae',
     'healer': '48405cba-84a6-4de9-8563-c16d36e379a6', 'bomber': '21a32c19-1bc6-417a-ac4d-8f04f291cede',
+    'shaman': '633a2f00-9321-4d93-9355-955e83c5eb1a', 'digger': '79695153-9cef-45a6-a96c-e39b58468c43', 'wraith': '710ea9ab-ddc1-4e73-907c-2fe89d8477ef', 'imp': '58c0cd8a-811c-4d27-9c01-286e329abe4b',
+    'king': '59c966b0-d91b-482a-b801-7167bb6ecbf7', 'lich': '87ce44c0-157e-45c9-8914-c81053e573d1', 'drake': '7f565cc8-fc76-4815-928b-3325cc34abd8', 'demon': 'ab48ac9b-69da-4e02-80c3-cb22f3126fcd',
     # The wizard on the tower, one look per tower: he casts, but never walks.
     'mage': '37e7b1c8-f200-4113-8261-02a61ba1e70c', 'mage2': 'c6641614-66e1-4603-a535-86b9c5e665c3', 'mage3': '076dfd5e-fc85-47cd-93bc-56c15124c6ee',
     'mage4': '1b21917b-4fef-4188-9704-a56efcc530f1', 'mage5': '70411ef4-b999-401e-9c43-4d1cb6524da6', 'mage6': 'b818d688-01fa-4680-9196-5215532f2251',
 }
+RESTLESS = ('ram', 'shaman', 'digger', 'wraith', 'imp', 'king', 'lich', 'drake', 'demon')  # no idle: they never stand still
 MENU = {'orc_m': ('taunt', range(13)), 'troll_m': ('habit', range(13)), 'goblin_m': ('habit', [0, 1, 2, 3, 4, 5, 6, 7, 6, 4, 3, 2, 1]), 'wolf_m': ('habit', range(13))}
 # Which drawn frames to play, so the blow lands on column 5 (and views that turn around are skipped).
 LATE = [0, 1, 2, 3, 3, 4, 5, 7, 8]
@@ -46,6 +49,13 @@ ORDER.update({  # columns 2 and 3: staff raised. 5 on: thrust forward
     ('mage5', 'south'): [0, 1, 2, 3, 4, 5, 6, 7, 0], ('mage5', 'east'): [0, 1, 3, 4, 4, 5, 6, 7, 0], ('mage5', 'north'): [0, 1, 1, 0, 1, 5, 6, 7, 0],
     ('mage6', 'south'): [0, 1, 3, 4, 4, 5, 6, 7, 1], ('mage6', 'east'): [0, 1, 2, 2, 2, 4, 5, 6, 1], ('mage6', 'north'): [0, 1, 2, 3, 4, 5, 6, 7, 0],
 })
+ORDER.update({
+    ('shaman', 'south'): [0, 1, 2, 3, 3, 6, 7, 8, 0], ('shaman', 'east'): [0, 1, 2, 3, 4, 6, 7, 8, 0], ('shaman', 'north'): [0, 1, 2, 3, 3, 6, 7, 8, 0],
+    ('wraith', 'east'): [0, 1, 2, 2, 2, 1, 1, 0, 0], ('wraith', 'north'): [0, 1, 2, 2, 2, 1, 1, 0, 0], ('imp', 'north'): [0, 1, 2, 1, 2, 2, 2, 1, 0],
+    ('king', 'south'): [0, 1, 2, 3, 5, 6, 7, 8, 8], ('drake', 'south'): [0, 2, 3, 4, 5, 6, 6, 5, 0], ('drake', 'east'): [0, 1, 2, 3, 5, 7, 8, 6, 4], ('drake', 'north'): [0, 1, 2, 3, 4, 6, 6, 5, 0],
+    ('demon', 'east'): [0, 1, 2, 3, 4, 5, 8, 8, 0], ('demon', 'north'): [0, 1, 2, 2, 2, 6, 7, 7, 8],
+})
+WALK = {('imp', 'south'): [0, 3, 4, 5, 6, 7, 4, 5]}  # frames where its head flashes are left out
 # Idle frames to leave out: ones that step, turn round or lose what they are holding.
 IDLE = {
     ('apprentice', 'north'): [0, 1, 2], ('builder', 'south'): [0, 1, 2, 3], ('builder', 'east'): [0, 1, 2, 3, 4], ('builder', 'north'): [0, 1, 2, 3], ('bowman', 'south'): [3, 4, 5, 6, 7, 8],
@@ -73,7 +83,7 @@ def build(name):
     files = sorted(n for n in z.namelist() if n.endswith('.png'))
     clip = lambda a, d: [pixels(z.read(n)) for n in files if '/animations/%s/%s/' % (a, d) in n]
     rows, tall, idle, cols = [], 0, [], 13 if name in MENU else COLS
-    for a in ('idle', 'habit') if name in MENU else ('walk', 'attack') if name == 'ram' else ('walk', 'attack', 'idle'):
+    for a in ('idle', 'habit') if name in MENU else ('walk', 'attack') if name in RESTLESS else ('walk', 'attack', 'idle'):
         for d in ['south-east'] if name in MENU else DIRS:
             stand = next(pixels(z.read(n)) for n in files if n.endswith('/rotations/%s.png' % d))
             top, foot = bounds(stand); tall = max(tall, foot - top)
@@ -83,6 +93,8 @@ def build(name):
             assert len(fr) == {'walk': 8, 'habit': 13}.get(a, 9), (name, a, d, len(fr))
             if a == 'attack':
                 fr = [fr[i] for i in ORDER.get((name, d), range(9))]
+            if a == 'walk':
+                fr = [fr[i] for i in WALK.get((name, d), range(8))]
             if a == 'habit':
                 fr = [fr[i] for i in MENU[name][1]]
             if a == 'idle':

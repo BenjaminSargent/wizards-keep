@@ -125,3 +125,4 @@ body{position:fixed;inset:0;width:100%}
 .toast.slow { animation-duration:5.6s; } .toast small { color:var(--dim); font-weight:600; }
 .sets { display:grid; gap:6px; } .set { display:flex; justify-content:space-between; align-items:center; padding:13px 14px; border-radius:8px; background:var(--card); border:1px solid var(--edge); font-size:15px; } .set b { color:var(--dim); } .set b.on { color:var(--green); }
 @media (prefers-reduced-motion:reduce) { #coach .ring { animation:none; } }
+.toast.slow:has(> img) { display:flex; align-items:center; gap:10px; text-align:left; } .toast > img { width:44px; height:44px; object-fit:contain; image-rendering:pixelated; flex:none; }

@@ -1,7 +1,7 @@
 // All tunable game numbers live here. No drawing, no saving.
 export const SAVE_EVERY = 3; // seconds between saves during a siege
-export const VERSION = '1.34'; // shown in the game; tools/publish.sh raises it
-export const RELEASE = 34; // counts every update ever: cloud saves and file addresses compare this one
+export const VERSION = '1.35'; // shown in the game; tools/publish.sh raises it
+export const RELEASE = 35; // counts every update ever: cloud saves and file addresses compare this one
 
 // The world is a set of rings around the wizard's tower at (0, 0). Each ring is cut into slots about CS wide.
 // Slot 0 of a ring points north and they run clockwise. Cell 0 is the castle itself; buildable rings start at 2.
@@ -154,7 +154,7 @@ export const helper = special => Object.keys(BUILD).find(id => BUILD[id].with ==
 export const bannerGuard = (lvl, shop) => Math.min(0.5, 0.2 + 0.01 * (lvl - 1) + 0.005 * shop), WARD_HASTE = 1.5;
 export const bannerHaste = (lvl, shop) => Math.min(1.5, 0.5 + 0.03 * (lvl - 1) + 0.01 * shop);
 export const WAS = { giantslayer: 'inferno', dragonfire: 'starfall', plague: 'maw' }; // in sieges saved before version 13, by the names their damage was recorded under
-export const sourceName = k => (BUILD[k] || WEAPONS[k] || JOBS[k] || Object.values(EVOLVE).find(f => f.img === k)).name;
+export const sourceName = k => k === 'imp' ? 'Their own bombs' : (BUILD[k] || WEAPONS[k] || JOBS[k] || Object.values(EVOLVE).find(f => f.img === k)).name;
 export const shopPower = shop => 1 + 0.12 * shop;
 export const towerPower = (lvl, shop) => (1 + 0.3 * (lvl - 1)) * shopPower(shop);
 export const upgradeCost = (t, lvl) => Math.ceil(BUILD[t].kind === 'post' ? BUILD[t].build * 1.5 * Math.pow(1.7, lvl) : BUILD[t].build * 0.6 * Math.pow(1.32, lvl));
@@ -203,7 +203,7 @@ export const SPELL_REACH = 1.5; // aimed specials reach this many times the wiza
 export const WEAPONS = {
   fireball: { name: 'Fireball', img: 'fireball', aim: 45, desc: 'A blast wherever you point.', tracks: {
     power: { name: 'Damage', val: l => 6 + 2.5 * l, f: v => '×' + v }, size: { name: 'Size', val: l => 45 + 4 * l, f: v => v }, cd: { name: 'Cooldown', val: l => 16 - 0.8 * l, f: v => +v.toFixed(1) + 's' } } },
-  nova: { name: 'Frost Nova', img: 'snow', desc: 'Freezes every enemy in the wizard\'s range. Warlords only slow.', tracks: {
+  nova: { name: 'Frost Nova', img: 'snow', desc: 'Freezes every enemy in the wizard\'s range. Bosses only slow.', tracks: {
     dur: { name: 'Freeze', val: l => 2.5 + 0.3 * l, f: v => +v.toFixed(1) + 's' }, power: { name: 'Damage', val: l => 1 + 0.8 * l, f: v => '×' + v.toFixed(1) }, cd: { name: 'Cooldown', val: l => 40 - 2 * l, f: v => v + 's' } } },
   ward: { name: 'Guardian Ward', img: 'ward', desc: 'Shields every villager, wall and tower. It cannot mend wounds.', tracks: {
     dur: { name: 'Duration', val: l => 5 + 0.5 * l, f: v => v + 's' }, power: { name: 'Blocked', val: l => 0.7 + 0.03 * l, f: pct }, cd: { name: 'Cooldown', val: l => 50 - 2.5 * l, f: v => v + 's' } } },
@@ -253,7 +253,19 @@ export const ENEMIES = {
   troll:  { name: 'Troll', img: 'troll', hp: 8, dmg: 4, spd: 15, r: 18, mana: 6, gold: 2.5, siege: 2, smash: true },
   ram:    { name: 'Battering Ram', img: 'ram', hp: 7, dmg: 2, spd: 13, r: 18, mana: 7, gold: 3, siege: 9, smash: true },
   boss:   { name: 'Orc Warlord', img: 'boss', hp: 22, dmg: 6, spd: 11, r: 24, mana: 20, gold: 8, siege: 3, smash: true, boss: true },
+  // Newcomers of the higher tiers. t, w: the tier and wave they first appear in. tell: how a player should think about them.
+  shaman: { name: 'Goblin Shaman', img: 'shaman', hp: 1.8, dmg: 0.8, spd: 20, r: 10, mana: 3, gold: 1, siege: 1, shoot: 62, mend: 0.12, t: 2, w: 8, share: 0.045, short: 'heals the enemies around it', tell: 'Heals wounded enemies around it. Aim your specials at the crowd it follows.' },
+  digger: { name: 'Goblin Digger', img: 'digger', hp: 1.6, dmg: 1.3, spd: 22, hunt: 60, r: 9, mana: 2, gold: 1, siege: 1.5, dig: true, t: 3, w: 8, share: 0.055, short: 'tunnels under your walls', tell: 'Tunnels under walls and comes up on the other side. Only half as easy to hurt while underground, so keep guards and towers inside the ring.' },
+  wraith: { name: 'Wraith', img: 'wraith', hp: 1.3, dmg: 1.2, spd: 19, hunt: 90, r: 10, mana: 2, gold: 1, siege: 1, ghost: true, t: 5, w: 6, share: 0.055, short: 'drifts straight through walls', tell: 'Drifts straight through walls and buildings, and over pits. Damage and frost still work on it.' },
+  imp:    { name: 'Blast Imp', img: 'imp', hp: 0.8, dmg: 1, spd: 40, r: 9, mana: 2, gold: 1, siege: 1, bomb: 5, t: 7, w: 6, share: 0.055, short: 'blows itself up on your walls', tell: 'Runs at the nearest wall and blows up. Kill it early and the bomb hurts its friends instead.' },
+  king:   { name: 'Troll King', img: 'king', hp: 23, dmg: 6, spd: 11, r: 26, mana: 22, gold: 10, siege: 3, smash: true, boss: true, every: 8, stomp: 78, t: 3, w: 10, short: 'shakes every building near it', tell: 'Stomps the ground every few seconds, which damages every building nearby at once.' },
+  lich:   { name: 'Lich', img: 'lich', hp: 21, dmg: 6, spd: 11, r: 24, mana: 24, gold: 11, siege: 2.5, smash: true, boss: true, every: 8, calls: ['wraith', 2], t: 5, w: 10, short: 'summons wraiths until it falls', tell: 'Summons two wraiths every few seconds until it falls. Go for the Lich first.' },
+  dragon: { name: 'Dragon', img: 'drake', hp: 11, dmg: 3, spd: 10, r: 26, mana: 26, gold: 12, siege: 1.6, boss: true, ghost: true, shoot: 96, flame: 30, pace: 2.8, t: 7, w: 10, short: 'flies over walls and breathes fire', tell: 'Flies over your walls and breathes fire on whatever is near. Repairs matter more than walls here.' },
+  demon:  { name: 'Demon Lord', img: 'demon', hp: 26, dmg: 6.5, spd: 11, r: 28, mana: 30, gold: 14, siege: 3.5, smash: true, boss: true, every: 7, calls: ['imp', 2], stomp: 60, t: 9, w: 10, short: 'burns the ground and calls blast imps', tell: 'Scorches every building near it and calls blast imps to its side.' },
 };
+export const bossOf = tier => ['boss', 'boss', 'king', 'king', 'lich', 'lich', 'dragon', 'dragon', 'demon', 'demon'][tier - 1];
+export const NEWCOMERS = Object.keys(ENEMIES).filter(k => ENEMIES[k].share);
+export const CALLED_MAX = 10, BLAST = 32, STOMP_HIT = 0.6; // helpers a boss may have on the field, an imp's bomb, a stomp as a share of the blow
 export const MAX_SPEED = 5, EASE_TO = 2; // the speed button, and the speed for waves you have not reached before
 export const WAVE_LIMIT = 75, CALM_LIMIT = 45, BURSTS = 3, BURST_GAP = 6;
 export const waveCount = w => Math.min(40, Math.floor(6 + w * 0.45));
