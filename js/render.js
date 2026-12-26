@@ -98,6 +98,14 @@ export function portrait(name) {
   return portraits[name] = c.toDataURL();
 }
 
+const faces = {};
+export function face(who) { // a character standing still, as a picture for the menus
+  if (faces[who]) return faces[who]; const m = sheets[who], A = ANIMS[who]; if (!m?.width) return `assets/${who === 'mage' ? 'wizard' : who}.png`;
+  const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = A.w; c.height = A.h; g.drawImage(m, 0, 3 * A.h, A.w, A.h, 0, 0, A.w, A.h);
+  const d = g.getImageData(0, 0, A.w, A.h).data; let x0 = A.w, x1 = 0, y0 = A.h, y1 = 0; for (let p = 0; p < A.w * A.h; p++) if (d[p * 4 + 3] > 20) { const x = p % A.w, y = p / A.w | 0; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  const o = document.createElement('canvas'); o.width = x1 - x0 + 1; o.height = y1 - y0 + 1; o.getContext('2d').drawImage(c, -x0, -y0); return faces[who] = o.toDataURL();
+}
+
 export class View {
   constructor(canvas) {
     this.cv = canvas; this.g = canvas.getContext('2d'); this.fx = []; this.gait = new WeakMap(); this.shake = 0; this.t = 0; 

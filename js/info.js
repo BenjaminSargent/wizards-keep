@@ -13,10 +13,10 @@ const { lockText } = D;
 
 // What each upgrade changes in practice.
 const EFFECTS = {
-  damage: r => [['Bolt', fmt(r.S.damage)], ['Critical bolt', fmt(r.S.damage * r.S.critMult)], ...Object.values(D.JOBS).filter(J => J.mult && (!J.lock || r.cfg.unlocks.has(J.lock))).map(J => [J.one, fmt(r.S.damage * r.S.drill * J.mult)]), ...open(r, 'tower').filter(id => D.BUILD[id].mult).map(id => [D.BUILD[id].name + ' Lv 1', fmt(r.force(id, D.BUILD[id], 1))])],
+  damage: r => [['Bolt', fmt(r.S.damage)], ['Overcharged bolt', fmt(r.S.damage * r.S.critMult)], ...Object.values(D.JOBS).filter(J => J.mult && (!J.lock || r.cfg.unlocks.has(J.lock))).map(J => [J.one, fmt(r.S.damage * r.S.drill * J.mult)]), ...open(r, 'tower').filter(id => D.BUILD[id].mult).map(id => [D.BUILD[id].name + ' Lv 1', fmt(r.force(id, D.BUILD[id], 1))])],
   speed: r => [['One bolt every', secs(1 / r.S.speed)], ['Bolt damage per second', fmt(r.S.damage * r.S.speed * critAvg(r.S))]],
-  crit: r => [['Critical bolts hit for', '×' + r.S.critMult.toFixed(2)], ['Average damage gain', '+' + pct(critAvg(r.S) - 1)]],
-  critMult: r => [['Critical chance', pct(r.S.crit)], ['Average damage gain', '+' + pct(critAvg(r.S) - 1)]],
+  crit: r => [['Overcharged bolts hit for', '×' + r.S.critMult.toFixed(2)], ['Average damage gain', '+' + pct(critAvg(r.S) - 1)]],
+  critMult: r => [['Focus', pct(r.S.crit)], ['Average damage gain', '+' + pct(critAvg(r.S) - 1)]],
   range: r => [['Bolts reach', rings(r.S.range)], ['Aimed specials reach', rings(r.reach())]],
   multi: () => [['Targets when it triggers', 3]],
   bounce: () => [['Extra enemies hit', 'up to 2']],
@@ -47,7 +47,7 @@ function stat(r, id, home) {
   const T = D.STATS[id], l = r.level(id), v = n => T.f(T.val(n)), rows = [['Now', v(l)]];
   if (l < T.max) rows.push(['Next level', v(l + 1)], ['Ten levels on', v(Math.min(T.max, l + 10))]);
   rows.push(['Level', `${l} of ${T.max}`]);
-  if (!home) rows.push(['From the Workshop', r.cfg.shop[id] || 0], ['Bought this siege', r.lv[id]]);
+  if (!home) rows.push(['From the Keep', r.cfg.shop[id] || 0], ['Bought this siege', r.lv[id]]);
   return { title: T.name, img: D.STAT_IMG[id], desc: T.desc, rows, more: r.available(id) ? EFFECTS[id]?.(r) : null, note: r.available(id) ? NOTES[id] : 'Unlock: ' + lockText(T.lock) };
 }
 
@@ -55,7 +55,7 @@ function stat(r, id, home) {
 function fights(r, id, B, lvl, shop) {
   const d = r.force(id, B, lvl), o = [], W = D.WEAPONS[B.with], own = r.cfg.weapons[B.with], share = D.echoShare(lvl, shop, B === D.EVOLVE[id]), sp = k => W.tracks[k].val(own?.[k] || 0);
   const big = B.with !== '*' && W.tracks.power && fmt(r.S.damage * sp('power') * share);
-  if (id === 'banner') o.push(['Damage blocked nearby', pct(D.bannerGuard(lvl, shop))], ['Attack speed nearby', '+' + pct(D.bannerHaste(lvl, shop))], ['Range', rings(B.range)]);
+  if (id === 'banner') o.push(['Damage blocked nearby', pct(D.bannerGuard(lvl, shop))], ['Casting and firing speed nearby', '+' + pct(D.bannerHaste(lvl, shop))], ['Range', rings(B.range)]);
   if (id === 'shrine') o.push(['Extra gold and supplies', '+' + pct(D.shrineBonus(lvl, shop) * (B.income || 1))]);
   if (B.mult) o.push([{ cauldron: 'Vortex damage per second', obelisk: `Damage per leap, ${B.leaps} leaps`, shrine: 'Dragon fire, each breath', bombard: 'Damage per meteor', ballista: 'Damage per fireball' }[id] || 'Damage per hit', fmt(d)], [id === 'shrine' ? 'Dragon flies every' : id === 'cauldron' ? 'Opens one every' : 'Fires every', secs(B.cd)], ['Range', rings(B.range)]);
   if (id === 'frost') o.push(['Slows by', pct(D.frostSlow(lvl, shop))], ['Freezes for', `${secs(B.freeze)}, every ${B.every}s`]);
@@ -114,7 +114,7 @@ function build(r, id, b) { // b: the one standing on the map, if any
   if (B.kind === 'tower') more.push(...fights(r, id, B, lvl, shop));
   if (b && B.kind === 'tower' && b.lvl < D.TOWER_MAX) more.push(['Next level', id === 'shrine' ? '+' + pct(D.shrineBonus(lvl + 1, shop) * (B.income || 1)) + ' income' : id === 'banner' ? '+' + pct(D.bannerHaste(lvl + 1, shop)) + ' speed' : fmt(r.force(id, B, lvl + 1)) + ' damage'], ['Upgrade cost', fmt(D.upgradeCost(id, lvl)) + ' supplies']);
   if (D.EVOLVE[id] && !b?.evo) more.push(['Evolves into', D.EVOLVE[id].name], ['Needs', (r.knows(id) ? '' : lockText('evo-' + id) + ', then ') + `level ${D.EVOLVE_LV} and ${fmt(D.evolveCost(id))} supplies`]);
-  more.push(['Workshop bonus', `+${pct(D.shopPower(shop) - 1)}, next +${pct(D.shopPower(shop + 1) - 1)}`]);
+  more.push(['Loft bonus', `+${pct(D.shopPower(shop) - 1)}, next +${pct(D.shopPower(shop + 1) - 1)}`]);
   const note = !r.unlocked(id) ? 'Unlock: ' + lockText(B.lock) : B.kind === 'wall' ? 'Trolls, rams and warlords break straight through walls. The rest look for a gap first. An upgraded wall keeps standing while builders bring it up to its new strength. New and rebuilt walls start at the best level you have reached this siege, or as high as supplies allow.'
     : B.kind === 'post' ? `${B.crew ? D.JOBS[B.crew].name + ' go there by themselves in battle' + (r.hasJob(B.crew) ? r.jobs[B.crew] ? '. ' : ', but you have none yet: add one under People. ' : ', once you unlock that job. ') : ''}Needs no tower permit. You can have ${B.cap}.` : B.kind === 'trap' ? 'Enemies cannot damage it, and it needs no tower permit.' : `Uses a tower permit. ${B.one ? 'You can have one' : 'You can have two'} of these.`;
   return { title: B.name, img: B.img || id, desc: B.desc + joins(B), rows, more, note };
@@ -164,7 +164,7 @@ function castle(r) {
   const S = r.S;
   return { title: "The Wizard's Tower", img: D.keepFor(r.tier).img, desc: 'If it falls, the siege is over. The wizard shoots at the nearest enemy in range.',
     rows: [['Health', `${fmt(r.hp)} of ${fmt(S.health)}`], ['Repair', S.regen.toFixed(1) + '/s in battle'], ['Damage blocked', pct(S.armor)]],
-    more: [['Bolt damage', fmt(S.damage)], ['Bolts per second', S.speed.toFixed(2)], ['Critical', `${pct(S.crit)} for ×${S.critMult.toFixed(2)}`], ['Damage per second', fmt(S.damage * S.speed * critAvg(S))], ['Range', rings(S.range)]] };
+    more: [['Bolt damage', fmt(S.damage)], ['Bolts per second', S.speed.toFixed(2)], ['Overcharge', `${pct(S.crit)} for ×${S.critMult.toFixed(2)}`], ['Damage per second', fmt(S.damage * S.speed * critAvg(S))], ['Range', rings(S.range)]] };
 }
 
 function phoenix(r) {

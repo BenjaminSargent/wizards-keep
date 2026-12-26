@@ -1,7 +1,7 @@
 // All tunable game numbers live here. No drawing, no saving.
 export const SAVE_EVERY = 3; // seconds between saves during a siege
-export const VERSION = '1.41'; // shown in the game; tools/publish.sh raises it
-export const RELEASE = 41; // counts every update ever: cloud saves and file addresses compare this one
+export const VERSION = '1.42'; // shown in the game; tools/publish.sh raises it
+export const RELEASE = 42; // counts every update ever: cloud saves and file addresses compare this one
 
 // The world is a set of rings around the wizard's tower at (0, 0). Each ring is cut into slots about CS wide.
 // Slot 0 of a ring points north and they run clockwise. Cell 0 is the castle itself; buildable rings start at 2.
@@ -70,33 +70,41 @@ export function fmt(v) {
   return (v < 10 ? v.toFixed(2) : v < 100 ? v.toFixed(1) : Math.floor(v)) + u[i];
 }
 
-// run: [first supply cost, growth] while playing. shop: [first gold cost, growth] in the Workshop.
-// The value depends on Workshop level + levels bought in the run.
+// run: [first supply cost, growth] while playing. shop: [first gold cost, growth] in the Keep.
+// The value depends on the Keep level + levels bought in the run.
+// The rooms of the Keep, top to bottom. A room's upgrades are the STATS with its name as their tab; the Loft holds the buildings.
+export const ROOMS = {
+  spire: { name: 'The Spire', sub: "Your wizard's bolts", say: 'Your wizard studies here. Pick something to teach him.', verb: 'Study' },
+  stone: { name: 'The Stoneworks', sub: 'The tower, walls and land', say: 'The masons plan stronger stone. Pick what they work on.', verb: 'Build', who: 'builder' },
+  loft: { name: "The Builders' Loft", sub: 'Towers and shelters', say: 'Every building you own, and what makes it stronger for good.', who: 'apprentice' },
+  hall: { name: 'The Great Hall', sub: 'Your people', say: 'Your people eat and train here. Pick how to look after them.', verb: 'Train', who: 'guard' },
+  vault: { name: 'The Vault', sub: 'Supplies and gold', say: 'Everything you carry home ends up here. Pick how to make it grow.', verb: 'Invest', who: 'gatherer' },
+};
 export const STATS = {
-  damage:   { tab: 'attack', name: 'Damage', desc: 'Damage of each of the wizard\'s bolts. Archers, towers and specials all scale from it too.', max: 999, val: l => 3 * (1 + 0.3 * l) * Math.pow(1.015, l), f: num, run: [5, 1.085], shop: [10, 1.085] },
-  speed:    { tab: 'attack', name: 'Attack Speed', desc: 'Bolts fired per second.', max: 80, val: l => 1 + 0.04 * l, f: v => v.toFixed(2) + '/s', run: [8, 1.12], shop: [15, 1.115], lock: 'up-speed' },
-  crit:     { tab: 'attack', name: 'Critical Chance', desc: 'Chance for a bolt to hit critically.', max: 60, val: l => 0.02 + 0.01 * l, f: pct, run: [8, 1.11], shop: [20, 1.11], lock: 'up-crit' },
-  critMult: { tab: 'attack', name: 'Critical Power', desc: 'How hard critical hits land.', max: 150, val: l => 1.5 + 0.06 * l, f: v => '×' + v.toFixed(2), run: [8, 1.09], shop: [20, 1.09], lock: 'up-crit' },
-  range:    { tab: 'attack', name: 'Range', desc: 'How far the wizard can shoot.', max: 50, val: l => 150 + 1.8 * l, f: v => v.toFixed(0), run: [10, 1.1], shop: [25, 1.12], lock: 'up-drill' },
-  multi:    { tab: 'attack', name: 'Multishot', desc: 'Chance to shoot 3 targets at once.', max: 50, val: l => 0.01 * l, f: pct, run: [25, 1.12], shop: [80, 1.12], lock: 'multi' },
-  bounce:   { tab: 'attack', name: 'Ricochet', desc: 'Chance for a bolt to bounce to 2 more enemies.', max: 50, val: l => 0.01 * l, f: pct, run: [40, 1.12], shop: [150, 1.12], lock: 'bounce' },
+  damage:   { tab: 'spire', name: 'Bolt Power', desc: 'Damage of each of the wizard\'s bolts. Archers, towers and specials all scale from it too.', max: 999, val: l => 3 * (1 + 0.3 * l) * Math.pow(1.015, l), f: num, run: [5, 1.085], shop: [10, 1.085] },
+  speed:    { tab: 'spire', name: 'Quick Casting', desc: 'Bolts fired per second.', max: 80, val: l => 1 + 0.04 * l, f: v => v.toFixed(2) + '/s', run: [8, 1.12], shop: [15, 1.115], lock: 'up-speed' },
+  crit:     { tab: 'spire', name: 'Focus', desc: 'Chance for a bolt to overcharge and hit much harder.', max: 60, val: l => 0.02 + 0.01 * l, f: pct, run: [8, 1.11], shop: [20, 1.11], lock: 'up-crit' },
+  critMult: { tab: 'spire', name: 'Overcharge', desc: 'How hard an overcharged bolt hits.', max: 150, val: l => 1.5 + 0.06 * l, f: v => '×' + v.toFixed(2), run: [8, 1.09], shop: [20, 1.09], lock: 'up-crit' },
+  range:    { tab: 'spire', name: 'Far Sight', desc: 'How far the wizard can shoot.', max: 50, val: l => 150 + 1.8 * l, f: v => v.toFixed(0), run: [10, 1.1], shop: [25, 1.12], lock: 'up-drill' },
+  multi:    { tab: 'spire', name: 'Split Bolt', desc: 'Chance for a bolt to split and strike 3 targets.', max: 50, val: l => 0.01 * l, f: pct, run: [25, 1.12], shop: [80, 1.12], lock: 'multi' },
+  bounce:   { tab: 'spire', name: 'Leaping Bolt', desc: 'Chance for a bolt to leap on to 2 more enemies.', max: 50, val: l => 0.01 * l, f: pct, run: [40, 1.12], shop: [150, 1.12], lock: 'bounce' },
 
-  drill:    { tab: 'attack', name: 'Combat Training', desc: 'Damage of your archers, guards, alchemists and apprentices, as a share of the wizard\'s.', max: 60, val: l => 0.4 + 0.02 * l, f: pct, run: [10, 1.1], shop: [20, 1.11], lock: 'up-drill' },
+  drill:    { tab: 'hall', name: 'Combat Training', desc: 'Damage of your archers, guards, alchemists and apprentices, as a share of the wizard\'s.', max: 60, val: l => 0.4 + 0.02 * l, f: pct, run: [10, 1.1], shop: [20, 1.11], lock: 'up-drill' },
 
-  health:   { tab: 'defense', name: 'Castle Health', desc: 'How much punishment the castle can take once the enemy reaches the tower.', max: 999, val: l => 25 * (1 + 0.6 * l) * Math.pow(1.025, l), f: num, run: [5, 1.085], shop: [10, 1.085] },
-  masonry:  { tab: 'defense', name: 'Masonry', desc: 'Strength of every wall and tower you place.', max: 999, val: l => (1 + 0.3 * l) * Math.pow(1.015, l), f: v => '×' + v.toFixed(2), run: [6, 1.085], shop: [10, 1.085], lock: 'up-mason' },
-  grit:     { tab: 'defense', name: 'Villager Health', desc: 'How many blows your people can take. Wounds last until someone mends them.', max: 999, val: l => 8 * (1 + 0.25 * l), f: num, run: [5, 1.085], shop: [10, 1.085], lock: 'up-folk' },
-  regen:    { tab: 'defense', name: 'Castle Repair', desc: 'Castle health restored every second.', max: 999, val: l => 0.3 * l * Math.pow(1.03, l), f: v => num(v) + '/s', run: [6, 1.09], shop: [12, 1.09], lock: 'up-mason' },
-  armor:    { tab: 'defense', name: 'Armor', desc: 'Percentage of damage blocked by the castle, walls and towers.', max: 100, val: l => 0.006 * l, f: pct, run: [12, 1.08], shop: [30, 1.08], lock: 'up-armor' },
-  thorns:   { tab: 'defense', name: 'Thorns', desc: 'Attackers lose this much of their full health per hit. Bosses take a quarter.', max: 50, val: l => 0.01 * l, f: pct, run: [30, 1.12], shop: [80, 1.12], lock: 'thorns' },
-  steal:    { tab: 'defense', name: 'Life Drain', desc: 'Heals the castle by this share of the damage your bolts do. It does not mend walls, towers or people.', max: 50, val: l => 0.005 * l, f: v => (v * 100).toFixed(1) + '%', run: [40, 1.12], shop: [200, 1.12], lock: 'steal' },
+  health:   { tab: 'stone', name: 'Castle Health', desc: 'How much punishment the castle can take once the enemy reaches the tower.', max: 999, val: l => 25 * (1 + 0.6 * l) * Math.pow(1.025, l), f: num, run: [5, 1.085], shop: [10, 1.085] },
+  masonry:  { tab: 'stone', name: 'Masonry', desc: 'Strength of every wall and tower you place.', max: 999, val: l => (1 + 0.3 * l) * Math.pow(1.015, l), f: v => '×' + v.toFixed(2), run: [6, 1.085], shop: [10, 1.085], lock: 'up-mason' },
+  grit:     { tab: 'hall', name: 'Villager Health', desc: 'How many blows your people can take. Wounds last until someone mends them.', max: 999, val: l => 8 * (1 + 0.25 * l), f: num, run: [5, 1.085], shop: [10, 1.085], lock: 'up-folk' },
+  regen:    { tab: 'stone', name: 'Mending Stone', desc: 'Castle health restored every second.', max: 999, val: l => 0.3 * l * Math.pow(1.03, l), f: v => num(v) + '/s', run: [6, 1.09], shop: [12, 1.09], lock: 'up-mason' },
+  armor:    { tab: 'stone', name: 'Runed Stone', desc: 'Runes that block a share of the damage to the castle, walls and towers.', max: 100, val: l => 0.006 * l, f: pct, run: [12, 1.08], shop: [30, 1.08], lock: 'up-armor' },
+  thorns:   { tab: 'stone', name: 'Briar Walls', desc: 'Thorns grow over the stone: attackers lose this much of their full health per hit. Bosses take a quarter.', max: 50, val: l => 0.01 * l, f: pct, run: [30, 1.12], shop: [80, 1.12], lock: 'thorns' },
+  steal:    { tab: 'spire', name: 'Soul Siphon', desc: 'Heals the castle by this share of the damage your bolts do. It does not mend walls, towers or people.', max: 50, val: l => 0.005 * l, f: v => (v * 100).toFixed(1) + '%', run: [40, 1.12], shop: [200, 1.12], lock: 'steal' },
 
-  folk:     { tab: 'utility', name: 'Villagers', desc: 'People you can put to work, as builders, archers, guards and more.', max: 17, val: l => 3 + l, f: v => v, run: [50, 1.75], shop: [120, 1.9], lock: 'up-folk' },
-  land:     { tab: 'utility', name: 'Land', desc: 'How far from the tower you can build. The view widens with it.', max: MAXLAND - 3, val: l => 3 + l, f: v => v - 1 + ' rings', run: [45, 2], shop: [250, 3.2], lock: 'up-land' },
-  manaKill: { tab: 'utility', name: 'Plunder', desc: 'How much every enemy drops.', max: 150, val: l => 1 + 0.03 * l, f: v => '×' + v.toFixed(2), run: [8, 1.1], shop: [15, 1.1], lock: 'up-supply' },
-  manaWave: { tab: 'utility', name: 'Wave Supplies', desc: 'Supplies when a wave is beaten.', max: 150, val: l => 6 + 5 * l, f: num, run: [10, 1.1], shop: [15, 1.1], lock: 'up-supply' },
-  goldKill: { tab: 'utility', name: 'Gold Bonus', desc: 'Multiplies all gold you earn.', max: 150, val: l => 1 + 0.02 * l, f: v => '×' + v.toFixed(2), run: [15, 1.12], shop: [25, 1.1], lock: 'up-gold' },
-  interest: { tab: 'utility', name: 'Interest', desc: 'Extra supplies after each wave, as a share of what you hold (up to 500 × tier).', max: 40, val: l => 0.0025 * l, f: pct, run: [30, 1.13], shop: [120, 1.13], lock: 'interest' },
+  folk:     { tab: 'hall', name: 'Villagers', desc: 'People you can put to work, as builders, archers, guards and more.', max: 17, val: l => 3 + l, f: v => v, run: [50, 1.75], shop: [120, 1.9], lock: 'up-folk' },
+  land:     { tab: 'stone', name: 'Land', desc: 'How far from the tower you can build. The view widens with it.', max: MAXLAND - 3, val: l => 3 + l, f: v => v - 1 + ' rings', run: [45, 2], shop: [250, 3.2], lock: 'up-land' },
+  manaKill: { tab: 'vault', name: 'Plunder', desc: 'How much every enemy drops.', max: 150, val: l => 1 + 0.03 * l, f: v => '×' + v.toFixed(2), run: [8, 1.1], shop: [15, 1.1], lock: 'up-supply' },
+  manaWave: { tab: 'vault', name: 'Wave Supplies', desc: 'Supplies when a wave is beaten.', max: 150, val: l => 6 + 5 * l, f: num, run: [10, 1.1], shop: [15, 1.1], lock: 'up-supply' },
+  goldKill: { tab: 'vault', name: 'Tribute', desc: 'Multiplies all gold you earn.', max: 150, val: l => 1 + 0.02 * l, f: v => '×' + v.toFixed(2), run: [15, 1.12], shop: [25, 1.1], lock: 'up-gold' },
+  interest: { tab: 'vault', name: 'Moneylender', desc: 'Extra supplies after each wave, as a share of what you hold (up to 500 × tier).', max: 40, val: l => 0.0025 * l, f: pct, run: [30, 1.13], shop: [120, 1.13], lock: 'interest' },
 };
 
 export const cost = ([b, g], n) => Math.ceil(b * Math.pow(g, n));
@@ -222,14 +230,14 @@ export const weaponCost = l => 2 + l * 2 + Math.floor(l * l / 3);
 // Cards: v(level) with level 1..7.
 export const CARDS = {
   blades:  { name: 'Sharp Blades', img: 'sword', rar: 0, v: l => 0.15 + 0.1 * l, d: v => `+${pct(v)} damage` },
-  haste:   { name: 'Winged Boots', img: 'boots', rar: 0, v: l => 0.08 + 0.05 * l, d: v => `+${pct(v)} attack speed` },
+  haste:   { name: 'Winged Boots', img: 'boots', rar: 0, v: l => 0.08 + 0.05 * l, d: v => `+${pct(v)} casting speed` },
   heart:   { name: 'Iron Heart', img: 'heart', rar: 0, v: l => 0.2 + 0.15 * l, d: v => `+${pct(v)} castle health` },
-  draught: { name: 'Healing Draught', img: 'potion', rar: 0, v: l => 0.25 + 0.2 * l, d: v => `+${pct(v)} castle repair` },
-  eye:     { name: 'Keen Eye', img: 'target', rar: 0, v: l => 0.03 + 0.015 * l, d: v => `+${pct(v)} critical chance` },
+  draught: { name: 'Healing Draught', img: 'potion', rar: 0, v: l => 0.25 + 0.2 * l, d: v => `+${pct(v)} Mending Stone` },
+  eye:     { name: 'Keen Eye', img: 'target', rar: 0, v: l => 0.03 + 0.015 * l, d: v => `+${pct(v)} Focus` },
   glass:   { name: 'Spyglass', img: 'spyglass', rar: 0, v: l => 0.04 + 0.03 * l, d: v => `+${pct(v)} range` },
   tome:    { name: "Steward's Ledger", img: 'book', rar: 0, v: l => 0.15 + 0.1 * l, d: v => `+${pct(v)} supplies` },
   sack:    { name: 'Coin Sack', img: 'sack', rar: 1, v: l => 0.15 + 0.1 * l, d: v => `+${pct(v)} gold` },
-  volley:  { name: 'Volley', img: 'arrows', rar: 1, v: l => 0.06 + 0.03 * l, d: v => `+${pct(v)} multishot chance` },
+  volley:  { name: 'Volley', img: 'arrows', rar: 1, v: l => 0.06 + 0.03 * l, d: v => `+${pct(v)} Split Bolt chance` },
   chill:   { name: 'Frost Aura', img: 'snow', rar: 1, v: l => 0.08 + 0.04 * l, d: v => `Enemies in range move ${pct(v)} slower` },
   fury:    { name: 'Last Stand', img: 'bolt', rar: 2, v: l => 0.5 + 0.35 * l, d: v => `Up to +${pct(v)} damage as health falls` },
   phoenix: { name: 'Phoenix', img: 'phoenix', rar: 2, v: l => l, d: l => `The first time the tower falls: back at full health, safe for ${PHOENIX.safe(l)}s, then +${pct(PHOENIX.might(l))} damage all siege` },
@@ -289,15 +297,15 @@ export const tierWave = t => t === 1 ? 40 : 60; // reach this wave to open the n
 export const MILESTONES = (() => {
   const m = [
     // Tier 1 teaches the game: a siege starts with walls, Damage and Castle Health, and nearly every wave adds one more thing. `why` says what it is for.
-    { t: 1, w: 2, unlock: 'up-speed', name: 'Attack Speed upgrade', why: 'Fire more often. Look under Attack.' },
+    { t: 1, w: 2, unlock: 'up-speed', name: 'Quick Casting upgrade', why: 'Fire more often. Look under Wizard.' },
     { t: 1, w: 4, unlock: 'ballista', name: 'Flame Tower', why: 'A tower that throws fire. Look under Build.' },
     { t: 1, w: 6, unlock: 'up-folk', name: 'Command your people', why: 'Give them jobs under People, or train more.' },
-    { t: 1, w: 9, unlock: 'up-mason', name: 'Masonry and Castle Repair upgrades', why: 'Stronger walls, and a tower that mends itself.' },
+    { t: 1, w: 9, unlock: 'up-mason', name: 'Masonry and Mending Stone upgrades', why: 'Stronger walls, and a tower that mends itself.' },
     { t: 1, w: 11, unlock: 'up-supply', name: 'Plunder and Wave Supplies upgrades', why: 'More supplies from every wave.' },
-    { t: 1, w: 13, unlock: 'up-crit', name: 'Critical hit upgrades', why: 'Some bolts land much harder.' },
+    { t: 1, w: 13, unlock: 'up-crit', name: 'Focus and Overcharge upgrades', why: 'Some bolts hit much harder.' },
     { t: 1, w: 17, unlock: 'up-land', name: 'Land upgrade', why: 'Build farther out.' },
-    { t: 1, w: 19, unlock: 'up-drill', name: 'Range and Combat Training upgrades', why: 'Shoot farther, and train your fighters.' },
-    { t: 1, w: 21, unlock: 'up-gold', name: 'Gold Bonus upgrade', why: 'Take more home from every siege.' },
+    { t: 1, w: 19, unlock: 'up-drill', name: 'Far Sight and Combat Training upgrades', why: 'Shoot farther, and train your fighters.' },
+    { t: 1, w: 21, unlock: 'up-gold', name: 'Tribute upgrade', why: 'Take more home from every siege.' },
     { t: 1, w: 23, unlock: 'up-armor', name: 'Armor upgrade', why: 'Blocks part of every blow.' },
     { t: 1, w: 3, unlock: 'sp-fireball', name: 'Fireball special', runes: 2, why: 'Tap its button in battle, then a target.' },
     { t: 1, w: 18, unlock: 'sp-nova', name: 'Frost Nova special', runes: 2, why: 'Freezes everyone near your tower.' },
@@ -318,11 +326,11 @@ export const MILESTONES = (() => {
     { t: 1, w: 12, unlock: 'timber', name: 'Wall upgrade: Reinforced', why: 'Your people upgrade walls by themselves.', info: 'build:timber' },
     { t: 1, w: 32, unlock: 'stone', name: 'Wall upgrade: Stone', info: 'build:stone' },
     { t: 1, w: 10, unlock: 'frost', name: 'Frost Crystal tower', why: 'Chills and slows whoever comes near.' },
-    { t: 1, w: 15, unlock: 'multi', name: 'Multishot upgrade', why: 'A chance to shoot three targets at once.' },
+    { t: 1, w: 15, unlock: 'multi', name: 'Split Bolt upgrade', why: 'A chance to shoot three targets at once.' },
     { t: 1, w: 20, unlock: 'slot', name: 'Third tower permit', runes: 5, why: 'You can now have three towers.' },
-    { t: 1, w: 25, unlock: 'thorns', name: 'Thorns upgrade' },
+    { t: 1, w: 25, unlock: 'thorns', name: 'Briar Walls upgrade' },
     { t: 1, w: 24, unlock: 'bombard', name: 'Meteor Spire tower', gems: 20 },
-    { t: 1, w: 35, unlock: 'interest', name: 'Interest upgrade' },
+    { t: 1, w: 35, unlock: 'interest', name: 'Moneylender upgrade' },
     { t: 1, w: 30, unlock: 'cauldron', name: 'Vortex Well tower', gems: 30 },
     { t: 1, w: 34, unlock: 'tent', name: "Medic's Tent", info: 'build:tent' },
     { t: 1, w: 50, unlock: 'yard', name: "Mason's Yard", info: 'build:yard' },
@@ -331,13 +339,13 @@ export const MILESTONES = (() => {
     { t: 2, w: 45, unlock: 'evo-spikes', name: 'Spike Pit evolves: Molten Pit', info: 'evo:spikes' },
     { t: 1, w: 40, unlock: 'tier2', name: 'Tier 2', gems: 40, runes: 10 },
     { t: 1, w: 60, gems: 20, runes: 5 },
-    { t: 1, w: 80, unlock: 'bounce', name: 'Ricochet upgrade', runes: 10 },
+    { t: 1, w: 80, unlock: 'bounce', name: 'Leaping Bolt upgrade', runes: 10 },
     { t: 1, w: 100, gems: 60, runes: 15 },
     { t: 2, w: 10, unlock: 'runewall', name: 'Wall upgrade: Runes', gems: 20, info: 'build:runewall' },
     { t: 2, w: 15, unlock: 'evo-watch', name: 'Archer Tower evolves: Stone Turret', gems: 10, info: 'evo:watch' },
     { t: 2, w: 20, unlock: 'shrine', name: 'Dragon Shrine tower', runes: 5 },
     { t: 2, w: 30, unlock: 'slot', name: 'Fourth tower permit', gems: 30 },
-    { t: 2, w: 40, unlock: 'steal', name: 'Life Drain upgrade', runes: 10 },
+    { t: 2, w: 40, unlock: 'steal', name: 'Soul Siphon upgrade', runes: 10 },
     { t: 2, w: 50, unlock: 'obelisk', name: 'Storm Obelisk tower', gems: 30 },
     { t: 2, w: 60, unlock: 'tier3', name: 'Tier 3', gems: 50, runes: 15 },
     { t: 2, w: 80, gems: 40, runes: 15 }, { t: 2, w: 100, gems: 60, runes: 20 },
@@ -374,7 +382,7 @@ export const DEEDS = {
   caster: { name: 'Spellslinger', img: 'fireball', say: n => `Cast ${n} specials`, at: [10, 100, 1000, 5000, 20000] },
   shepherd: { name: 'Shepherd', img: 'gatherer', say: n => `Reach wave ${n} without losing anyone`, at: [10, 20, 30, 45, 60] },
   supplies: { name: 'Full Stores', img: 'sack', say: n => `Carry home ${n} supplies`, at: [500, 10000, 100000, 1e6, 1e7] },
-  smith: { name: 'Master Smith', img: 'builder', say: n => `Own ${n} Workshop levels`, at: [10, 100, 400, 1000, 2000] },
+  smith: { name: 'Master Smith', img: 'builder', say: n => `Study ${n} levels in the Keep`, at: [10, 100, 400, 1000, 2000] },
   evolver: { name: 'Greater Works', img: 'tempest', say: n => `Evolve ${n} building${n === '1' ? '' : 's'}`, at: [1, 10, 50, 200, 1000] },
   cards: { name: 'Collector', img: 'phoenix', say: n => `Own ${n} different cards`, at: [3, 6, 9, 12] },
   dragon: { name: 'Dragonslayer', img: 'drake', say: n => `Defeat ${n} dragon${n === '1' ? '' : 's'}`, at: [1, 10, 50] },

@@ -112,7 +112,7 @@ export class Run {
   // Returns '' when allowed, otherwise the reason.
   why(c, type) {
     const B = D.BUILD[type], cur = this.grid[c];
-    if (!(D.ring(c) <= this.S.land)) return 'Outside your land. Buy more under Utility';
+    if (!(D.ring(c) <= this.S.land)) return 'Outside your land. Buy more under Walls';
     if (D.ring(c) < 2) return 'The tower stands here';
     if (!this.unlocked(type)) return 'Locked';
     if (cur) return 'Already built here';
