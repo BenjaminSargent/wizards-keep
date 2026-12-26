@@ -80,7 +80,7 @@ const pages = {
     ${s ? `<button class="btn gold big" data-act="resume">Continue siege · wave ${s.wave}</button><div style="height:8px"></div><button class="btn big" data-act="start">Start a new siege</button>` : `<button class="btn gold big" data-act="start">Defend the castle</button>`}
     <button class="btn big" style="margin-top:8px;font-size:15px" data-act="plan">Plan your defenses${d.plan.length ? ` · ${d.plan.length} piece${d.plan.length > 1 ? 's' : ''}` : ''}</button>
     ${next ? `<div style="margin-top:14px"><small>Next reward at wave ${next.w}: ${reward(next)}</small><div class="meter"><i style="width:${Math.min(100, best / next.w * 100)}%"></i></div></div>` : ''}
-    ${t === meta.maxTier() && t < D.TIERS ? `<p style="margin-top:10px">Reach wave ${D.TIER_WAVE} here to open Tier ${t + 1}.</p>` : ''}<button class="btn" style="margin:16px auto 0;display:block;font-size:13.5px" data-act="cloud">Cloud save: ${!cloud.on ? 'off' : clash ? 'needs you' : cloud.error ? 'waiting for a connection' : 'on'}</button><p class="ver">Version ${D.VERSION}</p>`;
+    ${t === meta.maxTier() && t < D.TIERS ? `<p style="margin-top:10px">Reach wave ${D.TIER_WAVE} here to open Tier ${t + 1}.</p>` : ''}<button class="btn" style="margin:16px auto 0;display:block;font-size:13.5px" data-act="cloud">Cloud save: ${!cloud.on ? 'off' : clash ? 'needs you' : cloud.error ? 'waiting for a connection' : 'on'}</button><p class="ver"><button data-act="fit">Version ${D.VERSION} · screen fit</button></p>`;
   },
   shop() {
     const u = meta.unlocks(), d = meta.d;
@@ -212,9 +212,24 @@ function folkPanel() {
 const allIn = () => Object.values(run.inside).every(Boolean);
 function banner(t) { const b = $('#banner'); b.textContent = t; b.classList.remove('show'); void b.offsetWidth; b.classList.add('show'); }
 
+// Some iPhones start a home-screen app below the clock and still ask for a gap the size of the clock, which pushes the game down and off the bottom.
+// The page is then exactly that much shorter than the screen. FIT holds a choice made by hand ('up' or 'down') for this device only.
+const FIT = 'wizards-keep-fit';
+function sizes() {
+  const p = document.createElement('div'); p.style.cssText = 'position:fixed;visibility:hidden;height:env(safe-area-inset-top)'; document.body.append(p); const gap = p.offsetHeight; p.remove();
+  const app = !!navigator.standalone || matchMedia('(display-mode: standalone)').matches, tall = Math.max(screen.height, screen.width), high = Math.round(Math.max(innerHeight, visualViewport?.height || 0));
+  return { app, gap, tall, high, upright: innerHeight > innerWidth };
+}
+let raised = false;
+function fit() {
+  if (document.activeElement?.tagName === 'INPUT') return; // the keyboard makes the page short too
+  const z = sizes(); let by = null; try { by = localStorage.getItem(FIT); } catch { /* fine */ }
+  raised = z.app && z.upright && z.gap > 0 && (by ? by === 'up' : Math.abs(z.tall - z.high - z.gap) <= 6);
+  const st = document.documentElement.style; st.setProperty('--top', raised ? '0px' : 'env(safe-area-inset-top)'); st.setProperty('--h', raised ? `${z.tall - z.gap}px` : '100dvh');
+}
 function layout() {
-  if (!run) return; const a = $('#app');
-  view.resize(a.clientWidth, Math.round(a.clientHeight * 0.6) - $('#actions').offsetHeight); acc = 0;
+  fit(); if (!run) return; const a = $('#app'), H = a.clientHeight - parseFloat(getComputedStyle($('#battle')).paddingTop);
+  view.resize(a.clientWidth, Math.round(Math.min(H * 0.6, a.clientWidth * 0.97 + 60)) - $('#actions').offsetHeight); acc = 0; // a square map is plenty: the rest goes to the upgrades
 }
 // The first time a siege goes past your best wave, drop to a speed you can react at. Once per siege; the button still works after.
 function easeOff(best) {
@@ -297,6 +312,10 @@ function cloudPanel(note = '') {
     <p>Already have one?</p><input id="code" class="code" placeholder="XXXX-XXXX-XXXX" maxlength="20" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Save code"><button class="btn" data-act="cloudUse">Use this code</button>${note ? `<p><b>${note}</b></p>` : ''}<button class="btn" data-act="close">Close</button>`);
 }
 const wait = t => modal(`<h2>Cloud save</h2><p>${t}</p>`);
+const fitActs = {
+  fit() { const z = sizes(); modal(`<h2>Version ${D.VERSION}</h2>${z.app && z.gap ? `<p>${raised ? 'Is the top bar hidden behind the clock?' : 'Is there a big empty gap at the top?'}</p><button class="btn gold" data-act="fitFlip">${raised ? 'Move the game down' : 'Move the game up'}</button>` : ''}<p><small>Screen ${z.tall}, page ${z.high}, clock ${z.gap}, ${z.app ? 'home-screen app' : 'browser'}${raised ? ', moved up' : ''}</small></p><button class="btn" data-act="close">Close</button>`); },
+  fitFlip() { try { localStorage.setItem(FIT, raised ? 'down' : 'up'); } catch { /* fine */ } layout(); fitActs.fit(); },
+};
 const cloudActs = {
   cloud() { clash ? askClash() : cloudPanel(); }, askClash() { askClash(); },
   async cloudNew() { save(); wait('Saving to the cloud...'); const ok = await cloud.create(); cloudPanel(ok ? 'Your progress is in the cloud.' : failed()); home(); },
@@ -358,7 +377,7 @@ const act = {
   speed() { meta.d.speed = meta.d.speed % D.MAX_SPEED + 1; meta.d.fast = 0; },
   pause() { paused = true; modal(`<h2>Paused</h2><button class="btn gold big" data-act="unpause">Keep fighting</button><button class="btn" data-act="goHome">Save and go home</button><button class="btn" data-act="mute">Sound on or off</button><button class="btn red" data-act="retreat">End the siege, keep the gold</button><p class="ver">Version ${D.VERSION}</p>`); },
   unpause() { paused = false; closeModal(); }, retreat() { paused = false; run.over = true; finish(); }, home(v) { leave(v); }, again() { endShown = false; begin(); },
-  ...cloudActs,
+  ...cloudActs, ...fitActs,
 };
 
 // Press and hold: details for whatever is under the finger. The battle waits while they are open.
@@ -451,7 +470,7 @@ function frame(t) {
   if ((uiT += el) > 0.12) { uiT = 0; hud(); }
   if (run.over && !endShown) { if (run.hp <= 0) { endShown = true; const r = run; setTimeout(() => { if (run === r) { endShown = false; finish(); } }, 900); } else finish(); }
 }
-addEventListener('resize', layout);
+addEventListener('resize', layout); addEventListener('focusout', () => setTimeout(layout, 300)); fit();
 const newer = () => { try { return !stale && localStorage.getItem(OWN) !== me; } catch { return false; } };
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) { if (newer()) location.reload(); else look(); return; } // another copy was played meanwhile: pick up its progress
