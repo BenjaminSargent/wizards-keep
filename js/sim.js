@@ -71,9 +71,10 @@ export class Run {
     S.damage *= (1 + this.card('blades')) * (1 + this.fervor());
     S.speed *= 1 + this.card('haste');
     S.health *= 1 + this.card('heart');
-    S.regen *= 1 + this.card('draught');
-    S.crit += this.card('eye');
-    S.range *= 1 + this.card('glass');
+    S.masonry *= 1 + this.card('heart') * D.RELIC.stone;
+    S.regen *= 1 + this.card('draught'); S.steal *= 1 + this.card('draught'); S.grit *= 1 + this.card('draught') * D.RELIC.tough;
+    S.crit += this.card('eye'); S.critMult += this.card('eye') * D.RELIC.crit;
+    S.range *= 1 + this.card('glass'); S.aim *= 1 + this.card('glass') * D.RELIC.aim;
     S.multi += this.card('volley');
     S.damage *= this.twist.damage || 1; S.range *= this.twist.range || 1;
     S.spell = S.damage * S.aim * (1 + Math.min(1, S.crit) * (S.critMult - 1) / 2); // the specials he casts: true aim and half the gain from overcharge count for them too
@@ -634,7 +635,8 @@ export class Run {
     this.chain(this.tip(), this.nearest(e, 60, 1, new Set([e]))[0] || e, this.weapon('chain', 'count') + sum('more'), this.S.damage * this.weapon('chain', 'power'), 'chain', 60 + Math.max(0, ...o.map(b => b.B.farther)));
   }
   stormChance() { return this.weapon('chain', 'chance') + this.of('obelisk').reduce((a, b) => a + b.B.chance, 0); }
-  boltDamage() { return this.S.damage * this.S.aim * (1 + this.card('fury') * (1 - this.hp / this.S.health)); }
+  boltDamage() { return this.S.damage * this.S.aim * this.rage(); }
+  rage() { const c = D.RELIC.calm; return 1 + this.card('fury') * (c + (1 - c) * (1 - Math.max(0, this.hp) / this.S.health)); } // Last Stand
 
   // --- main loop ------------------------------------------------------------
   step(dt) {
@@ -857,17 +859,17 @@ export class Run {
       if (x === undefined) { const c = this.crowd(WIZ, this.reach()); if (!c) return false; x = c.x; y = c.y; }
       if (Math.hypot(x, y) > this.reach()) return false;
     }
-    if (id === 'fireball') this.shots.push({ k: 'shell', by: id, size: 34, ...this.tip(), tx: x, ty: y, t: 0, dur: 0.45, r: w('size'), dmg: S.spell * w('power') });
+    if (id === 'fireball') this.shots.push({ k: 'shell', by: id, size: 34, ...this.tip(), tx: x, ty: y, t: 0, dur: 0.45, r: w('size'), dmg: S.spell * this.rage() * w('power') });
     else if (id === 'nova') {
       if (!this.nearest(WIZ, S.range)[0] && !this.of('frost').some(b => this.nearest(b, b.B.range * b.B.burst)[0])) return false;
-      for (const e of this.enemies) if (!e.dead && dist(e, WIZ) < S.range + e.E.r) { e.frozen = w('dur'); this.hit(e, S.spell * w('power'), 'nova'); }
+      for (const e of this.enemies) if (!e.dead && dist(e, WIZ) < S.range + e.E.r) { e.frozen = w('dur'); this.hit(e, S.spell * this.rage() * w('power'), 'nova'); }
       this.emit({ k: 'nova', r: S.range });
     } else if (id === 'ward') this.wardT = w('dur');
     else if (id === 'golden') this.goldenT = w('dur');
-    else if (id === 'vortex') this.rifts.push({ x, y, r: 55, t: w('dur'), tick: 0, dmg: S.spell * w('power'), hold: true, by: id, from: this.tip() });
+    else if (id === 'vortex') this.rifts.push({ x, y, r: 55, t: w('dur'), tick: 0, dmg: S.spell * this.rage() * w('power'), hold: true, by: id, from: this.tip() });
     else if (id === 'meteor') for (let i = 0; i < w('count'); i++) {
       const a = Math.random() * 6.3, d = i ? Math.sqrt(Math.random()) * 50 : 0;
-      this.shots.push({ k: 'meteor', by: id, size: 36, ...this.tip(), tx: x + Math.cos(a) * d, ty: y + Math.sin(a) * d, t: -i * 0.22, dur: 0.85, r: 40, dmg: S.spell * w('power') });
+      this.shots.push({ k: 'meteor', by: id, size: 36, ...this.tip(), tx: x + Math.cos(a) * d, ty: y + Math.sin(a) * d, t: -i * 0.22, dur: 0.85, r: 40, dmg: S.spell * this.rage() * w('power') });
     }
     this.timers[id] = w('cd'); this.tally.casts = (this.tally.casts || 0) + 1; this.emit({ k: 'cast', id, x, y }); this.join(id, x, y); return true;
   }

@@ -1,7 +1,7 @@
 // All tunable game numbers live here. No drawing, no saving.
 export const SAVE_EVERY = 3; // seconds between saves during a siege
-export const VERSION = '1.70'; // shown in the game; tools/publish.sh raises it
-export const RELEASE = 70; // counts every update ever: cloud saves and file addresses compare this one
+export const VERSION = '1.71'; // shown in the game; tools/publish.sh raises it
+export const RELEASE = 71; // counts every update ever: cloud saves and file addresses compare this one
 
 // The world is a set of rings around the wizard's tower at (0, 0). Each ring is cut into slots about CS wide.
 // Slot 0 of a ring points north and they run clockwise. Cell 0 is the castle itself; buildable rings start at 2.
@@ -233,18 +233,20 @@ export const WEAPON_MAX = 10;
 export const weaponCost = l => 2 + l * 2 + Math.floor(l * l / 3);
 
 // Cards: v(level) with level 1..7.
+// What some relics add besides their main number, as a share of it.
+export const RELIC = { stone: 0.32, tough: 1, crit: 2, aim: 1.8, calm: 0.18 };
 export const CARDS = {
   blades:  { name: 'Sharp Blades', img: 'sword', rar: 0, v: l => 0.15 + 0.1 * l, d: v => `+${fine(v)} damage` },
-  haste:   { name: 'Winged Boots', img: 'boots', rar: 0, v: l => 0.08 + 0.05 * l, d: v => `+${fine(v)} casting speed` },
-  heart:   { name: 'Iron Heart', img: 'heart', rar: 0, v: l => 0.2 + 0.15 * l, d: v => `+${fine(v)} castle health` },
-  draught: { name: 'Healing Draught', img: 'potion', rar: 0, v: l => 0.25 + 0.2 * l, d: v => `+${fine(v)} Mending Stone` },
-  eye:     { name: 'Keen Eye', img: 'target', rar: 0, v: l => 0.03 + 0.015 * l, d: v => `+${fine(v)} Focus` },
-  glass:   { name: 'Spyglass', img: 'spyglass', rar: 0, v: l => 0.04 + 0.03 * l, d: v => `+${fine(v)} range` },
+  haste:   { name: 'Winged Boots', img: 'boots', rar: 0, v: l => 0.12 + 0.08 * l, d: v => `+${fine(v)} casting speed` },
+  heart:   { name: 'Iron Heart', img: 'heart', rar: 0, v: l => 0.2 + 0.15 * l, d: v => `+${fine(v)} castle health, and buildings are ${fine(v * RELIC.stone)} stronger` },
+  draught: { name: 'Healing Draught', img: 'potion', rar: 0, v: l => 0.25 + 0.2 * l, d: v => `+${fine(v)} Mending Stone, and your people have ${fine(v * RELIC.tough)} more health` },
+  eye:     { name: 'Keen Eye', img: 'target', rar: 0, v: l => 0.05 + 0.025 * l, d: v => `+${fine(v)} Focus, and overcharged bolts hit for ×${(v * RELIC.crit).toFixed(2)} more` },
+  glass:   { name: 'Spyglass', img: 'spyglass', rar: 0, v: l => 0.05 + 0.04 * l, d: v => `+${fine(v)} range, and bolts and aimed specials hit ${fine(v * RELIC.aim)} harder` },
   tome:    { name: "Steward's Ledger", img: 'book', rar: 0, v: l => 0.15 + 0.1 * l, d: v => `+${fine(v)} supplies` },
   sack:    { name: 'Coin Sack', img: 'sack', rar: 1, v: l => 0.15 + 0.1 * l, d: v => `+${fine(v)} gold` },
-  volley:  { name: 'Volley', img: 'arrows', rar: 1, v: l => 0.06 + 0.03 * l, d: v => `+${fine(v)} Split Bolt chance` },
+  volley:  { name: 'Volley', img: 'arrows', rar: 1, v: l => 0.1 + 0.06 * l, d: v => `+${fine(v)} Split Bolt chance` },
   chill:   { name: 'Frost Aura', img: 'snow', rar: 1, v: l => Math.min(0.6, 0.08 + 0.04 * l), d: v => `Enemies in range move ${fine(v)} slower` },
-  fury:    { name: 'Last Stand', img: 'bolt', rar: 2, v: l => 0.5 + 0.35 * l, d: v => `Up to +${fine(v)} damage as health falls` },
+  fury:    { name: 'Last Stand', img: 'bolt', rar: 2, v: l => 0.5 + 0.35 * l, d: v => `Your wizard hits ${fine(v * RELIC.calm)} harder, rising to ${fine(v)} as castle health falls` },
   phoenix: { name: 'Phoenix', img: 'phoenix', rar: 2, v: l => l, d: l => `The first time the tower falls: back at full health, safe for ${+PHOENIX.safe(l).toFixed(1)}s, then +${pct(PHOENIX.might(l))} damage all siege` },
 };
 export const RARITY = ['Common', 'Rare', 'Epic'];
