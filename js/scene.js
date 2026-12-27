@@ -1,7 +1,7 @@
 // The living picture at the top of the Siege page: the chosen tier's land, with its tower, wind, weather and lights.
 import * as D from './data.js';
 import { ANIMS } from './anims.js';
-import { img, sheets, SCALE, FEET, lanternAt } from './render.js';
+import { img, sheets, SCALE, FEET, lanternAt, dress } from './render.js';
 import { aura, drawTower, waves, shine, wind, WAVES, LAVA_PX, VOID_PX } from './alive.js';
 // air: what drifts through it. grass: colours of the swaying blades. clouds: shadows passing over. light: which pixels glow. edge: what grows in front, swaying.
 export const SCENES = [
@@ -41,7 +41,7 @@ export class Scene {
     g.setTransform(1, 0, 0, 1, 0, 0); g.imageSmoothingEnabled = false; g.fillStyle = '#14121c'; g.fillRect(0, 0, cv.width, cv.height);
     if (this.fade < 1 && this.last) { at(); g.drawImage(this.last.p.im, 0, 0); }
     if (this.shown) { at(); g.globalAlpha = this.fade; g.drawImage(this.shown.p.im, 0, 0); g.globalAlpha = 1; if (this.shown.p === p) this.land(g, this.shown, t, -y0 / k, h / k); }
-    this.tower(g, tier, t, w, h, d); this.foes(g, t, w, h, d);
+    this.tower(g, tier, t, w, h, d); this.foes(g, tier, t, w, h, d);
     if (this.shown?.p === p) { at(); this.air(g, this.shown.T, t, -y0 / k, h / k, -x0 / k, w / k); }
   }
   land(g, s, t, top, tall) {
@@ -58,11 +58,11 @@ export class Scene {
       g.globalAlpha = 0.85 * Math.sin(u * Math.PI) * (0.65 + 0.35 * Math.sin(t * 3 + i)); g.fillStyle = cols[i % cols.length]; g.fillRect(x, y, z, T.air === 'leaves' || T.air === 'dry' ? z * (0.4 + 0.6 * Math.abs(Math.sin(t * 3 + i))) : z);
     } g.globalAlpha = 1;
   }
-  foes(g, t, w, h, d) {
+  foes(g, tier, t, w, h, d) {
     g.imageSmoothingEnabled = false;
     for (const f of FOES) {
-      const n = f.n + '_m', im = sheets[n], A = ANIMS[n]; if (!im?.width) continue;
-      const turn = Math.floor(t / HABIT_EVERY), q = (t % HABIT_EVERY) * (f.habit || 0), busy = f.habit && turn > 0 && FOES.filter(o => o.habit)[turn % 2] === f && q < 13, col = busy ? Math.floor(q) : breathe(t + f.at, f.breath), k = h * f.tall / A.tall;
+      const n = dress(f.n + '_m', tier), im = sheets[n], A = ANIMS[n]; if (!im?.width) continue;
+      const turn = Math.floor(t / HABIT_EVERY), q = (t % HABIT_EVERY) * (f.habit || 0), busy = f.habit && im.height > A.h && turn > 0 && FOES.filter(o => o.habit)[turn % 2] === f && q < 13, col = busy ? Math.floor(q) : breathe(t + f.at, f.breath), k = h * f.tall / A.tall;
       g.setTransform(d, 0, 0, d, w * f.x * d, h * f.foot * d); g.fillStyle = '#0006'; g.beginPath(); g.ellipse(0, -1, A.tall * 0.42 * k, A.tall * 0.11 * k, 0, 0, 7); g.fill(); if (f.flip) g.scale(-1, 1);
       g.drawImage(im, col * A.w, busy ? A.h : 0, A.w, A.h, -A.w * k / 2, (FEET - A.h) * k, A.w * k, A.h * k);
     }

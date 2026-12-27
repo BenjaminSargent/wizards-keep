@@ -1,7 +1,7 @@
 // All tunable game numbers live here. No drawing, no saving.
 export const SAVE_EVERY = 3; // seconds between saves during a siege
-export const VERSION = '1.57'; // shown in the game; tools/publish.sh raises it
-export const RELEASE = 57; // counts every update ever: cloud saves and file addresses compare this one
+export const VERSION = '1.58'; // shown in the game; tools/publish.sh raises it
+export const RELEASE = 58; // counts every update ever: cloud saves and file addresses compare this one
 
 // The world is a set of rings around the wizard's tower at (0, 0). Each ring is cut into slots about CS wide.
 // Slot 0 of a ring points north and they run clockwise. Cell 0 is the castle itself; buildable rings start at 2.
@@ -289,6 +289,20 @@ export const START_SUPPLIES = 45;
 
 export const CASTLE_HIT = 3; // enemies at the tower do real damage, so stop them at the walls
 export const TIERS = 10;
+// What the horde wears in each age. set: the armour (sheets named goblin-iron and so on; enemies without one keep their own). dye: colour changes on top, first match wins:
+// [hue from, hue to, least colour, most colour, new hue, colour ×, light ×, never less colour than], hues in degrees; "least" and "most" are how strong the colour is, 0 to 1. kin: the same, but only for enemies that have no such armour.
+const PALE = [[62, 170, 0.18, 1, 90, 0.22, 1.25]], RED = [[62, 170, 0.18, 1, 2, 1, 0.72], [170, 260, 0.12, 1, 18, 1.2, 0.95]], VIOLET = [[62, 170, 0.18, 1, 278, 0.6, 0.8], [170, 260, 0.12, 1, 288, 1.3, 1], [8, 60, 0.45, 1, 300, 1, 1.05]];
+export const LOOKS = [
+  {}, { set: 'iron' },
+  { set: 'iron', dye: [[200, 290, 0, 0.3, 34, 2.6, 1.05], [320, 360, 0.3, 1, 205, 0.7, 0.9]], kin: [] }, // bronze and faded blue
+  { set: 'bone', dye: [[90, 180, 0.3, 1, 38, 1, 1.05], [20, 70, 0.08, 1, 28, 1.15, 0.78], [0, 360, 0, 0.08, 26, 1, 0.82, 0.16]], kin: [] }, // dry and brown
+  { set: 'bone', kin: PALE },
+  { set: 'bone', dye: [[90, 180, 0.3, 1, 18, 1.3, 1], [0, 360, 0, 0.1, 250, 1, 0.55]], kin: PALE }, // sooty, with ember eyes
+  { set: 'dragon', kin: RED },
+  { set: 'dragon', dye: [[340, 360, 0.25, 1, 22, 1.15, 1.3], [0, 14, 0.25, 1, 22, 1.15, 1.3], [14, 60, 0.6, 1, 46, 1, 1.12]], kin: RED }, // molten
+  { set: 'crystal', kin: VIOLET },
+  { set: 'crystal', dye: [[270, 340, 0.45, 1, 352, 1, 1.05], [220, 330, 0.05, 0.45, 235, 0.45, 0.85]], kin: VIOLET }, // blood-red crystal
+];
 // Each tier is an age: the same valley and the same tower, later in time. tale: what the cutscene tells when it begins (before, meanwhile, now).
 export const LANDS = [
   [1, 'Green Age', 'A quiet valley, until the goblins came.', ['There was a quiet valley, and a wizard who wanted to read in peace.', 'He raised a tower of plain stone, and people settled at its foot.', 'Then the goblins came.']],

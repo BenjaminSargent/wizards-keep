@@ -1,7 +1,7 @@
 // The cutscene when a new age begins: the same valley and the same tower, while the years race by.
 import * as D from './data.js';
 import { ANIMS } from './anims.js';
-import { img, sheets, SCALE, FEET } from './render.js';
+import { img, sheets, SCALE, FEET, dress } from './render.js';
 import { pic, SCENES, Scene, W, H } from './scene.js';
 import { waves } from './alive.js';
 const OPEN = 3.4, RACE = 5.6, HOST = OPEN + RACE - 0.5, TITLE = OPEN + RACE + 0.5, DAYS = 7, CHANGE = 0.62; // seconds: the old age, the years going by, when the enemy arrives, when the title shows. DAYS stays low enough never to flash more than twice a second
@@ -52,8 +52,8 @@ export class Passage {
   }
   march(g, t, w, h, d, foot) { // they come down the valley and stop short of the tower
     if (t <= 0) return; const wide = Math.min(w, h * 0.95);
-    this.host.map((n, i) => ({ n, i, y: SPOTS[i][1] })).sort((a, b) => a.y - b.y).forEach(({ n, i, y }) => {
-      const im = sheets[n], A = ANIMS[n], [x] = SPOTS[i]; if (!im?.width) return; const q = this.calm ? 1 : clamp((t - i * 0.16) / 1.9); if (!q) return;
+    this.host.map((n, i) => ({ n, i, y: SPOTS[i][1] })).sort((a, b) => a.y - b.y).forEach(({ n: who, i, y }) => {
+      const n = dress(who, this.to), im = sheets[n], A = ANIMS[n], [x] = SPOTS[i]; if (!im?.width) return; const q = this.calm ? 1 : clamp((t - i * 0.16) / 1.9); if (!q) return;
       const k = h * 0.0025 * (SCALE[n] || 1) * (0.72 + 0.28 * q), Y = h * (0.24 + (y - 0.24) * q), X = w / 2 + (x - 0.5) * wide * (0.62 + 0.38 * q);
       g.setTransform(d, 0, 0, d, X * d, Y * d); g.imageSmoothingEnabled = false; g.globalAlpha = Math.min(1, q * 4); g.fillStyle = '#0006'; g.beginPath(); g.ellipse(0, -1, A.tall * 0.42 * k, A.tall * 0.12 * k, 0, 0, 7); g.fill();
       const rest = q >= 1 && A.idle, col = q < 1 ? Math.floor((t + i) * 9) % 8 : rest ? Math.floor(t * 5 + i * 3) % A.idle[0] : 0; g.drawImage(im, col * A.w, rest ? 6 * A.h : 0, A.w, A.h, -A.w * k / 2, (FEET - A.h) * k, A.w * k, A.h * k); g.globalAlpha = 1;

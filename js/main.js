@@ -2,7 +2,7 @@
 import * as D from './data.js';
 import { Run } from './sim.js';
 import { Meta } from './meta.js';
-import { View, loadArt, icon, portrait, face } from './render.js';
+import { View, loadArt, icon, portrait, face, dress } from './render.js';
 import { Scene } from './scene.js';
 import { Passage } from './passage.js';
 import { Planner, planCost, samePlan } from './planner.js';
@@ -321,7 +321,7 @@ function folkPanel() {
 const allIn = () => Object.values(run.inside).every(Boolean);
 // The first time a new kind of enemy turns up, say who it is and what it does.
 function meet() {
-  for (const k of new Set([...run.pending, ...run.enemies].map(p => p.type))) { const E = D.ENEMIES[k], h = meta.d.hints; if (!E.tell || h['met-' + k]) continue; h['met-' + k] = 1; toast(`<img src="assets/${E.img}.png"><span><b>New enemy: ${E.name}</b><br>It ${E.short}.</span>`, true); }
+  for (const k of new Set([...run.pending, ...run.enemies].map(p => p.type))) { const E = D.ENEMIES[k], h = meta.d.hints; if (!E.tell || h['met-' + k]) continue; h['met-' + k] = 1; toast(`<img src="${face(dress(E.img, run.tier))}"><span><b>New enemy: ${E.name}</b><br>It ${E.short}.</span>`, true); }
 }
 function banner(t, sub = '') { const b = $('#banner'); b.innerHTML = `<b>${t}</b>${sub ? `<small>${sub}</small>` : ''}`; b.classList.toggle('won', !!sub); b.classList.remove('show'); void b.offsetWidth; b.classList.add('show'); }
 
@@ -404,7 +404,7 @@ function finish() {
   const r = run.wave > before || run.wave === top;
   const early = !meta.d.vet && meta.d.runs <= 3, nx = run.daily ? D.DAILY[meta.d.day.got] : D.MILESTONES.find(m => m.t === run.tier && !meta.d.claimed.includes(m.id));
   const fell = run.hp <= 0 && D.ENEMIES[run.killer], T = run.tally, an = n => (/^[AEIOU]/.test(n) ? 'an ' : 'a ') + n;
-  modal(`<h2>${run.hp <= 0 ? 'The tower has fallen' : 'You retreat'}</h2>${fell ? `<div class="felled"><img src="assets/${fell.img}.png" alt=""><span>The final blow came from <b>${an(fell.name)}</b></span></div>` : ''}
+  modal(`<h2>${run.hp <= 0 ? 'The tower has fallen' : 'You retreat'}</h2>${fell ? `<div class="felled"><img src="${face(dress(fell.img, run.tier))}" alt=""><span>The final blow came from <b>${an(fell.name)}</b></span></div>` : ''}
     <div>${run.daily ? `${run.twist.name}, ` : ''}${D.landName(run.tier)}, wave ${run.wave}${r ? ' · best yet' : ` · best ${before}`}</div><div class="won">${cur('gold', '+' + fmt(Math.floor(run.earn.gold)))}${run.earn.gems ? cur('gem', '+' + run.earn.gems) : ''}${run.earn.runes ? cur('rune', '+' + run.earn.runes) : ''}${flamesWon ? cur('ember', '+' + flamesWon) : ''}</div>
     ${early ? `<p>${fell ? 'Every tower falls in the end. ' : ''}Your gold is yours to keep: make your wizard stronger, then go farther.</p>` : ''}${nx ? `<p><small>Next reward at wave ${nx.w}: ${reward(nx)}</small></p>` : ''}
     ${recap(fell ? 'What brought it down (last wave)' : 'Damage to your tower', shares(fell ? T.last : T.tower, k => D.ENEMIES[k].name, 3))}
@@ -570,7 +570,7 @@ function describe(kind, v) { // what a thing does, as a card
   const r = run || new Run({ ...meta.config(), quiet: true }), home = !run || run.planner;
   const i = kind === 'spot' ? r.grid[v] && info.build(r, r.grid[v].type, r.grid[v]) : kind === 'build' ? info.build(r, v) : info[kind](r, v, home, meta.d.cards[v] || 0); if (!i) return;
   const table = rows => rows?.length ? `<dl>${rows.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>` : '';
-  return `<div class="info">${i.img ? `<img src="${D.BUILD[i.img] ? icon(i.img) : i.img.startsWith('keep') ? portrait(i.img) : `assets/${i.img}.png`}" alt="">` : ''}<h2>${i.title}</h2></div><p>${i.desc}</p>${table(i.rows)}${table(i.more)}${i.note ? `<p>${i.note}</p>` : ''}`;
+  return `<div class="info">${i.img ? `<img src="${D.BUILD[i.img] ? icon(i.img) : i.foe ? face(dress(i.img, r.tier)) : i.img.startsWith('keep') ? portrait(i.img) : `assets/${i.img}.png`}" alt="">` : ''}<h2>${i.title}</h2></div><p>${i.desc}</p>${table(i.rows)}${table(i.more)}${i.note ? `<p>${i.note}</p>` : ''}`;
 }
 function hideInfo() { infoOpen = false; paused = wasPaused; closeModal(); }
 function startHold(ev, find) {

@@ -266,5 +266,248 @@ export const ANIMS = {
   "w": 132,
   "h": 103,
   "tall": 92
+ },
+ "goblin-iron": {
+  "w": 56,
+  "h": 40,
+  "tall": 32
+ },
+ "wolf-iron": {
+  "w": 56,
+  "h": 46,
+  "tall": 38
+ },
+ "orc-iron": {
+  "w": 52,
+  "h": 47,
+  "tall": 35
+ },
+ "gobarcher-iron": {
+  "w": 48,
+  "h": 38,
+  "tall": 29
+ },
+ "troll-iron": {
+  "w": 84,
+  "h": 68,
+  "tall": 55
+ },
+ "goblin-bone": {
+  "w": 48,
+  "h": 44,
+  "tall": 28
+ },
+ "wolf-bone": {
+  "w": 56,
+  "h": 46,
+  "tall": 38
+ },
+ "orc-bone": {
+  "w": 52,
+  "h": 47,
+  "tall": 35
+ },
+ "gobarcher-bone": {
+  "w": 48,
+  "h": 39,
+  "tall": 30
+ },
+ "troll-bone": {
+  "w": 96,
+  "h": 81,
+  "tall": 59
+ },
+ "ram-bone": {
+  "w": 76,
+  "h": 56,
+  "tall": 48
+ },
+ "goblin-dragon": {
+  "w": 48,
+  "h": 41,
+  "tall": 29
+ },
+ "wolf-dragon": {
+  "w": 56,
+  "h": 48,
+  "tall": 38
+ },
+ "orc-dragon": {
+  "w": 52,
+  "h": 49,
+  "tall": 35
+ },
+ "gobarcher-dragon": {
+  "w": 48,
+  "h": 41,
+  "tall": 30
+ },
+ "troll-dragon": {
+  "w": 84,
+  "h": 73,
+  "tall": 55
+ },
+ "ram-dragon": {
+  "w": 76,
+  "h": 56,
+  "tall": 48
+ },
+ "goblin-crystal": {
+  "w": 48,
+  "h": 41,
+  "tall": 27
+ },
+ "wolf-crystal": {
+  "w": 56,
+  "h": 47,
+  "tall": 38
+ },
+ "orc-crystal": {
+  "w": 52,
+  "h": 49,
+  "tall": 35
+ },
+ "gobarcher-crystal": {
+  "w": 48,
+  "h": 38,
+  "tall": 29
+ },
+ "troll-crystal": {
+  "w": 84,
+  "h": 71,
+  "tall": 55
+ },
+ "ram-crystal": {
+  "w": 76,
+  "h": 59,
+  "tall": 49
+ },
+ "goblin-iron_m": {
+  "w": 56,
+  "h": 40,
+  "tall": 32,
+  "idle": [
+   9
+  ]
+ },
+ "goblin-bone_m": {
+  "w": 48,
+  "h": 36,
+  "tall": 28,
+  "idle": [
+   9
+  ]
+ },
+ "goblin-dragon_m": {
+  "w": 48,
+  "h": 36,
+  "tall": 28,
+  "idle": [
+   9
+  ]
+ },
+ "goblin-crystal_m": {
+  "w": 48,
+  "h": 34,
+  "tall": 26,
+  "idle": [
+   9
+  ]
+ },
+ "wolf-iron_m": {
+  "w": 48,
+  "h": 41,
+  "tall": 33,
+  "idle": [
+   9
+  ]
+ },
+ "wolf-bone_m": {
+  "w": 48,
+  "h": 41,
+  "tall": 33,
+  "idle": [
+   9
+  ]
+ },
+ "wolf-dragon_m": {
+  "w": 48,
+  "h": 41,
+  "tall": 33,
+  "idle": [
+   9
+  ]
+ },
+ "wolf-crystal_m": {
+  "w": 48,
+  "h": 41,
+  "tall": 33,
+  "idle": [
+   9
+  ]
+ },
+ "orc-iron_m": {
+  "w": 52,
+  "h": 43,
+  "tall": 35,
+  "idle": [
+   9
+  ]
+ },
+ "orc-bone_m": {
+  "w": 52,
+  "h": 43,
+  "tall": 35,
+  "idle": [
+   9
+  ]
+ },
+ "orc-dragon_m": {
+  "w": 52,
+  "h": 43,
+  "tall": 35,
+  "idle": [
+   9
+  ]
+ },
+ "orc-crystal_m": {
+  "w": 52,
+  "h": 43,
+  "tall": 35,
+  "idle": [
+   9
+  ]
+ },
+ "troll-iron_m": {
+  "w": 80,
+  "h": 62,
+  "tall": 54,
+  "idle": [
+   9
+  ]
+ },
+ "troll-bone_m": {
+  "w": 92,
+  "h": 65,
+  "tall": 57,
+  "idle": [
+   9
+  ]
+ },
+ "troll-dragon_m": {
+  "w": 80,
+  "h": 61,
+  "tall": 53,
+  "idle": [
+   9
+  ]
+ },
+ "troll-crystal_m": {
+  "w": 84,
+  "h": 63,
+  "tall": 55,
+  "idle": [
+   9
+  ]
  }
 };

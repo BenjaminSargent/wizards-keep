@@ -85,6 +85,7 @@ The menus were redesigned in 1.42 to 1.45 so the game stands apart from other to
 |---|---|
 | The Keep and its rooms | page `shop`, `ROOMS`; a room's upgrades are the `STATS` with its key as their `tab` |
 | Ages (one valley, later in time) | `tier`, names, years and cutscene lines in `LANDS`; the cutscene is `js/passage.js` |
+| What enemies wear in each age | `LOOKS` in `js/data.js`: four armour sets drawn with PixelLab (`AGES` in `tools/build_anims.py`), and colour changes the game makes itself (`dress` in `js/render.js`) |
 | Relics, places by the crystal | `CARDS`, `cardSlots`, page `cards` |
 | Stormcall, Hungry Rift, Harvest Moon | specials `chain`, `vortex`, `golden` |
 

@@ -26,6 +26,24 @@ function moonArt() {
 // The festival's lanterns: four of them, drifting slowly around the tower.
 export const lanternAt = (i, t) => { const a = t * 0.16 + i * Math.PI / 2; return { x: Math.cos(a) * 52, y: -6 + Math.sin(a) * 15 - (i % 2) * 24 + Math.sin(t * 1.3 + i * 2) * 3, back: Math.sin(a) < 0, f: 0.08 * Math.sin(t * 7 + i * 3) }; };
 // Coloured copies for frozen, hit, stunned and slowed. Made once each: Safari has no canvas filters.
+// What an enemy wears in this age (D.LOOKS): the name of its sheet, drawn once with the age's colours if it has any.
+const worn = {};
+export function dress(n, tier) {
+  const key = n + '@' + tier; if (worn[key]) return worn[key]; const L = D.LOOKS[(tier || 1) - 1] || {}, [who, page] = n.split('_'), own = L.set && `${who}-${L.set}${page ? '_m' : ''}`, has = !!ANIMS[own], from = has ? own : n, dye = has ? L.dye : L.kin || (L.set === 'iron' ? L.dye : null), im = sheets[from];
+  if (!ANIMS[from] || !im?.width) return n; // still loading
+  if (from !== n) { STRIDE[from] = STRIDE[n]; SCALE[from] = SCALE[n] || 1; PACE[from] = PACE[n]; }
+  if (!dye?.length || BOSSES.has(n)) return worn[key] = from;
+  const c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }); c.width = im.width; c.height = im.height; g.drawImage(im, 0, 0); const px = g.getImageData(0, 0, c.width, c.height), d = px.data, seen = new Map();
+  for (let i = 0; i < d.length; i += 4) if (d[i + 3]) { const k = d[i] << 16 | d[i + 1] << 8 | d[i + 2]; let v = seen.get(k); if (v === undefined) seen.set(k, v = redye(d[i], d[i + 1], d[i + 2], dye)); d[i] = v >> 16; d[i + 1] = v >> 8 & 255; d[i + 2] = v & 255; }
+  g.putImageData(px, 0, 0); sheets[key] = c; ANIMS[key] = ANIMS[from]; STRIDE[key] = STRIDE[n]; SCALE[key] = SCALE[n] || 1; PACE[key] = PACE[n]; return worn[key] = key;
+}
+const BOSSES = new Set(Object.values(D.ENEMIES).filter(E => E.boss).map(E => E.img)); // each has its own ages already
+function redye(r, g, b, dye) {
+  const hi = Math.max(r, g, b) / 255, lo = Math.min(r, g, b) / 255, l = (hi + lo) / 2, c = hi - lo, s = c ? c / (1 - Math.abs(2 * l - 1)) : 0, R = r / 255, G = g / 255, B = b / 255; if (hi < 0.09) return r << 16 | g << 8 | b; // outlines stay black
+  const h = !c ? 0 : 60 * (hi === R ? ((G - B) / c + 6) % 6 : hi === G ? (B - R) / c + 2 : (R - G) / c + 4), m = dye.find(([a, z, s0, s1]) => h >= a && h <= z && s >= s0 && s <= s1); if (!m) return r << 16 | g << 8 | b;
+  const S = Math.min(1, Math.max(m[7] || 0, s * m[5])), L = Math.min(0.96, l * m[6]), a = S * Math.min(L, 1 - L), f = n => { const k = (n + m[4] / 30) % 12; return Math.round(255 * (L - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))); };
+  return f(0) << 16 | f(8) << 8 | f(4);
+}
 const TINTS = { ice: '#a6e2ff90', hit: '#ffffff90', shock: '#ffe66a80', slow: '#7fb4e048', rim: '#fff0d8' }, tinted = {};
 function sheet(n, tint) {
   if (!tint) return sheets[n];
@@ -116,7 +134,7 @@ export function portrait(name) {
 const faces = {};
 export function face(who) { // a character standing still, as a picture for the menus
   if (faces[who]) return faces[who]; const m = sheets[who], A = ANIMS[who]; if (!m?.width) return `assets/${who === 'mage' ? 'wizard' : who}.png`;
-  const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = A.w; c.height = A.h; g.drawImage(m, 0, 3 * A.h, A.w, A.h, 0, 0, A.w, A.h);
+  const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = A.w; c.height = A.h; g.drawImage(m, 0, (/^(wolf|ram)/.test(who) ? 4 : 3) * A.h, A.w, A.h, 0, 0, A.w, A.h); // wargs and rams from the side
   const d = g.getImageData(0, 0, A.w, A.h).data; let x0 = A.w, x1 = 0, y0 = A.h, y1 = 0; for (let p = 0; p < A.w * A.h; p++) if (d[p * 4 + 3] > 20) { const x = p % A.w, y = p / A.w | 0; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
   const o = document.createElement('canvas'); o.width = x1 - x0 + 1; o.height = y1 - y0 + 1; o.getContext('2d').drawImage(c, -x0, -y0); return faces[who] = o.toDataURL();
 }
@@ -333,20 +351,20 @@ export class View {
     if (this.flash > 0) { g.fillStyle = `rgba(200,30,30,${this.flash})`; g.fillRect(-900, -900, 1800, 1800); }
   }
   enemy(e) {
-    const n = e.E.img, foot = e.y + e.E.r * 0.8, hitting = e.busy || e.lunge > 0;
+    const kind = e.E.img, n = dress(kind, this.run.tier), foot = e.y + e.E.r * 0.8, hitting = e.busy || e.lunge > 0;
     const w = this.gait.get(e) || { ph: NaN, t: 0, n: this.gait.k = (this.gait.k || 0) + 1 }; if (w.ph !== e.ph) { w.ph = e.ph; w.t = this.t; } this.gait.set(e, w); // when it last took a step
     const held = e.frozen > 0 || e.stun > 0, rest = !held && ANIMS[n].idle && (hitting ? waiting(e.busy ? e.t : 9, e.lunge) : this.t - w.t > 0.2);
     const col = rest ? idleCol(n, e.dir, this.t + w.n * 0.37) : hitting ? swing(e.busy ? e.t : 9, e.lunge) : walkCol(n, e.ph);
-    const push = hitting && e.lunge > 0 ? Math.sin(e.lunge / D.FOLLOW * Math.PI) * (n === 'wolf' || n === 'ram' ? 5 : 2) : 0; // lean into the blow
+    const push = hitting && e.lunge > 0 ? Math.sin(e.lunge / D.FOLLOW * Math.PI) * (kind === 'wolf' || kind === 'ram' ? 5 : 2) : 0; // lean into the blow
     if (e.under) { // only a moving heap of earth shows where a digger is
       const g = this.g, j = Math.sin(e.ph * 0.8) * 1.2; g.fillStyle = '#2a1c10'; g.beginPath(); g.ellipse(e.x, foot, 11, 5, 0, 0, 7); g.fill(); g.fillStyle = '#6b4a2b'; g.beginPath(); g.ellipse(e.x, foot - 3 + j * 0.4, 9, 5, 0, 0, 7); g.fill(); g.fillStyle = '#8a643d'; g.beginPath(); g.ellipse(e.x - 2, foot - 5 + j * 0.4, 5, 2.6, 0, 0, 7); g.fill();
       if (Math.random() < 0.15) this.burst(e.x, foot - 4, 1, '#8a643d'); if (e.hp < e.max) this.bar(e.x, foot - 16, e.E.r * 1.7, e.hp / e.max, '#d8504a'); return;
     }
-    const up = n === 'drake' ? 20 + Math.sin(this.t * 3) * 3 : n === 'wraith' ? 4 + Math.sin(this.t * 2.4 + w.n) * 2 : 0; // how high it floats
-    if (n === 'demon') this.glow(e.x, foot - 6, 34, '#ff6a1a', 0.35 + 0.1 * Math.sin(this.t * 5)); if (n === 'lich') this.glow(e.x, foot - 6, 32, '#4dff9a', 0.28 + 0.08 * Math.sin(this.t * 3));
+    const up = kind === 'drake' ? 20 + Math.sin(this.t * 3) * 3 : kind === 'wraith' ? 4 + Math.sin(this.t * 2.4 + w.n) * 2 : 0; // how high it floats
+    if (kind === 'demon') this.glow(e.x, foot - 6, 34, '#ff6a1a', 0.35 + 0.1 * Math.sin(this.t * 5)); if (kind === 'lich') this.glow(e.x, foot - 6, 32, '#4dff9a', 0.28 + 0.08 * Math.sin(this.t * 3));
     if (e.lamp) this.glow(e.x, foot - 12, 24 + Math.sin(this.t * 6) * 2, '#ffc04a', 0.5);
     this.shadow(e.x, foot, e.E.r * (up > 10 ? 0.9 : 1));
-    this.actor(n, e.dir, rest ? 'idle' : hitting, col, e.x + (e.dir === 1 ? (e.flip ? -push : push) : 0), foot - up + (e.dir === 0 ? push : e.dir === 2 ? -push : 0), { flip: e.flip, ...(n === 'wraith' ? { a: 0.82 } : {}), tint: e.frozen > 0 ? 'ice' : e.stun > 0 ? 'shock' : e.flash > 0 ? 'hit' : e.slow > 0.1 ? 'slow' : null });
+    this.actor(n, e.dir, rest ? 'idle' : hitting, col, e.x + (e.dir === 1 ? (e.flip ? -push : push) : 0), foot - up + (e.dir === 0 ? push : e.dir === 2 ? -push : 0), { flip: e.flip, ...(kind === 'wraith' ? { a: 0.82 } : {}), tint: e.frozen > 0 ? 'ice' : e.stun > 0 ? 'shock' : e.flash > 0 ? 'hit' : e.slow > 0.1 ? 'slow' : null });
     if (e.lamp) { const g = this.g, l = img.lantern; g.save(); g.translate(e.x + (e.flip ? 9 : -9), foot - 22); g.rotate(Math.sin(this.t * 5 + w.n) * 0.22); g.drawImage(l, -6, 0, 12, 15); g.restore(); }
     if (e.hp < e.max) this.bar(e.x, foot - up - headOf(n) - 5, e.E.boss ? 44 : e.E.r * 1.7, e.hp / e.max, '#d8504a');
   }
@@ -507,7 +525,7 @@ export class View {
       if (f.k === 'phoenix') this.rebirth(f);
       else if (f.k === 'num') this.text(f.s, f.x, f.y - u * 14, f.crit ? 12 : 8, f.crit ? '#ffd36c' : '#fff', 1 - u * u);
       else if (f.k === 'bit') { f.x += f.vx * dt; f.y += f.vy * dt; f.vy += 160 * dt; g.fillStyle = f.col; g.globalAlpha = 1 - u; g.fillRect(f.x, f.y, 2, 2); g.globalAlpha = 1; }
-      else if (f.k === 'die') { const E = D.ENEMIES[f.type]; this.actor(E.img, f.dir, true, 7, f.x, f.y + E.r * 0.8, { flip: f.flip, a: 1 - u * u, rot: f.type === 'ram' ? 0 : -Math.min(1, u * 2.5) * 1.45, tint: u < 0.2 ? 'hit' : null }); if (f.gold >= 1) { g.globalAlpha = 1 - u; g.drawImage(img.gold, f.x - 4, f.y - 12 - u * 14, 8, 8); g.globalAlpha = 1; } }
+      else if (f.k === 'die') { const E = D.ENEMIES[f.type]; this.actor(dress(E.img, this.run.tier), f.dir, true, 7, f.x, f.y + E.r * 0.8, { flip: f.flip, a: 1 - u * u, rot: f.type === 'ram' ? 0 : -Math.min(1, u * 2.5) * 1.45, tint: u < 0.2 ? 'hit' : null }); if (f.gold >= 1) { g.globalAlpha = 1 - u; g.drawImage(img.gold, f.x - 4, f.y - 12 - u * 14, 8, 8); g.globalAlpha = 1; } }
       else if (f.k === 'slain') this.actor(D.JOBS[f.job].img, f.dir || 0, true, 0, f.x, f.y + 7, { flip: f.flip, rot: -Math.min(1, u * 4) * 1.5, a: 1 - u * u });
       else if (f.k === 'plus') { g.globalAlpha = 1 - u; g.fillStyle = '#0b2a12'; g.fillRect(f.x - 4, f.y - u * 10 - 2, 8, 4); g.fillRect(f.x - 2, f.y - u * 10 - 4, 4, 8); g.fillStyle = '#7dea8a'; g.fillRect(f.x - 3, f.y - u * 10 - 1, 6, 2); g.fillRect(f.x - 1, f.y - u * 10 - 3, 2, 6); g.globalAlpha = 1; }
       else if (f.k === 'jab') { const dx = f.to.x - f.x, dy = f.to.y - f.y, d = Math.hypot(dx, dy) || 1, l = Math.min(d, D.JOBS.guard.range + 4), a = 0.35 + u * 0.4; g.globalAlpha = 1 - u * 0.5; g.strokeStyle = '#eef3ff'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(f.x + dx / d * l * a, f.y + dy / d * l * a); g.lineTo(f.x + dx / d * l, f.y + dy / d * l); g.stroke(); g.globalAlpha = 1; }
