@@ -509,5 +509,10 @@ export const ANIMS = {
   "idle": [
    9
   ]
+ },
+ "gargoyle": {
+  "w": 68,
+  "h": 57,
+  "tall": 46
  }
 };

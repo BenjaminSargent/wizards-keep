@@ -56,6 +56,7 @@ function fights(r, id, B, lvl, shop) {
   const big = B.with !== '*' && W.tracks.power && fmt(r.S.damage * sp('power') * share);
   if (id === 'banner') o.push(['Damage blocked nearby', pct(D.bannerGuard(lvl, shop))], ['Casting and firing speed nearby', '+' + pct(D.bannerHaste(lvl, shop))], ['Range', rings(B.range)]);
   if (id === 'shrine') o.push(['Extra gold and supplies', '+' + pct(D.shrineBonus(lvl, shop) * (B.income || 1))]);
+  if (B.mult) o.push(['Kind of damage', D.KINDS[D.kindOf(id)]]);
   if (B.mult) o.push([{ cauldron: 'Rift damage per second', obelisk: `Damage per leap, ${B.leaps} leaps`, shrine: 'Dragon fire, each breath', bombard: 'Damage per meteor', ballista: 'Damage per fireball' }[id] || 'Damage per hit', fmt(d)], [id === 'shrine' ? 'Dragon flies every' : id === 'cauldron' ? 'Opens one every' : 'Fires every', secs(B.cd)], ['Range', rings(B.range)]);
   if (id === 'frost') o.push(['Slows by', pct(D.frostSlow(lvl, shop))], ['Freezes for', `${secs(B.freeze)}, every ${B.every}s`]);
   if (id === 'cauldron') o.push(['Each rift lasts', secs(B.lasts)], ['Enemies in a rift take', '+' + pct(B.weak) + ' damage']);
@@ -122,6 +123,7 @@ function build(r, id, b) { // b: the one standing on the map, if any
 function spec(r, id, home) {
   const W = D.WEAPONS[id], own = r.cfg.weapons[id], d = id === 'chain' ? r.S.damage : r.S.spell, w = k => W.tracks[k].val(own?.[k] || 0), more = [];
   const rows = Object.entries(W.tracks).map(([k, T]) => { const l = own?.[k] || 0; return [`${T.name} · Lv ${l}`, T.f(T.val(l)) + (l < D.WEAPON_MAX ? ` → ${T.f(T.val(l + 1))}` : ' (max)')]; });
+  if (['fireball', 'nova', 'meteor', 'vortex', 'chain'].includes(id)) more.push(['Kind of damage', D.KINDS[D.kindOf(id)]]);
   if (id === 'fireball') more.push(['Damage to each enemy', fmt(d * w('power'))]);
   if (id === 'nova') more.push(['Damage to each enemy', fmt(d * w('power'))], ['Reach', rings(r.S.range)]);
   if (id === 'meteor') more.push(['Damage per meteor', fmt(d * w('power'))], ['All meteors', fmt(d * w('power') * w('count'))]);
@@ -142,7 +144,7 @@ function card(r, id, home, copies) {
 
 function job(r, id) {
   const J = D.JOBS[id], pc = v => '+' + pct(v), rows = [['Working', r.jobs[id]], ['Lost this siege', r.fell[id]], ['Health of a recruit', fmt(r.S.grit * J.tough)], ['Drops carried per trip', J.carry]], more = [];
-  if (J.mult) more.push([J.blast ? 'Damage per flask, to a group' : 'Damage per hit', fmt(r.S.damage * r.S.drill * J.mult)], ['Strikes every', secs(J.cd)], ['Range', rings(J.range)]);
+  if (J.mult) more.push(['Kind of damage', D.KINDS[D.kindOf(id === 'bowman' ? 'bow' : id)]], [J.blast ? 'Damage per flask, to a group' : 'Damage per hit', fmt(r.S.damage * r.S.drill * J.mult)], ['Strikes every', secs(J.cd)], ['Range', rings(J.range)]);
   if (id === 'builder') more.push(['Repairs in battle', pct(D.REPAIR) + ' of strength a second'], ['Between waves', D.CALM_WORK + '× faster']);
   if (id === 'gatherer') more.push(['Supplies from what they carry', pc(D.HAUL)], ['Stays away from enemies', 'within ' + rings(D.WARY)]);
   if (id === 'apprentice') more.push(['Tower they are stationed in', pc(D.CREW) + ' power'], ['Room per tower', '1, or 2 once evolved'], ['All specials recharge', pc(D.FOCUS) + ' faster each']);
@@ -154,8 +156,9 @@ function job(r, id) {
 
 function enemy(r, e) {
   const E = e.E, rows = [['Health', `${fmt(e.hp)} of ${fmt(e.max)}`], ['Hits the castle for', fmt(e.dmg * D.CASTLE_HIT * (1 - r.S.armor))], ['Hits walls for', fmt(e.dmg * E.siege * (1 - r.S.armor))], ['Hits people for', fmt(e.E.dmg * D.peopleHit(r.wave, r.tier))]];
+  const T = D.TRAITS[e.trait]; if (e.guard > 0) rows.splice(1, 0, ['Shield', `${fmt(e.guard)} of ${fmt(e.shield)}`]);
   const speed = E.spd > 40 ? 'Very fast' : E.spd > 22 ? 'Quick' : E.spd > 16 ? 'Steady' : 'Slow';
-  return { title: e.lamp ? 'Lamp Thief' : E.name, img: E.img, foe: true, desc: e.lamp ? `A goblin with one of the castle's lights. Defeat it to win back ${D.FEST.thief} flames.` : E.tell || E.smash && 'Heads straight for the tower and breaks whatever is in the way.' || (E.shoot ? 'Shoots people, walls and towers as it advances, and the castle once close.' : 'Looks for a gap in your walls, and chases people caught outside.'),
+  return { title: e.lamp ? 'Lamp Thief' : T && e.trait !== 'caller' && !(e.trait === 'shield' && !(e.guard > 0)) ? `${T.name} ${E.name}` : T ? (e.trait === 'caller' ? T.name : E.name) : E.name, img: E.img, foe: true, desc: e.lamp ? `A goblin with one of the castle's lights. Defeat it to win back ${D.FEST.thief} flames.` : T && !(e.trait === 'shield' && !(e.guard > 0)) && !e.risen ? T.tell : E.tell || E.smash && 'Heads straight for the tower and breaks whatever is in the way.' || (E.shoot ? 'Shoots people, walls and towers as it advances, and the castle once close.' : 'Looks for a gap in your walls, and chases people caught outside.'),
     rows, more: [['Speed', speed], ...(E.hunt ? [['Spots people from', rings(E.hunt)]] : []), ['Drops', fmt(E.mana * D.waveMana(e.wave) * r.S.manaMult) + ' supplies']] };
 }
 

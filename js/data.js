@@ -1,7 +1,7 @@
 // All tunable game numbers live here. No drawing, no saving.
 export const SAVE_EVERY = 3; // seconds between saves during a siege
-export const VERSION = '1.62'; // shown in the game; tools/publish.sh raises it
-export const RELEASE = 62; // counts every update ever: cloud saves and file addresses compare this one
+export const VERSION = '1.63'; // shown in the game; tools/publish.sh raises it
+export const RELEASE = 63; // counts every update ever: cloud saves and file addresses compare this one
 
 // The world is a set of rings around the wizard's tower at (0, 0). Each ring is cut into slots about CS wide.
 // Slot 0 of a ring points north and they run clockwise. Cell 0 is the castle itself; buildable rings start at 2.
@@ -266,15 +266,45 @@ export const ENEMIES = {
   ram:    { name: 'Battering Ram', img: 'ram', hp: 7, dmg: 2, spd: 13, r: 18, mana: 7, gold: 3, siege: 9, smash: true },
   boss:   { name: 'Orc Warlord', img: 'boss', hp: 22, dmg: 6, spd: 11, r: 24, mana: 20, gold: 8, siege: 3, smash: true, boss: true },
   // Newcomers of the higher tiers. t, w: the tier and wave they first appear in. tell: how a player should think about them.
-  shaman: { name: 'Goblin Shaman', img: 'shaman', hp: 1.8, dmg: 0.8, spd: 20, r: 10, mana: 3, gold: 1, siege: 1, shoot: 62, mend: 0.12, t: 2, w: 8, share: 0.045, short: 'heals the enemies around it', tell: 'Heals wounded enemies around it. Aim your specials at the crowd it follows.' },
-  digger: { name: 'Goblin Digger', img: 'digger', hp: 1.6, dmg: 1.3, spd: 22, hunt: 60, r: 9, mana: 2, gold: 1, siege: 1.5, dig: true, t: 3, w: 8, share: 0.055, short: 'tunnels under your walls', tell: 'Tunnels under walls and comes up on the other side. Only half as easy to hurt while underground, so keep guards and towers inside the ring.' },
-  wraith: { name: 'Wraith', img: 'wraith', hp: 1.3, dmg: 1.2, spd: 19, hunt: 90, r: 10, mana: 2, gold: 1, siege: 1, ghost: true, t: 5, w: 6, share: 0.055, short: 'drifts straight through walls', tell: 'Drifts straight through walls and buildings, and over pits. Damage and frost still work on it.' },
+  shaman: { name: 'Goblin Shaman', img: 'shaman', hp: 1.8, dmg: 0.8, spd: 20, r: 10, mana: 3, gold: 1, siege: 1, shoot: 62, mend: 0.12, t: 2, w: 8, share: 0.045, home2: [6, 0.13], short: 'heals the enemies around it', tell: 'Heals wounded enemies around it. Aim your specials at the crowd it follows.' },
+  digger: { name: 'Goblin Digger', img: 'digger', hp: 1.6, dmg: 1.3, spd: 22, hunt: 60, r: 9, mana: 2, gold: 1, siege: 1.5, dig: true, t: 3, w: 4, share: 0.055, home: 0.24, short: 'tunnels under your walls', tell: 'Tunnels under walls and comes up on the other side. Only half as easy to hurt while underground. It cannot start a tunnel from a pit, so pits outside the wall stop it, and guards and towers inside catch the rest.' },
+  wraith: { name: 'Wraith', img: 'wraith', hp: 1.3, dmg: 1.2, spd: 19, hunt: 90, r: 10, mana: 2, gold: 1, siege: 1, ghost: true, t: 5, w: 4, share: 0.055, home: 0.22, spirit: true, short: 'drifts through walls, and bolts and blades barely hurt it', tell: 'Drifts straight through walls and buildings, and over pits. Bolts, arrows, blades and briars do only a fifth of their damage. Magic works in full: fire, frost, blasts, lightning and arcane.' },
+  gargoyle: { name: 'Gargoyle', img: 'gargoyle', hp: 1.5, dmg: 1.6, spd: 30, r: 11, mana: 2, gold: 1, siege: 2.2, ghost: true, flies: true, t: 7, w: 4, share: 0.06, home: 0.22, short: 'flies over walls and dives at your towers', tell: 'Flies over walls and pits, and dives at your towers and shelters. Guards, pits, briars, rifts and the Colossus cannot reach it. Bolts and arrows bring it down, and lightning does double damage.' },
   imp:    { name: 'Blast Imp', img: 'imp', hp: 0.8, dmg: 1, spd: 40, r: 9, mana: 2, gold: 1, siege: 1, bomb: 5, t: 7, w: 6, share: 0.055, short: 'blows itself up on your walls', tell: 'Runs at the nearest wall and blows up. Kill it early and the bomb hurts its friends instead.' },
   king:   { name: 'Troll King', img: 'king', hp: 23, dmg: 6, spd: 11, r: 26, mana: 22, gold: 10, siege: 3, smash: true, boss: true, every: 8, stomp: 78, t: 3, w: 10, short: 'shakes every building near it', tell: 'Stomps the ground every few seconds, which damages every building nearby at once.' },
   lich:   { name: 'Lich', img: 'lich', hp: 21, dmg: 6, spd: 11, r: 24, mana: 24, gold: 11, siege: 2.5, smash: true, boss: true, every: 8, calls: ['wraith', 2], t: 5, w: 10, short: 'summons wraiths until it falls', tell: 'Summons two wraiths every few seconds until it falls. Go for the Lich first.' },
-  dragon: { name: 'Dragon', img: 'drake', hp: 11, dmg: 3, spd: 10, r: 26, mana: 26, gold: 12, siege: 1.6, boss: true, ghost: true, shoot: 96, flame: 30, pace: 2.8, t: 7, w: 10, short: 'flies over walls and breathes fire', tell: 'Flies over your walls and breathes fire on whatever is near. Repairs matter more than walls here.' },
+  dragon: { name: 'Dragon', img: 'drake', hp: 11, dmg: 3, spd: 10, r: 26, mana: 26, gold: 12, siege: 1.6, boss: true, ghost: true, wings: true, shoot: 96, flame: 30, pace: 2.8, t: 7, w: 10, short: 'flies over walls and breathes fire', tell: 'Flies over your walls and breathes fire on whatever is near. Repairs matter more than walls here, and lightning does double damage.' },
   demon:  { name: 'Demon Lord', img: 'demon', hp: 26, dmg: 6.5, spd: 11, r: 28, mana: 30, gold: 14, siege: 3.5, smash: true, boss: true, every: 7, calls: ['imp', 2], stomp: 60, t: 9, w: 10, short: 'burns the ground and calls blast imps', tell: 'Scorches every building near it and calls blast imps to its side.' },
 };
+// --- the challenge of each age -------------------------------------------------------
+// What kind of damage each source deals (by the names Run.hit records). Traits below care about it.
+export const KINDS = { pierce: 'Bolts and arrows', steel: 'Blades and spikes', fire: 'Fire', frost: 'Frost', blast: 'Blast', storm: 'Lightning', arcane: 'Arcane' };
+const DEALS = { pierce: ['bolt', 'bow'], fire: ['fireball', 'ballista', 'inferno', 'bomber', 'roost', 'shrine', 'runewall', 'lava'], frost: ['nova', 'frost', 'winterheart'], blast: ['meteor', 'bombard', 'starfall', 'colossus', 'imp'], storm: ['chain', 'obelisk', 'tempest'], arcane: ['vortex', 'cauldron', 'maw', 'apprentice'] };
+const KIND_OF = Object.fromEntries(Object.entries(DEALS).flatMap(([k, l]) => l.map(x => [x, k])));
+export const kindOf = by => KIND_OF[by] || 'steel';
+// Traits: what makes some of an age's enemies need a different answer. who: enemy types that can have it; share: how many of them do.
+export const TRAITS = {
+  shield: { name: 'Shielded', who: ['goblin', 'orc', 'troll', 'boss'], share: 0.75, guard: 2.5, chip: 0.4, take: { pierce: 0.35, steel: 0.35 }, breaks: ['fire', 'blast'], stagger: 1.5, tell: 'The shield stops most of what bolts, arrows and blades do. Three hits of fire or blast break it, whatever their strength, and stun the bearer.' },
+  husk:   { name: 'Restless', who: ['goblin', 'orc', 'wolf', 'archer', 'troll'], share: 0.8, back: 1, burnt: 4, tell: 'Gets up again once after it falls, unless fire touched it in its last few seconds or it falls frozen.' },
+  caller: { name: 'Bone Caller', who: ['shaman'], share: 1, every: 3, range: 130, raise: 3, tell: 'Raises the fallen around it instead of healing. Slay it first: aim your specials at it, or keep them from dying near it.' },
+  ember:  { name: 'Burning', who: ['goblin', 'orc', 'troll', 'archer', 'ram'], share: 0.75, siege: 2, take: { fire: 0, pierce: 0.45, steel: 0.45, blast: 0.45, storm: 0.45, arcane: 0.45 }, tell: 'Fire cannot hurt it, everything else does less than half, and it does twice the damage to walls and towers. Any frost puts the flames out for good.' },
+  crystal: { name: 'Crystal-skinned', who: ['goblin', 'orc', 'wolf', 'archer', 'troll', 'ram', 'demon'], share: 0.8, learn: 0.25, most: 0.85, tell: 'Hardens against whatever kind of damage hit it last, more with every hit. A different kind cracks it open again.' },
+};
+// One per age, from wave `w`. answer: what to bring. The Last Age mixes them all.
+export const RULES = [
+  { name: 'Hold the line', say: 'No tricks yet. Learn your walls, your people and your specials.', answer: 'Anything you like.' },
+  { name: 'Shield wall', w: 4, traits: ['shield'], img: 'orc', say: 'Many goblins and orcs carry shields that stop bolts, arrows and blades.', answer: 'Fire and blasts: Flame Tower, Meteor Spire, Alchemists.' },
+  { name: 'Under the walls', w: 4, foe: 'digger', img: 'digger', say: 'Digger bands tunnel under your walls.', answer: 'Pits outside the wall stop them. Guards and towers inside catch the rest.' },
+  { name: 'They get up again', w: 4, traits: ['husk'], img: 'goblin', say: 'Most of the fallen rise once more.', answer: 'Burn them before they fall, or finish them while they are frozen.' },
+  { name: 'Nothing to strike', w: 4, foe: 'wraith', img: 'wraith', say: 'Wraith packs drift through walls, and bolts and blades barely hurt them.', answer: 'Magic: any attacking tower, your specials, Apprentices.' },
+  { name: 'The bone callers', w: 4, traits: ['caller'], foe: 'shaman', img: 'shaman', say: 'Shamans raise the fallen around them, again and again.', answer: 'Slay the shamans first. Aim your specials at them.' },
+  { name: 'From above', w: 4, foe: 'gargoyle', img: 'gargoyle', say: 'Gargoyles fly over walls and pits, and dive at your towers.', answer: 'Bolts, arrows and lightning: Archer Towers, Storm Obelisk, Far Sight.' },
+  { name: 'Walking fires', w: 4, traits: ['ember'], img: 'orc', say: 'Many enemies burn. Fire cannot hurt them, little else does, and they burn walls down faster.', answer: 'Frost puts them out: Frost Crystal, Frost Nova.' },
+  { name: 'Crystal skin', w: 4, traits: ['crystal'], img: 'goblin', say: 'Many enemies harden against whatever hit them last.', answer: 'A mix. Several different towers beat many of the same.' },
+  { name: 'Every age at once', w: 4, traits: ['shield', 'husk', 'ember', 'crystal', 'caller'], img: 'demon', say: 'Shields, restless dead, walking fires, crystal skin and wings, all together.', answer: 'Everything you have learned.' },
+];
+export const traitFor = (tier, wave, type) => { const R = RULES[tier - 1]; if (!R.traits || wave < R.w) return null; const l = R.traits.filter(k => TRAITS[k].who.includes(type)), k = l[Math.floor(Math.random() * l.length)]; return k && Math.random() < TRAITS[k].share ? k : null; };
+export const shareOf = (E, tier) => E.home && tier === E.t ? E.home : E.home2?.[0] === tier ? E.home2[1] : E.share; // more of them in the age that is about them
 export const bossOf = tier => ['boss', 'boss', 'king', 'king', 'lich', 'lich', 'dragon', 'dragon', 'demon', 'demon'][tier - 1];
 export const NEWCOMERS = Object.keys(ENEMIES).filter(k => ENEMIES[k].share);
 export const CALLED_MAX = 10, BLAST = 32, STOMP_HIT = 0.6; // helpers a boss may have on the field, an imp's bomb, a stomp as a share of the blow

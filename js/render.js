@@ -53,7 +53,17 @@ function sheet(n, tint) {
   })();
 }
 // Pixels travelled per full walk cycle, and how much to scale each drawing.
-export const STRIDE = { goblin: 20, wolf: 44, orc: 21, troll: 26, gobarcher: 18, ram: 24, boss: 26, builder: 38, bowman: 38, gatherer: 38, guard: 38, apprentice: 38, healer: 38, bomber: 38, shaman: 18, digger: 18, wraith: 22, imp: 24, king: 28, lich: 26, drake: 16, demon: 28 }, SCALE = { shaman: 0.88, digger: 0.92, wraith: 0.92, imp: 0.95, gatherer: 0.7, guard: 0.72, apprentice: 0.68, healer: 0.7, bomber: 0.7, mage: 0.75, mage2: 0.76, mage3: 0.78, mage4: 0.8, mage5: 0.82, mage6: 0.84 }, headOf = (n, k = 1) => ANIMS[n].tall * (SCALE[n] || 1) * k, FEET = 8, HIT = 5;
+export const STRIDE = { goblin: 20, wolf: 44, orc: 21, troll: 26, gobarcher: 18, ram: 24, boss: 26, builder: 38, bowman: 38, gatherer: 38, guard: 38, apprentice: 38, healer: 38, bomber: 38, shaman: 18, digger: 18, wraith: 22, imp: 24, gargoyle: 26, king: 28, lich: 26, drake: 16, demon: 28 }, SCALE = { shaman: 0.88, digger: 0.92, wraith: 0.92, imp: 0.95, gargoyle: 0.8, gatherer: 0.7, guard: 0.72, apprentice: 0.68, healer: 0.7, bomber: 0.7, mage: 0.75, mage2: 0.76, mage3: 0.78, mage4: 0.8, mage5: 0.82, mage6: 0.84 }, headOf = (n, k = 1) => ANIMS[n].tall * (SCALE[n] || 1) * k, FEET = 8, HIT = 5;
+// Small signs over enemies that need a different answer (D.TRAITS).
+const MARKS = {
+  shield: ['.......', '.bbwbb.', '.bbwbb.', '.wwwww.', '.bbwbb.', '..bwb..', '...b...'], husk: ['.......', '.ggggg.', '.gkgkg.', '.ggggg.', '..gkg..', '..ggg..', '.......'],
+  caller: ['.......', '.ggggg.', '.grgrg.', '.ggggg.', '..gkg..', '..ggg..', '.......'], ember: ['...o...', '..oo...', '..ooo..', '.ooyoo.', '.oyyyo.', '.oyyyo.', '..ooo..'], crystal: ['...p...', '..pwp..', '.ppwpp.', '.ppwpp.', '.pppvp.', '..pvp..', '...v...'],
+}, INK = { b: '#4f7fd0', w: '#eef4ff', g: '#d8f0c0', k: '#26331f', r: '#ff5a4a', o: '#ff7a1a', y: '#ffe07a', p: '#c78bff', v: '#7a3fc0' }, marks = {};
+export function markOf(k) {
+  if (marks[k]) return marks[k]; const c = document.createElement('canvas'), g = c.getContext('2d'), M = MARKS[k]; c.width = c.height = 9;
+  for (const out of [1, 0]) M.forEach((r, y) => [...r].forEach((q, x) => { if (q === '.') return; g.fillStyle = out ? '#120d1c' : INK[q]; if (out) g.fillRect(x, y, 3, 3); else g.fillRect(x + 1, y + 1, 1, 1); }));
+  return marks[k] = c;
+}
 const walkCol = (n, ph) => Math.floor(ph / STRIDE[n] * 8) % 8;
 // Which attack frame to show: the blow lands on HIT just as the simulation deals its damage.
 const swing = (wait, since) => since > 0 ? Math.min(8, HIT + Math.floor((1 - since / D.FOLLOW) * 4)) : wait < D.WINDUP ? Math.max(0, Math.min(HIT - 1, Math.floor((1 - wait / D.WINDUP) * HIT))) : 0;
@@ -178,7 +188,7 @@ export class View {
 
   absorb(events, sound) { this.sound = sound; // turn simulation events into visuals and sounds
     for (const e of events) {
-      if (e.k === 'dmg') { if (this.fx.length < 70) this.fx.push({ k: 'num', x: e.x + (Math.random() - 0.5) * 10, y: e.y, t: 0, d: e.crit ? 0.8 : 0.5, s: D.fmt(e.v), crit: e.crit }); }
+      if (e.k === 'dmg') { if (this.fx.length < 70) this.fx.push({ k: 'num', x: e.x + (Math.random() - 0.5) * 10, y: e.y, t: 0, d: e.crit ? 0.8 : 0.5, s: D.fmt(e.v), crit: e.crit, m: e.m }); }
       else if (e.k === 'die') { this.fx.push({ ...e, t: 0, d: 0.55 }); this.burst(e.x, e.y, 5, '#7c1f1f'); sound('die'); }
       else if (e.k === 'boom') { this.fx.push({ ...e, t: 0, d: 0.35 }); this.burst(e.x, e.y, 8, '#ff9a3c'); this.shake = Math.max(this.shake, 2); sound('boom'); }
       else if (e.k === 'crumble') { this.burst(e.x, e.y, 14, e.type === 'palisade' ? '#8d6238' : '#888c96'); this.shake = 4; sound('crumble'); }
@@ -193,6 +203,7 @@ export class View {
       else if (e.k === 'stomp') { this.fx.push({ ...e, t: 0, d: 0.6 }); this.burst(e.x, e.y, 16, e.hot ? '#ff8a3a' : '#c9b48a'); this.shake = Math.max(this.shake, 5); sound('boom'); }
       else if (e.k === 'hex') { this.fx.push({ ...e, t: 0, d: 0.7 }); this.fx.push({ k: 'plus', x: e.x, y: e.y - 6, t: 0, d: 0.8 }); }
       else if (e.k === 'summon') { this.fx.push({ ...e, t: 0, d: 0.7 }); this.burst(e.x, e.y, 8, e.col); }
+      else if (e.k === 'douse') { this.burst(e.x, e.y, 9, '#d6e6ee'); }
       else if (e.k === 'dirt') this.burst(e.x, e.y + 4, 9, '#8a643d');
       else if (e.k === 'evolve') { for (const c of ['#ffd36c', '#fff', '#c79bff']) this.burst(e.x, e.y - 8, 14, c); this.fx.push({ k: 'bloom', x: e.x, y: e.y - 8, t: 0, d: 1 }); this.fx.push({ k: 'num', x: e.x, y: e.y - 34, t: 0, d: 2, s: e.name + '!', crit: true }); this.shake = 4; sound('loot'); sound('cast'); }
       else if (e.k === 'join') { this.fx.push({ ...e, t: 0, d: 0.6 }); }
@@ -360,13 +371,16 @@ export class View {
       const g = this.g, j = Math.sin(e.ph * 0.8) * 1.2; g.fillStyle = '#2a1c10'; g.beginPath(); g.ellipse(e.x, foot, 11, 5, 0, 0, 7); g.fill(); g.fillStyle = '#6b4a2b'; g.beginPath(); g.ellipse(e.x, foot - 3 + j * 0.4, 9, 5, 0, 0, 7); g.fill(); g.fillStyle = '#8a643d'; g.beginPath(); g.ellipse(e.x - 2, foot - 5 + j * 0.4, 5, 2.6, 0, 0, 7); g.fill();
       if (Math.random() < 0.15) this.burst(e.x, foot - 4, 1, '#8a643d'); if (e.hp < e.max) this.bar(e.x, foot - 16, e.E.r * 1.7, e.hp / e.max, '#d8504a'); return;
     }
-    const up = kind === 'drake' ? 20 + Math.sin(this.t * 3) * 3 : kind === 'wraith' ? 4 + Math.sin(this.t * 2.4 + w.n) * 2 : 0; // how high it floats
+    const up = kind === 'drake' ? 20 + Math.sin(this.t * 3) * 3 : kind === 'gargoyle' ? (e.busy ? 9 : 17) + Math.sin(this.t * 4 + w.n) * 2 : kind === 'wraith' ? 4 + Math.sin(this.t * 2.4 + w.n) * 2 : 0; // how high it floats
     if (kind === 'demon') this.glow(e.x, foot - 6, 34, '#ff6a1a', 0.35 + 0.1 * Math.sin(this.t * 5)); if (kind === 'lich') this.glow(e.x, foot - 6, 32, '#4dff9a', 0.28 + 0.08 * Math.sin(this.t * 3));
+    const mark = e.trait === 'shield' ? e.guard > 0 && 'shield' : e.trait === 'husk' ? !e.risen && 'husk' : e.trait; if (mark === 'ember') this.glow(e.x, foot - 10, 20 + Math.sin(this.t * 9 + w.n) * 2, '#ff7a1a', 0.5); if (mark === 'caller') this.glow(e.x, foot - 8, 26, '#b6ff8a', 0.35);
     if (e.lamp) this.glow(e.x, foot - 12, 24 + Math.sin(this.t * 6) * 2, '#ffc04a', 0.5);
     this.shadow(e.x, foot, e.E.r * (up > 10 ? 0.9 : 1));
     this.actor(n, e.dir, rest ? 'idle' : hitting, col, e.x + (e.dir === 1 ? (e.flip ? -push : push) : 0), foot - up + (e.dir === 0 ? push : e.dir === 2 ? -push : 0), { flip: e.flip, ...(kind === 'wraith' ? { a: 0.82 } : {}), tint: e.frozen > 0 ? 'ice' : e.stun > 0 ? 'shock' : e.flash > 0 ? 'hit' : e.slow > 0.1 ? 'slow' : null });
     if (e.lamp) { const g = this.g, l = img.lantern; g.save(); g.translate(e.x + (e.flip ? 9 : -9), foot - 22); g.rotate(Math.sin(this.t * 5 + w.n) * 0.22); g.drawImage(l, -6, 0, 12, 15); g.restore(); }
-    if (e.hp < e.max) this.bar(e.x, foot - up - headOf(n) - 5, e.E.boss ? 44 : e.E.r * 1.7, e.hp / e.max, '#d8504a');
+    const wide = e.E.boss ? 44 : e.E.r * 1.7, top = foot - up - headOf(n) - 5; if (mark === 'shield' && e.guard < e.shield) this.bar(e.x, top - 4, wide, e.guard / e.shield, '#8fb4e8');
+    if (e.hp < e.max) this.bar(e.x, top, wide, e.hp / e.max, '#d8504a');
+    if (mark) { const g = this.g, m = markOf(mark); g.imageSmoothingEnabled = false; if (mark === 'crystal') g.globalAlpha = 1 - (e.same || 0) * 0.5; g.drawImage(m, Math.round(e.x - 7), Math.round(top - (mark === 'shield' && e.guard < e.shield ? 20 : 16)), 14, 14); g.globalAlpha = 1; }
   }
   pose(f) { // [attacking?, frame]
     const n = D.JOBS[f.job].img, cd = D.JOBS[f.job].cd;
@@ -523,7 +537,7 @@ export class View {
     for (const f of this.fx) {
       f.t += dt; const u = Math.min(1, f.t / f.d);
       if (f.k === 'phoenix') this.rebirth(f);
-      else if (f.k === 'num') this.text(f.s, f.x, f.y - u * 14, f.crit ? 12 : 8, f.crit ? '#ffd36c' : '#fff', 1 - u * u);
+      else if (f.k === 'num') this.text(f.s, f.x, f.y - u * 14, f.crit ? 12 : 8, f.m < 0.7 ? '#9aa6c4' : f.m > 1.3 ? '#8dffb0' : f.crit ? '#ffd36c' : '#fff', 1 - u * u);
       else if (f.k === 'bit') { f.x += f.vx * dt; f.y += f.vy * dt; f.vy += 160 * dt; g.fillStyle = f.col; g.globalAlpha = 1 - u; g.fillRect(f.x, f.y, 2, 2); g.globalAlpha = 1; }
       else if (f.k === 'die') { const E = D.ENEMIES[f.type]; this.actor(dress(E.img, this.run.tier), f.dir, true, 7, f.x, f.y + E.r * 0.8, { flip: f.flip, a: 1 - u * u, rot: f.type === 'ram' ? 0 : -Math.min(1, u * 2.5) * 1.45, tint: u < 0.2 ? 'hit' : null }); if (f.gold >= 1) { g.globalAlpha = 1 - u; g.drawImage(img.gold, f.x - 4, f.y - 12 - u * 14, 8, 8); g.globalAlpha = 1; } }
       else if (f.k === 'slain') this.actor(D.JOBS[f.job].img, f.dir || 0, true, 0, f.x, f.y + 7, { flip: f.flip, rot: -Math.min(1, u * 4) * 1.5, a: 1 - u * u });

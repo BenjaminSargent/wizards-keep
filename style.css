@@ -212,3 +212,5 @@ kbd { font:700 12px/1 ui-monospace,Menlo,Consolas,monospace; padding:4px 6px; bo
 .rim.plain { background:radial-gradient(#241f38 60%,transparent 61%),#4a4266; }
 .fest .lit { text-align:center; line-height:1.15; } .fest .lit small { display:block; font-weight:400; } .count { text-align:center; margin:8px 0; }
 .reveal.shown h2,.reveal.shown .rar,.reveal.shown .after,.reveal.shown .find { animation:none; } .reveal.shown .mound { display:none; }
+
+.rule { display:grid; grid-template-columns:44px 1fr; gap:10px; align-items:center; text-align:left; margin:0 0 10px; padding:8px 12px; border-radius:14px; background:#2b2140; border:1px solid #6a4fa8; } .rule img { width:44px; height:44px; object-fit:contain; image-rendering:pixelated; } .rule b { font:800 16px/1.2 "Palatino","Book Antiqua",serif; display:block; } .rule small { display:block; line-height:1.35; margin-top:2px; } .rule i { font-style:normal; font-weight:700; color:var(--gold); } @media (max-height:660px) { .rule { padding:6px 10px; } .rule small:first-of-type { display:none; } } .era small.twist { display:block; color:#e3c8ff; font-weight:700; }

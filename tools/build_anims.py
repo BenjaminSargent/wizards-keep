@@ -25,7 +25,7 @@ IDS = {
     'bowman': '753505c3-e10b-43aa-960d-ce89a485748f', 'gatherer': '0daee511-c366-49b7-8995-0c3b232d9b65',
     'guard': 'd533cf36-3cee-4e4e-9150-34676da365d7', 'apprentice': 'cac6e8b8-9deb-4f32-898d-fa81e76574ae',
     'healer': '48405cba-84a6-4de9-8563-c16d36e379a6', 'bomber': '21a32c19-1bc6-417a-ac4d-8f04f291cede',
-    'shaman': '633a2f00-9321-4d93-9355-955e83c5eb1a', 'digger': '79695153-9cef-45a6-a96c-e39b58468c43', 'wraith': '710ea9ab-ddc1-4e73-907c-2fe89d8477ef', 'imp': '58c0cd8a-811c-4d27-9c01-286e329abe4b',
+    'shaman': '633a2f00-9321-4d93-9355-955e83c5eb1a', 'digger': '79695153-9cef-45a6-a96c-e39b58468c43', 'wraith': '710ea9ab-ddc1-4e73-907c-2fe89d8477ef', 'imp': '58c0cd8a-811c-4d27-9c01-286e329abe4b', 'gargoyle': 'fa55d62e-f910-432c-b9d8-9eb514632638',
     'king': '59c966b0-d91b-482a-b801-7167bb6ecbf7', 'lich': '87ce44c0-157e-45c9-8914-c81053e573d1', 'drake': '7f565cc8-fc76-4815-928b-3325cc34abd8', 'demon': 'ab48ac9b-69da-4e02-80c3-cb22f3126fcd',
     # The wizard on the tower, one look per tower: he casts, but never walks.
     'mage': '37e7b1c8-f200-4113-8261-02a61ba1e70c', 'mage2': 'c6641614-66e1-4603-a535-86b9c5e665c3', 'mage3': '076dfd5e-fc85-47cd-93bc-56c15124c6ee',
@@ -41,7 +41,7 @@ AGES = {
 for look, who in AGES.items():
     for n, i in who.items():
         IDS[n + '-' + look] = i
-RESTLESS = ('ram', 'shaman', 'digger', 'wraith', 'imp', 'king', 'lich', 'drake', 'demon')  # no idle: they never stand still
+RESTLESS = ('ram', 'shaman', 'digger', 'wraith', 'imp', 'gargoyle', 'king', 'lich', 'drake', 'demon')  # no idle: they never stand still
 MENU = {'orc_m': ('taunt', range(13)), 'troll_m': ('habit', range(13)), 'goblin_m': ('habit', [0, 1, 2, 3, 4, 5, 6, 7, 6, 4, 3, 2, 1]), 'wolf_m': ('habit', range(13))}
 # Which drawn frames to play, so the blow lands on column 5 (and views that turn around are skipped).
 LATE = [0, 1, 2, 3, 3, 4, 5, 7, 8]
@@ -60,6 +60,7 @@ ORDER.update({  # columns 2 and 3: staff raised. 5 on: thrust forward
     ('mage6', 'south'): [0, 1, 3, 4, 4, 5, 6, 7, 1], ('mage6', 'east'): [0, 1, 2, 2, 2, 4, 5, 6, 1], ('mage6', 'north'): [0, 1, 2, 3, 4, 5, 6, 7, 0],
 })
 ORDER.update({
+    ('gargoyle', 'south'): [0, 1, 1, 1, 1, 2, 4, 6, 8], ('gargoyle', 'east'): [0, 1, 2, 2, 2, 3, 5, 7, 8], ('gargoyle', 'north'): [0, 1, 1, 1, 1, 2, 4, 6, 8],
     ('shaman', 'south'): [0, 1, 2, 3, 3, 6, 7, 8, 0], ('shaman', 'east'): [0, 1, 2, 3, 4, 6, 7, 8, 0], ('shaman', 'north'): [0, 1, 2, 3, 3, 6, 7, 8, 0],
     ('wraith', 'east'): [0, 1, 2, 2, 2, 1, 1, 0, 0], ('wraith', 'north'): [0, 1, 2, 2, 2, 1, 1, 0, 0], ('imp', 'north'): [0, 1, 2, 1, 2, 2, 2, 1, 0],
     ('king', 'south'): [0, 1, 2, 3, 5, 6, 7, 8, 8], ('drake', 'south'): [0, 2, 3, 4, 5, 6, 6, 5, 0], ('drake', 'east'): [0, 1, 2, 3, 5, 7, 8, 6, 4], ('drake', 'north'): [0, 1, 2, 3, 4, 6, 6, 5, 0],

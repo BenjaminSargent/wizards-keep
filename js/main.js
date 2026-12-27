@@ -100,6 +100,7 @@ const pages = {
     const d = meta.d, t = d.tier, best = d.best[t] || 0, next = D.MILESTONES.find(m => m.t === t && !d.claimed.includes(m.id)), s = d.snap;
     return `<div class="hero"><canvas id="scene" aria-label="Your tower in the ${D.landName(t)}"></canvas><h1>Wizard's Keep</h1>${meta.past(5) ? giftBtn() : ''}</div>
     <button class="place" data-act="map"><span class="pic" style="background-image:url(assets/scene${t}.png)"></span><span><b>${D.landName(t)}</b><small>Year ${D.LANDS[t - 1].year} · ${best ? `Best wave ${best}` : 'Not defended yet'} · Gold ×${D.tierGold(t)}</small></span><em>Ages</em></button>
+    ${ruleCard(t)}
     ${s ? `<button class="btn gold big" data-act="resume">Continue siege · wave ${s.wave}</button><div style="height:8px"></div><button class="btn big" data-act="start">Start a new siege</button>` : `<button class="btn gold big" data-act="start">Defend the castle</button>`}
     ${meta.past(5) ? festBtn() : ''}${meta.past(D.DAILY_AFTER) ? dailyBtn() : ''}${meta.past(10) ? `<button class="btn big" style="margin-top:8px;font-size:15px" data-act="plan">Plan your defenses${d.plan.length ? ` · ${d.plan.length} piece${d.plan.length > 1 ? 's' : ''}` : ''}</button>` : ''}
     ${next ? `<div style="margin-top:14px"><small>Next reward at wave ${next.w}: ${reward(next)}</small><div class="meter"><i style="width:${Math.min(100, best / next.w * 100)}%"></i></div></div>` : ''}
@@ -158,7 +159,7 @@ function roomPage() {
 function agesPage() {
   const top = meta.maxTier(), t = meta.d.tier;
   return `<div class="ages">${D.LANDS.map((L, i) => { const n = i + 1, best = meta.d.best[n] || 0, far = n > top;
-    return `<div class="era ${n === t ? 'now' : ''} ${far ? 'far' : ''}"><button data-act="tier" data-v="${n}" style="background-image:url(assets/scene${n}.png)"><img src="${portrait(D.keepFor(n).img)}" alt=""><span><small class="yr">Year ${L.year}</small><b>${L.name}</b><small>${!far ? best ? `Best wave ${best}` : 'Not defended yet' : n > top + 1 ? 'Yet to come' : `Reach wave ${D.tierWave(top)} in the ${D.landName(top)}`}</small></span></button>${far ? '' : `<button class="again" data-act="watch" data-v="${n}" aria-label="Watch the ${L.name} begin">▶ Watch</button>`}</div>`; }).join('')}</div>
+    return `<div class="era ${n === t ? 'now' : ''} ${far ? 'far' : ''}"><button data-act="tier" data-v="${n}" style="background-image:url(assets/scene${n}.png)"><img src="${portrait(D.keepFor(n).img)}" alt=""><span><small class="yr">Year ${L.year}</small><b>${L.name}</b><small>${!far ? best ? `Best wave ${best}` : 'Not defended yet' : n > top + 1 ? 'Yet to come' : `Reach wave ${D.tierWave(top)} in the ${D.landName(top)}`}</small>${!far && D.RULES[i].w ? `<small class="twist">${D.RULES[i].name}</small>` : ''}</span></button>${far ? '' : `<button class="again" data-act="watch" data-v="${n}" aria-label="Watch the ${L.name} begin">▶ Watch</button>`}</div>`; }).join('')}</div>
     <div class="maphead"><button class="sq" data-act="map" aria-label="Back">‹</button><div><h2>The Ages</h2><p>One tower, a thousand years. Pick an age to defend it in.</p></div></div>`;
 }
 let passage = null;
@@ -320,6 +321,9 @@ function folkPanel() {
   }).join('') + (shut ? `<p style="margin:8px 0">Next job: <b>${shut.name}</b>. ${lockName(shut.lock)}.</p>` : '') + (run.lost ? `<button class="btn" style="width:100%" data-act="recruit" ${run.mana < c ? 'disabled' : ''}>Replace a fallen villager (${run.lost} lost) ${cur('supply', fmt(c))}</button>` : '') + '<button class="btn" style="width:100%;margin-top:8px" data-act="folkHelp">How your people work</button>';
 }
 const allIn = () => Object.values(run.inside).every(Boolean);
+// What makes this age different, and what to bring for it.
+const ruleCard = t => { const R = D.RULES[t - 1]; return !R.w ? '' : `<div class="rule"><img src="${face(dress(D.ENEMIES[R.img].img, t))}" alt=""><span><b>${R.name}</b><small>${R.say}</small><small><i>Bring:</i> ${R.answer}</small></span></div>`; };
+function warn() { const R = D.RULES[run.tier - 1], h = meta.d.hints; if (!R.w || h['rule-' + run.tier]) return; h['rule-' + run.tier] = 1; toast(`<img src="${face(dress(D.ENEMIES[R.img].img, run.tier))}"><span><b>${D.landName(run.tier)}: ${R.name}</b><br>${R.say} It starts at wave ${R.w}.<br><b>Bring:</b> ${R.answer}</span>`, true); }
 // The first time a new kind of enemy turns up, say who it is and what it does.
 function meet() {
   for (const k of new Set([...run.pending, ...run.enemies].map(p => p.type))) { const E = D.ENEMIES[k], h = meta.d.hints; if (!E.tell || h['met-' + k]) continue; h['met-' + k] = 1; toast(`<img src="${face(dress(E.img, run.tier))}"><span><b>New enemy: ${E.name}</b><br>It ${E.short}.</span>`, true); }
@@ -363,7 +367,7 @@ function beginDaily(snap) {
 function begin(snap, daily) {
   if (!snap && !daily) { meta.d.kills += meta.d.snap?.kills || 0; if (meta.d.snap) meta.d.last = meta.d.snap.plan; meta.d.snap = null; meta.d.runs++; if (meta.d.fast) { meta.d.speed = meta.d.fast; meta.d.fast = 0; } } // back to the grinding speed
   run = new Run(meta.config(snap, daily)); run.daily = daily ? meta.d.day.on : null; counted = sums(run); waiting = new Set(Object.keys(D.DEEDS).filter(id => meta.deedReady(id))); banked = { ...run.earn }; flamed = run.earn.flames; flamesWon = 0; paused = erasing = false; view.fx = []; view.fallT = 0; waveFrom = { gold: run.earn.gold, kills: run.kills }; run.eased = !!snap && !!meta.d.fast; view.sel = -1; view.placing = view.aiming = null; tab = 'build'; view.showGrid = true; view.user = { z: 1, x: 0, y: 0 };
-  $('#battle').classList.remove('planning'); $('#home').hidden = true; $('#battle').hidden = false; $('#banner').classList.remove('show'); closeModal(); layout(); easeOff(meta.d.best[run.tier] || 0); hud(); save();
+  $('#battle').classList.remove('planning'); $('#home').hidden = true; $('#battle').hidden = false; $('#banner').classList.remove('show'); closeModal(); layout(); easeOff(meta.d.best[run.tier] || 0); hud(); warn(); save();
   navigator.wakeLock?.request('screen').catch(() => {});
 }
 // Move earnings into the purse, then record where we are. Both go in one save, so nothing is lost or paid twice.
