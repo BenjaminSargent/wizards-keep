@@ -453,7 +453,7 @@ export class Run {
     this.emit({ k: 'wave', w: this.wave });
   }
   queueWave() {
-    const w = this.wave, n = Math.ceil(D.waveCount(w) * D.soft(w, this.tier) * (this.twist.count || 1)), bursts = D.BURSTS;
+    const w = this.wave, n = Math.ceil(D.waveCount(w) * D.soft(w, this.tier) * D.crowd(w, this.tier) * (this.twist.count || 1)), bursts = D.BURSTS;
     this.pending = [];
     for (let i = 0; i < n; i++) {
       const r = Math.random();
@@ -463,7 +463,7 @@ export class Run {
       else if (w >= 9 && r < 0.6) type = 'archer';
       else if (w >= 12 && r > 0.93) type = 'troll';
       if (type !== 'troll') { let s = Math.random(); for (const k of D.NEWCOMERS) { const N = D.ENEMIES[k]; if (this.tier < N.t || w < N.w) continue; if ((s -= D.shareOf(N, this.tier)) < 0) { type = k; break; } } }
-      this.pending.push({ type, at: (i % bursts) * D.BURST_GAP + Math.random() * 3 });
+      this.pending.push({ type, at: ((i % bursts) * D.BURST_GAP + Math.random() * 3) / (D.crowd(w, this.tier) > 1 ? 6 : D.brisk(w, this.tier) ** 2) });
     }
     if (w % 5 === 0 && w >= 5 && w % 10) this.pending.push({ type: 'troll', at: 2 });
     if (w >= 14 && w % 3 === 2) for (let i = 0; i < 1 + Math.floor(w / 40); i++) this.pending.push({ type: 'ram', at: 5 + i * 2 });
@@ -780,7 +780,7 @@ export class Run {
       }
     }
     if (!foe) {
-      const dx = tx - e.x, dy = ty - e.y, d = Math.hypot(dx, dy) || 1, m = Math.min(d, E.spd * (this.twist.spd || 1) * (1 - Math.min(0.75, e.slow)) * dt);
+      const dx = tx - e.x, dy = ty - e.y, d = Math.hypot(dx, dy) || 1, m = Math.min(d, E.spd * D.brisk(e.wave, this.tier) * (this.twist.spd || 1) * (1 - Math.min(0.75, e.slow)) * dt);
       e.x += dx / d * m; e.y += dy / d * m; e.ph += m; if (d > 2) turn(e, dx, dy);
       e.busy = false; return;
     }

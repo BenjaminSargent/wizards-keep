@@ -115,7 +115,7 @@ body{position:fixed;inset:0;width:100%}
 #coach .tip { position:absolute; width:max-content; max-width:min(310px,calc(100% - 16px)); background:#f6eedb; color:#2a2233; border-radius:10px; padding:10px 10px 10px 14px; font-size:14.5px; line-height:1.3; display:flex; align-items:center; gap:10px; box-shadow:0 5px 20px #000c; }
 #coach .tip::before { content:""; position:absolute; left:var(--ax); top:-7px; width:14px; height:14px; margin-left:-7px; background:#f6eedb; transform:rotate(45deg); } #coach .tip.up::before { top:auto; bottom:-7px; } #coach .tip.bare::before { display:none; }
 #coach button { pointer-events:auto; position:relative; flex:none; padding:9px 11px; border-radius:8px; background:#5d4590; color:#fff; font-size:12.5px; }
-#coach .hand { position:absolute; width:30px; height:30px; margin:-15px; border-radius:50%; background:#f2c14ecc; border:3px solid #fff; box-shadow:0 0 14px var(--gold); animation:draw 1.9s ease-in-out infinite; } @keyframes draw { 0%{transform:none;opacity:0} 15%{opacity:1} 80%{transform:translateX(var(--dx));opacity:1} 100%{transform:translateX(var(--dx));opacity:0} }
+#coach .hand { position:absolute; width:30px; height:30px; margin:-15px; border-radius:50%; background:#f2c14ecc; border:3px solid #fff; box-shadow:0 0 14px var(--gold); animation:draw 1.9s ease-in-out infinite; } @keyframes draw { 0%{transform:none;opacity:0} 15%{opacity:1} 47%{transform:translate(var(--mx),var(--my))} 80%{transform:translate(var(--dx),var(--dy,0));opacity:1} 100%{transform:translate(var(--dx),var(--dy,0));opacity:0} }
 .new { position:absolute; top:-7px; right:-4px; padding:1px 6px; border-radius:8px; background:var(--red); color:#fff; font:800 10.5px/15px "Avenir Next",system-ui,sans-serif; } .item .new { position:static; margin-left:7px; }
 #tabs .dot::after { top:5px; right:calc(50% - 30px); } #nav .shut { opacity:.45; } #nav .shut img { filter:grayscale(1); }
 .toast.slow { animation-duration:5.6s; } .toast small { color:var(--dim); font-weight:600; }
@@ -223,3 +223,8 @@ kbd { font:700 12px/1 ui-monospace,Menlo,Consolas,monospace; padding:4px 6px; bo
 .shutrow { background:var(--card); border:1px dashed #6a6190; padding-block:6px; } .shutrow img { opacity:.45; filter:grayscale(1); } .shutrow b { font-size:14.5px; color:#cfc8e2; } .shutrow .pad { width:18px; height:18px; margin:0; }
 .shutgift { border-style:dashed; } .shutseg { border-style:dashed !important; } .shutchip { border-style:dashed; color:#c9bfe6; }
 #nav .shut { opacity:1; color:#8f87a5; } #nav .shut img { opacity:.3; } #nav .till { position:absolute; top:13px; left:50%; transform:translateX(-50%); padding:1px 6px; border-radius:8px; background:#3b3358; color:#e6dfff; font:700 10.5px/15px "Avenir Next",system-ui,sans-serif; white-space:nowrap; } .pc #nav .shut { font-size:14px; } .pc #nav .till { left:auto; right:4px; padding:1px 5px; top:50%; transform:translateY(-50%); }
+
+/* the starter plan, on the Siege page and after a siege */
+.starter { margin:12px 0 4px; } .starter .btn { grid-column:1/-1; font-size:15px; } .starter .tell { grid-column:1/-1; margin:0 auto; padding:2px 10px; }
+.note { background:#2b2140; border:1px solid #6a4fa8; border-radius:12px; padding:12px; display:grid; gap:7px; } .note b { color:#fff; font-size:17px; } .note small { line-height:1.35; } .note i { font-style:normal; color:var(--gold); }
+.box details summary { cursor:pointer; color:var(--dim); font-size:14px; padding:9px 0; } .box details[open] { display:grid; gap:10px; }

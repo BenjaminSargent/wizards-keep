@@ -19,8 +19,12 @@ Plain JavaScript on a canvas: no build step, no libraries.
 | `js/meta.js` | What lasts between sieges |
 | `js/render.js` | Drawing, camera, walls (drawn in code so they join up) |
 | `js/main.js` | Screens, touch controls, saving, game loop |
+| `js/starter.js` | The starter plan for a new player's first five sieges |
 | `js/coach.js` | Hints for new players: what to point at, when, and when they are done |
 | `tools/balance.mjs` | A bot that plays the game, for balance |
+
+## The starter plan
+`js/starter.js` holds what a new player is told to do in, and after, the first five sieges. `advice(run)` picks the next move between waves; the hints, the Siege page, the Keep and the recap all read it. Each of the five sieges tops the purse up so the upgrades it names can be bought. `node tools/starter.mjs [players] [care] [cast]` plays it: run it after any change to the first ten waves. Hints marked `keep` come back after "Got it", because the game stands still without them.
 
 ## Tier 1 is the tutorial
 A new player starts with walls, Damage and Castle Health. `MILESTONES` hands out nearly one more thing per wave (`why` is the line that explains it), screens and extras open with `meta.past(wave)`, the first waves are softer (`soft`), and Tier 2 opens at wave 40 (`tierWave`). Saves from before 1.31 are marked `vet`: nothing is locked for them and hints are off (Settings turns them on).

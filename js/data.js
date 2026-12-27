@@ -1,7 +1,7 @@
 // All tunable game numbers live here. No drawing, no saving.
 export const SAVE_EVERY = 3; // seconds between saves during a siege
-export const VERSION = '1.65'; // shown in the game; tools/publish.sh raises it
-export const RELEASE = 65; // counts every update ever: cloud saves and file addresses compare this one
+export const VERSION = '1.66'; // shown in the game; tools/publish.sh raises it
+export const RELEASE = 66; // counts every update ever: cloud saves and file addresses compare this one
 
 // The world is a set of rings around the wizard's tower at (0, 0). Each ring is cut into slots about CS wide.
 // Slot 0 of a ring points north and they run clockwise. Cell 0 is the castle itself; buildable rings start at 2.
@@ -314,6 +314,8 @@ export const waveCount = w => Math.min(40, Math.floor(6 + w * 0.45));
 export const waveHp = w => 4.5 * (1 + 0.22 * w) * Math.pow(1.055, w);
 export const waveDmg = w => 1.6 * (1 + 0.15 * w) * Math.pow(1.045, w);
 // Tier 1 starts softly, since a newcomer has only walls and two upgrades: 1 from wave 10 on.
+// The first waves of the first age: they come on quickly, so nobody waits around, and wave RUSH is a crowd that hurts a tower with no wall in front of it.
+export const RUSH = 3, brisk = (w, tier) => tier === 1 && w < 5 ? 1.5 : 1, crowd = (w, tier) => tier === 1 && w === RUSH ? 1.2 : 1;
 export const soft = (w, tier) => tier > 1 || w >= 10 ? 1 : 0.5 + 0.05 * w;
 export const waveMana = w => 1.3 + 0.04 * w;
 export const START_SUPPLIES = 45;
@@ -359,7 +361,7 @@ export const tierWave = t => t === 1 ? 40 : 60; // reach this wave to open the n
 export const MILESTONES = (() => {
   const m = [
     // Tier 1 teaches the game: a siege starts with walls, Damage and Castle Health, and nearly every wave adds one more thing. `why` says what it is for.
-    { t: 1, w: 2, unlock: 'up-speed', name: 'Quick Casting upgrade', why: 'Fire more often. Look under Wizard.' },
+    { t: 1, w: 3, unlock: 'up-speed', name: 'Quick Casting upgrade', why: 'Fire more often. Look under Wizard.' },
     { t: 1, w: 4, unlock: 'ballista', name: 'Flame Tower', why: 'A tower that throws fire. Look under Build.' },
     { t: 1, w: 6, unlock: 'up-folk', name: 'Command your people', why: 'Give them jobs under People, or train more.' },
     { t: 1, w: 9, unlock: 'up-mason', name: 'Masonry and Mending Stone upgrades', why: 'Stronger walls, and a tower that mends itself. Look under Walls.' },
@@ -369,7 +371,7 @@ export const MILESTONES = (() => {
     { t: 1, w: 19, unlock: 'up-drill', name: 'Far Sight and Combat Training upgrades', why: 'Shoot farther, and train your fighters.' },
     { t: 1, w: 21, unlock: 'up-gold', name: 'Tribute upgrade', why: 'Take more gold home from every siege. Look under Stores.' },
     { t: 1, w: 23, unlock: 'up-armor', name: 'Armor upgrade', why: 'Blocks part of every blow. Look under Walls.' },
-    { t: 1, w: 3, unlock: 'sp-fireball', name: 'Fireball special', runes: 2, why: 'Tap its button in battle, then a target.' },
+    { t: 1, w: 2, unlock: 'sp-fireball', name: 'Fireball special', runes: 2, why: 'Tap its button in battle, then a target.' },
     { t: 1, w: 18, unlock: 'sp-nova', name: 'Frost Nova special', runes: 2, why: 'Freezes everyone near your tower.' },
     { t: 1, w: 28, unlock: 'sp-ward', name: 'Guardian Ward special', runes: 3, why: 'Shields your walls and people.' },
     { t: 1, w: 36, unlock: 'sp-meteor', name: 'Meteor Storm special', runes: 3 },
