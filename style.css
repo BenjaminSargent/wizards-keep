@@ -210,3 +210,4 @@ kbd { font:700 12px/1 ui-monospace,Menlo,Consolas,monospace; padding:4px 6px; bo
 .pc .altar,.pc .ages,.pc .maphead { margin-left:0; margin-right:0; }
 .pc #horn .btn small { display:block; font-size:13px; opacity:.8; }
 .rim.plain { background:radial-gradient(#241f38 60%,transparent 61%),#4a4266; }
+.fest .lit { text-align:center; line-height:1.15; } .fest .lit small { display:block; font-weight:400; } .count { text-align:center; margin:8px 0; }
