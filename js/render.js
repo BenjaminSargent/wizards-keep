@@ -3,6 +3,7 @@ import * as D from './data.js';
 import { landFor, GS } from './land.js';
 import { aura, drawTower, flicker, wind } from './alive.js';
 import { ANIMS } from './anims.js';
+import { critTone, gem, look, orbit, robed, sky, tone } from './looks.js';
 
 const names = [...D.KEEPS.map(k => k.img), 'crystal', 'crystal2', 'lantern', 'ember', 'pine', 'rock', 'deadtree', 'burnt', 'wreck', 'spears', 'bones', 'vent', 'corrupt', 'rise', 'rise2', 'fireball', 'wizard', 'colossus2', 'dragon', 'dragon2', ...Object.values(D.BUILD).map(f => f.img).filter(Boolean), ...Object.values(D.EVOLVE).map(f => f.img),
   'meteor', 'cloud', 'gold', 'gem', 'rune', 'supply'];
@@ -23,8 +24,6 @@ function moonArt() {
   }
   return moonPic = c;
 }
-// The festival's lanterns: four of them, drifting slowly around the tower.
-export const lanternAt = (i, t) => { const a = t * 0.16 + i * Math.PI / 2; return { x: Math.cos(a) * 52, y: -6 + Math.sin(a) * 15 - (i % 2) * 24 + Math.sin(t * 1.3 + i * 2) * 3, back: Math.sin(a) < 0, f: 0.08 * Math.sin(t * 7 + i * 3) }; };
 // Coloured copies for frozen, hit, stunned and slowed. Made once each: Safari has no canvas filters.
 // What an enemy wears in this age (D.LOOKS): the name of its sheet, drawn once with the age's colours if it has any.
 const worn = {};
@@ -38,12 +37,13 @@ export function dress(n, tier) {
   g.putImageData(px, 0, 0); sheets[key] = c; ANIMS[key] = ANIMS[from]; STRIDE[key] = STRIDE[n]; SCALE[key] = SCALE[n] || 1; PACE[key] = PACE[n]; return worn[key] = key;
 }
 const BOSSES = new Set(Object.values(D.ENEMIES).filter(E => E.boss).map(E => E.img)); // each has its own ages already
-function redye(r, g, b, dye) {
+export function redye(r, g, b, dye) {
   const hi = Math.max(r, g, b) / 255, lo = Math.min(r, g, b) / 255, l = (hi + lo) / 2, c = hi - lo, s = c ? c / (1 - Math.abs(2 * l - 1)) : 0, R = r / 255, G = g / 255, B = b / 255; if (hi < 0.09) return r << 16 | g << 8 | b; // outlines stay black
   const h = !c ? 0 : 60 * (hi === R ? ((G - B) / c + 6) % 6 : hi === G ? (B - R) / c + 2 : (R - G) / c + 4), m = dye.find(([a, z, s0, s1]) => h >= a && h <= z && s >= s0 && s <= s1); if (!m) return r << 16 | g << 8 | b;
   const S = Math.min(1, Math.max(m[7] || 0, s * m[5])), L = Math.min(0.96, l * m[6]), a = S * Math.min(L, 1 - L), f = n => { const k = (n + m[4] / 30) % 12; return Math.round(255 * (L - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))); };
   return f(0) << 16 | f(8) << 8 | f(4);
 }
+export function copyScale(from, to) { ANIMS[to] = ANIMS[from]; SCALE[to] = SCALE[from]; PACE[to] = PACE[from]; }
 const TINTS = { ice: '#a6e2ff90', hit: '#ffffff90', shock: '#ffe66a80', slow: '#7fb4e048', rim: '#fff0d8' }, tinted = {};
 function sheet(n, tint) {
   if (!tint) return sheets[n];
@@ -134,11 +134,11 @@ const GLOW = { fireball: '#ff8a2b', nova: '#8fdcff', ward: '#ffe08a', meteor: '#
 // The tower with its crystal and the wizard in place, as a picture for the menus.
 const portraits = {};
 export function portrait(name) {
-  if (portraits[name]) return portraits[name]; const K = D.KEEPS.find(k => k.img === name), im = img[name], gem = img[K?.crystal], m = sheets[K?.who]; if (!K || !im?.width || !gem?.width || !m?.width) return `assets/${name}.png`;
+  const key = `${name}|${look.crystal}|${look.robe}`; if (portraits[key]) return portraits[key]; const K = D.KEEPS.find(k => k.img === name), im = img[name], stone = gem(K?.crystal, 9), m = sheets[robed(K?.who)]; if (!K || !im?.width || !stone?.width || !m?.width) return `assets/${name}.png`;
   const c = document.createElement('canvas'), g = c.getContext('2d'), up = 2, A = ANIMS[K.who], k = SCALE[K.who] / K.size; c.width = im.width * up; c.height = (im.height + 6) * up; g.imageSmoothingEnabled = false; g.scale(up, up); g.translate(im.width / 2, 6);
-  g.drawImage(im, -im.width / 2, 0); g.drawImage(gem, -Math.floor(gem.width / 2) , K.gem - gem.height / 2);
+  g.drawImage(im, -im.width / 2, 0); g.drawImage(stone, -Math.floor(stone.width / 2) , K.gem - stone.height / 2);
   g.drawImage(m, 0, 3 * A.h, A.w, A.h, -A.w * k / 2, K.floor + 3 + 3 / K.size + (FEET - A.h) * k, A.w * k, A.h * k);
-  return portraits[name] = c.toDataURL();
+  return portraits[key] = c.toDataURL();
 }
 
 const faces = {};
@@ -167,16 +167,16 @@ export class View {
   // The wizard himself, on the battlements: he turns to his target, a quick flick for a bolt, a grand sweep for a special.
   conjure(e, d) {
     const m = this.mage; if (d < 0.5 && m.t < m.d) return; // never cut a spell short for a bolt
-    m.t = 0; m.d = d; m.col = d < 0.5 ? '#6cc4f5' : GLOW[e.id];
+    m.t = 0; m.d = d; m.col = d < 0.5 ? tone(this.t) : GLOW[e.id];
     if (e.x === undefined) { m.dir = 0; return; } const y = e.y - this.keep?.mage; m.flip = e.x < 0; m.dir = Math.abs(e.x) > Math.abs(y) * 0.8 ? 1 : y < 0 ? 2 : 0;
   }
   wizard(dt) {
     const g = this.g, m = this.mage, K = this.keep, y = K.mage, busy = m.t < m.d; if (busy) m.t += dt;
     if (this.aiming) { m.dir = 0; m.col = GLOW[this.aiming]; }
-    const big = m.d > 0.5, u = Math.min(1, m.t / m.d), flick = 2 + Math.floor(this.t * 10) % 2, col = this.aiming ? flick : !busy ? 0 : !big ? 2 + Math.floor(u * 3.9) : u < 0.12 ? 1 : u < 0.75 ? flick : 5, rest = !busy && !this.aiming, n = K.who, power = D.KEEPS.indexOf(K);
+    const big = m.d > 0.5, u = Math.min(1, m.t / m.d), flick = 2 + Math.floor(this.t * 10) % 2, col = this.aiming ? flick : !busy ? 0 : !big ? 2 + Math.floor(u * 3.9) : u < 0.12 ? 1 : u < 0.75 ? flick : 5, rest = !busy && !this.aiming, n = robed(K.who), power = D.KEEPS.indexOf(K);
     const lit = this.aiming ? 0.8 : busy ? Math.sin(u * Math.PI) * (big ? 0.9 : 0.5) : 0, sx = m.dir === 1 ? (m.flip ? -7 : 7) : -7;
     { // the circle under him wakes when he casts
-      const rx = 19 * K.size, ry = 6.5 * K.size, a = 0.12 + 0.06 * Math.sin(this.t * 2) + lit * 0.7; g.save(); g.translate(0, K.circle); g.scale(1, ry / rx); g.fillStyle = g.strokeStyle = lit ? m.col : '#6cc4f5';
+      const rx = 19 * K.size, ry = 6.5 * K.size, a = 0.12 + 0.06 * Math.sin(this.t * 2) + lit * 0.7; g.save(); g.translate(0, K.circle); g.scale(1, ry / rx); g.fillStyle = g.strokeStyle = lit ? m.col : tone(this.t);
       g.globalAlpha = a * 0.55; g.beginPath(); g.arc(0, 0, rx, 0, 7); g.fill(); g.globalAlpha = a; g.lineWidth = 2; g.stroke(); if (lit) { g.globalAlpha = lit * 0.5; g.beginPath(); g.arc(0, 0, rx * (1 + (this.t * 2) % 1 * 0.35), 0, 7); g.stroke(); } g.restore(); g.globalAlpha = 1;
     }
     if (lit) { this.glow(sx * 0.6, y - 14, big || this.aiming ? 17 : 10, m.col, lit); if (big || this.aiming) { this.beam(this.tip.x, this.tip.y, m.col, 2.5, lit * 0.6, { x: sx, y: y - 17 }); this.beam(this.tip.x, this.tip.y, '#fff', 0.8, lit, { x: sx, y: y - 17 }); } }
@@ -340,15 +340,15 @@ export class View {
     this.run = run; for (const f of run.folk) items.push([f.y + 6, () => this.person(f)]);
     const K = D.keepFor(run.tier); this.tip = K.tip;
     this.keep = K; const pop = K.size;
-    if (this.lanterns && !(this.fallT > 0)) for (let i = 0; i < 4; i++) { const p = lanternAt(i, this.t); items.push([p.back ? 30 : 34, () => { this.glow(p.x, p.y, 15, '#ffc04a', 0.4 + p.f); g.drawImage(img.lantern, p.x - 7, p.y - 9, 14, 17.5); }]); }
+    if (look.round && !(this.fallT > 0)) items.push([30, () => orbit(g, this.t, true)], [34, () => orbit(g, this.t, false)]);
     if (this.fallT > 0) items.push([32, () => this.collapse(K, dt)]); else
     items.push([32, () => { this.shadow(0, 34, 40); g.save(); g.translate(0, 42); drawTower(g, img[K.img], this.t, pop, D.KEEPS.indexOf(K) > 3); g.restore();
-      const c = img[K.crystal], cy = K.tip.y + Math.sin(this.t * 1.7) * 1.3; this.glow(0, cy, 13, '#6cc4f5', 0.3 + 0.1 * Math.sin(this.t * 1.7)); g.drawImage(c, -c.width * pop / 2, cy - c.height * pop / 2, c.width * pop, c.height * pop); }]);
+      const c = gem(K.crystal, this.t), cy = K.tip.y + Math.sin(this.t * 1.7) * 1.3; this.glow(0, cy, 13, tone(this.t), 0.3 + 0.1 * Math.sin(this.t * 1.7)); g.drawImage(c, -c.width * pop / 2, cy - c.height * pop / 2, c.width * pop, c.height * pop); }]);
     const edge = L + 14; for (const o of land.stands) if (Math.hypot(o.x, o.y) > edge) items.push([o.y, () => { this.stand(o, land); }]);
     this.moon(run, dt); this.cloud(dt); items.sort((a, b) => a[0] - b[0]); for (const i of items) i[1]();
 
     if (run.planner) run.plan.forEach((p, i) => { const q = D.cellPos(p.c); this.text(i + 1, q.x, q.y + 6, 10, '#ffe9a8'); }); // building order
-    if (land.embers) this.embers(land); else this.leaves(land); this.crystal(run);
+    if (land.embers) this.embers(land); else if (!look.sky) this.leaves(land); if (look.sky) { const W = this.w / this.s, H = this.h / this.s; sky(g, this.t, this.user.x - W / 2, this.user.y - 12 - H / 2, W, H, 2.5 / this.s); } this.crystal(run);
     for (const p of run.shots) this.shot(p);
     if (run.calm && !run.planner) for (const f of D.fronts(run.wave)) { // where the next wave comes from
       const d = L + 6 + Math.sin(this.t * 5) * 4, fresh = f.w === run.wave && run.wave > 1; g.save(); g.translate(f.x * d, f.y * d); g.rotate(Math.atan2(-f.y, -f.x));
@@ -454,7 +454,7 @@ export class View {
   }
   shot(p) {
     const g = this.g; g.save();
-    if (p.k === 'bolt') { g.translate(p.x, p.y); g.rotate(p.a || -1.5); g.fillStyle = p.crit ? '#ffd36c' : '#6cc4f5'; g.fillRect(-9, -1.5, 9, 3); g.fillStyle = '#fff'; g.fillRect(-2, -2, 5, 4); }
+    if (p.k === 'bolt') { g.translate(p.x, p.y); g.rotate(p.a || -1.5); g.fillStyle = p.crit ? critTone() : tone(this.t); g.fillRect(-9, -1.5, 9, 3); g.fillStyle = '#fff'; g.fillRect(-2, -2, 5, 4); }
     else if (p.k === 'bow') { g.translate(p.x, p.y); g.rotate(p.a || 0); if (p.by === 'apprentice') { g.fillStyle = '#b57bff'; g.fillRect(-6, -1, 8, 2); g.fillStyle = '#fff'; g.fillRect(0, -1, 3, 2); } else { g.fillStyle = '#e8dcc0'; g.fillRect(-5, -0.5, 9, 1); } }
     else if (p.k === 'arrow' && (p.flame || p.hex)) { const r = p.flame ? 13 : 7; this.glow(p.x, p.y, r * 1.8, p.flame ? '#ff7a1f' : '#4dff9a', 0.9); this.glow(p.x, p.y, r * 0.7, p.flame ? '#fff0b0' : '#eafff0', 1); if (p.flame && Math.random() < 0.6) this.burst(p.x, p.y, 1, '#ff9a3c'); }
     else if (p.k === 'arrow') { g.translate(p.x, p.y); g.rotate(p.a || 0); g.fillStyle = '#c03a2b'; g.fillRect(-5, -0.5, 9, 1.4); }
@@ -512,13 +512,13 @@ export class View {
     const jx = t < 2.2 ? Math.sin(t * 80) * (t < 0.8 ? 1.4 * t : 1) : 0, q = c1((t - 0.8) / 1.15) ** 2, tower = () => { g.save(); g.translate(jx, 42); drawTower(g, im, this.t, pop, D.KEEPS.indexOf(K) > 3); g.restore(); };
     this.shadow(0, 34, 40);
     if (past(0.45)) { this.burst(0, K.mage, 26, '#c79bff'); this.fx.push({ k: 'bloom', x: 0, y: K.mage - 8, t: 0, d: 0.6 }); sound('cast'); }
-    if (past(0.8)) { for (const c of ['#e8faff', '#6cc4f5', '#fff']) this.burst(p.x, p.y, 18, c); this.fx.push({ k: 'spark', x: p.x, y: p.y, col: '#6cc4f5', t: 0, d: 0.8 }); this.shake = 8; sound('zap'); sound('boom'); }
+    if (past(0.8)) { for (const c of ['#e8faff', tone(t), '#fff']) this.burst(p.x, p.y, 18, c); this.fx.push({ k: 'spark', x: p.x, y: p.y, col: tone(t), t: 0, d: 0.8 }); this.shake = 8; sound('zap'); sound('boom'); }
     if (t > 0.8 && t < 2.1) { this.shake = Math.max(this.shake, 4); if (Math.random() < dt * 26) this.burst((Math.random() - 0.5) * 50, 40 - Math.random() * 30 * (1 - q), 5, ['#8d93a6', '#4d566e', '#b9a98a'][Math.floor(Math.random() * 3)]); }
     if (past(1.9)) { this.shake = 9; sound('crumble'); sound('boom'); }
     if (q < 1) {
       g.save(); g.beginPath(); g.rect(-90, cut + H * 0.42 * q, 180, 42 - cut - H * 0.42 * q + 6); g.clip(); g.translate(0, H * 0.5 * q); tower(); g.restore(); // the lower half sinks
       g.save(); g.globalAlpha = 1 - q ** 3; g.beginPath(); g.rect(-160, -400, 320, 446); g.clip(); g.translate(q * 20, cut + q * H * 0.56); g.rotate(q * 0.75); g.translate(0, -cut); g.beginPath(); g.rect(-90, -400, 180, cut + 400); g.clip(); tower(); g.restore(); // the top breaks away
-      if (t < 0.8) { const c = img[K.crystal]; this.glow(0, p.y, 13 + t * 40, '#6cc4f5', 0.4 + t * 0.6); g.drawImage(c, -c.width * pop / 2 + jx, p.y - c.height * pop / 2, c.width * pop, c.height * pop); }
+      if (t < 0.8) { const c = gem(K.crystal, this.t); this.glow(0, p.y, 13 + t * 40, tone(this.t), 0.4 + t * 0.6); g.drawImage(c, -c.width * pop / 2 + jx, p.y - c.height * pop / 2, c.width * pop, c.height * pop); }
     }
     const r = c1((t - 1.5) / 0.5); if (r > 0) for (let row = 0; row < 4; row++) for (let i = 0, n = 9 - row * 2; i < n; i++) { // the rubble, heaped highest in the middle
       const h = (i * 5.7 + row * 3.1) % 1, w = 9 + h * 5, x = (i - (n - 1) / 2) * 9.5 + (h - 0.5) * 5, y = 45 - (row * 7.5 + h * 3) * r, tall = (7 + h * 3) * r;

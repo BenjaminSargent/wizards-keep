@@ -12,9 +12,9 @@ const host = t => { const boss = D.ENEMIES[D.bossOf(t)].img, fresh = D.NEWCOMERS
 
 export class Passage {
   // box: the element it plays in. t: the age that begins. done: called when the player taps on.
-  constructor(box, t, { sound, lanterns, verb = 'Tap', done }) {
+  constructor(box, t, { sound, verb = 'Tap', done }) {
     this.verb = verb;
-    this.t = 0; this.to = t; this.from = Math.max(1, t - 1); this.sound = sound; this.done = done; this.calm = matchMedia('(prefers-reduced-motion: reduce)').matches; this.scene = new Scene(); this.scene.lanterns = lanterns; this.host = host(t); this.box = box; this.day = 0; this.lit = {};
+    this.t = 0; this.to = t; this.from = Math.max(1, t - 1); this.sound = sound; this.done = done; this.calm = matchMedia('(prefers-reduced-motion: reduce)').matches; this.scene = new Scene(); this.host = host(t); this.box = box; this.day = 0; this.lit = {};
     box.innerHTML = `<div class="film"><canvas></canvas><div class="year"></div><div class="age"><small></small><h2>${D.landName(t)}</h2></div></div><div class="tale"><p></p><span></span></div>`; box.hidden = false;
     this.cv = box.querySelector('canvas'); this.year = box.querySelector('.year'); this.title = box.querySelector('.age'); this.tale = box.querySelector('.tale p'); this.hint = box.querySelector('.tale span'); this.title.firstChild.textContent = 'Year ' + D.LANDS[t - 1].year;
     pic(this.from); pic(t);

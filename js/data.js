@@ -1,7 +1,7 @@
 // All tunable game numbers live here. No drawing, no saving.
 export const SAVE_EVERY = 3; // seconds between saves during a siege
-export const VERSION = '1.67'; // shown in the game; tools/publish.sh raises it
-export const RELEASE = 67; // counts every update ever: cloud saves and file addresses compare this one
+export const VERSION = '1.68'; // shown in the game; tools/publish.sh raises it
+export const RELEASE = 68; // counts every update ever: cloud saves and file addresses compare this one
 
 // The world is a set of rings around the wizard's tower at (0, 0). Each ring is cut into slots about CS wide.
 // Slot 0 of a ring points north and they run clockwise. Cell 0 is the castle itself; buildable rings start at 2.
@@ -439,6 +439,14 @@ export const lockShort = l => { const m = MILESTONES.find(m => m.unlock === l ||
 // --- goals ----------------------------------------------------------------------------
 // Achievements: each has several steps; a step pays once, when you collect it.
 export const DEED_PAY = [{ gems: 5 }, { gems: 10, runes: 1 }, { gems: 20, runes: 2 }, { gems: 35, runes: 4 }, { gems: 60, runes: 8 }];
+// Looks bought with gems, one worn from each shelf. They never change the battle (js/looks.js draws them). won: not for sale, how to get it.
+export const WARDROBE = {
+  crystal: { name: 'Crystal', none: 'Sky blue', items: { ruby: ['Ruby', 250], jade: ['Jade', 250], amethyst: ['Amethyst', 350], sunstone: ['Sunstone', 500], prism: ['Prism', 1200] } },
+  robe: { name: 'Robe', none: 'His own', items: { forest: ['Forest', 300], ocean: ['Ocean', 300], ember: ['Ember', 400], rose: ['Rose', 600], sun: ['Sun', 1000] } },
+  round: { name: 'Company', none: 'Nobody', items: { lanterns: ['Lanterns', 0, 'Light every lantern in the Lantern Festival'], fireflies: ['Fireflies', 200], runes: ['Rune ring', 350], ravens: ['Ravens', 500], hatchling: ['Dragon', 900], firebird: ['Firebird', 1500] } },
+  sky: { name: 'Air', none: 'As it is', items: { petals: ['Petals', 300], snow: ['Snowfall', 400], stars: ['Falling stars', 700], aurora: ['Northern lights', 1200] } },
+};
+export const LOOKS_AT = 20; // the wave in the first age that opens the shop
 export const DEEDS = {
   slayer: { name: 'Goblin Bane', img: 'goblin', say: n => `Slay ${n} enemies`, at: [100, 1000, 10000, 50000, 250000] },
   boss: { name: 'Kingbreaker', img: 'boss', say: n => `Defeat ${n} boss${n === '1' ? '' : 'es'}`, at: [1, 10, 50, 200, 1000] },

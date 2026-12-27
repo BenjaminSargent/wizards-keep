@@ -12,6 +12,7 @@ export class Meta {
     if (this.d.v < 6) { this.d.vet = this.d.runs > 0 || this.d.claimed.length > 0; this.d.hintsOff = this.d.vet; this.d.v = 6; } // played before Tier 1 became a tutorial: nothing is locked again
     if (this.d.v < 7) this.tidyUpgrades();
     if (data && !data.start) this.d.start.n = Math.min(5, this.d.runs); // saves from before the starter plan join it partway
+    const l = this.d.looks; l.own ||= {}; l.on ||= { round: l.lanterns && !l.off ? 'lanterns' : null }; // what is worn, by shelf
     for (const t in this.d.best) this.reach(+t, this.d.best[t]); // rewards added in an update, for waves already reached
   }
   toRings() { // older saves: move square tiles onto the rings, towers first; supplies back for any that no longer fit
@@ -119,10 +120,13 @@ export class Meta {
     if (f.day !== day) { f.day = day; f.n = 0; }
     const add = Math.max(0, Math.min(n, D.FEST.cap - f.n)); f.n += add; f.got += add; return add;
   }
+  ownsLook(id) { const l = this.d.looks; return id === 'lanterns' ? !!l.lanterns : !!l.own[id]; }
+  buyLook(kind, id) { const it = D.WARDROBE[kind]?.items[id], d = this.d; if (!it || it[2] || this.ownsLook(id) || d.gems < it[1]) return false; d.gems -= it[1]; d.looks.own[id] = true; d.looks.on[kind] = id; return true; }
+  wearLook(kind, id) { if (id && !this.ownsLook(id)) return false; this.d.looks.on[kind] = id || null; return true; }
   festPay(i) { const p = D.FEST.pay[i]; return !p ? null : p.look && this.d.looks[p.look] ? D.FEST.again : p.chests ? { gold: p.chests * this.chestGold() } : p; }
   light(f = this.fest()) { // light the next lantern and take its reward
     if (!f || this.festReady(f) < 1) return null;
-    const d = this.d, p = this.festPay(f.lit++); if (p.look) d.looks[p.look] = true; d.gold += p.gold || 0; d.gems += p.gems || 0; d.runes += p.runes || 0; return p;
+    const d = this.d, p = this.festPay(f.lit++); if (p.look) { d.looks[p.look] = true; d.looks.on.round = p.look; } d.gold += p.gold || 0; d.gems += p.gems || 0; d.runes += p.runes || 0; return p;
   }
   reachDaily(wave) { // hands out the day's rewards
     const y = this.d.day, got = []; y.best = Math.max(y.best, wave);

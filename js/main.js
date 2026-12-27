@@ -4,6 +4,7 @@ import { Run } from './sim.js';
 import { Meta } from './meta.js';
 import { View, loadArt, icon, portrait, face, dress } from './render.js';
 import { Scene } from './scene.js';
+import { robed, setLook, tile } from './looks.js';
 import { Passage } from './passage.js';
 import { Planner, planCost, samePlan } from './planner.js';
 import { info } from './info.js';
@@ -125,6 +126,7 @@ const pages = {
     return `<div class="altar"><h2>Relics</h2><img class="heart" src="assets/crystal.png" alt="">${ring}</div>
     <p class="foot">${d.equip.length ? '' : 'Tap a relic to set it by the crystal. '}Only relics around the crystal work. Finding one again makes it stronger.</p>
     <button class="dig" data-act="draw" ${d.gems < D.CARD_COST || done ? 'disabled' : ''}><img src="assets/ruins.png" alt=""><span><b>${done ? 'Nothing left to find' : 'Search the ruins'}</b><small>${D.RARITY.map((r, i) => `${r} ${Math.round(D.RARITY_ODDS[i] * 100)}%`).join(' · ')}</small></span>${done ? '' : cur('gem', D.CARD_COST)}</button>
+    ${looksBtn()}
     <div class="shelves">${Object.entries(D.CARDS).map(([id, C]) => relicHtml(id, C)).join('')}</div>`;
   },
   arcana() {
@@ -145,7 +147,7 @@ const pages = {
 };
 const roomStats = k => Object.keys(D.STATS).filter(id => D.STATS[id].tab === k), openStat = id => !D.STATS[id].lock || meta.unlocks().has(D.STATS[id].lock), openB = id => !D.BUILD[id].lock || meta.unlocks().has(D.BUILD[id].lock);
 const canStudy = id => openStat(id) && (meta.d.shop[id] || 0) < D.STATS[id].max && meta.d.gold >= meta.shopCost(id);
-const faceOf = k => face(D.ROOMS[k].who || D.keepFor(meta.maxTier()).who);
+const faceOf = k => face(D.ROOMS[k].who || robed(D.keepFor(meta.maxTier()).who));
 // The tower cut open: one floor for each kind of upgrade.
 function keepPage() {
   const K = D.keepFor(meta.maxTier());
@@ -174,7 +176,7 @@ function agesPage() {
     <div class="maphead"><button class="sq" data-act="map" aria-label="Back">‹</button><div><h2>The Ages</h2><p>One tower, a thousand years. Pick an age to defend it in.</p></div></div>`;
 }
 let passage = null;
-function playAge(t, then) { passage?.end(); hideTip(); passage = new Passage($('#passage'), t, { sound, lanterns: scene.lanterns, verb: pc ? 'Click' : 'Tap', done: () => { passage = null; then?.(); } }); }
+function playAge(t, then) { passage?.end(); hideTip(); passage = new Passage($('#passage'), t, { sound, verb: pc ? 'Click' : 'Tap', done: () => { passage = null; then?.(); } }); }
 // Goals that cannot be met yet are shown locked.
 const DEED_AGE = { evolver: 3, dragon: 7 }, deedOpen = id => (DEED_AGE[id] || 1) <= meta.maxTier() && (id !== 'daily' || meta.past(D.DAILY_AFTER));
 const deedNeed = id => id === 'daily' ? `reach wave ${D.DAILY_AFTER} in the ${D.landName(1)}` : `reach the ${D.landName(DEED_AGE[id])}`;
@@ -445,10 +447,23 @@ function finish() {
   $('#modal .box').scrollTop = 0;
 }
 const cloudState = () => !cloud.on ? 'off' : clash ? 'needs you' : cloud.error ? 'waiting for a connection' : 'on';
-function looks() { const l = meta.d.looks; view.lanterns = scene.lanterns = !!l.lanterns && !l.off; }
+const looks = () => setLook(meta.d.looks.on);
+// The looks shop. Tapping a look tries it on in the picture above; nothing is spent until Buy.
+let shelf = 'crystal', trying = null; const mirror = new Scene();
+const looksBtn = () => !meta.past(D.LOOKS_AT) ? gated('Tower looks', D.LOOKS_AT, 'crystal2') : `<button class="daily" data-act="looks"><img src="${tile('crystal', meta.d.looks.on.crystal || null, '')}" alt=""><span><b>Tower looks</b><small>New colors, robes and company for your tower. For show only.</small></span><em>See</em></button>`;
+const full = n => Math.floor(n).toLocaleString('en-US');
+function wardrobe() {
+  const S = D.WARDROBE[shelf], d = meta.d, on = d.looks.on[shelf] || null, it = S.items[trying], who = D.keepFor(meta.maxTier()).who, own = !trying || meta.ownsLook(trying);
+  const say = trying === on ? '<button class="btn" disabled>In use</button>' : own ? '<button class="btn gold big" data-act="lookWear">Use this</button>' : it[2] ? `<p class="how">${it[2]} to win this.</p>` : `<button class="btn gold big" data-act="lookBuy" ${d.gems < it[1] ? 'disabled' : ''}>${d.gems < it[1] ? `${full(it[1] - d.gems)} more gems needed` : `Buy ${cur('gem', full(it[1]))}`}</button>`;
+  modal(`<div class="lookhead"><h2>Tower looks</h2>${cur('gem', full(d.gems))}</div><canvas id="mirror" aria-label="Your tower with this look"></canvas>
+    <div class="seg">${Object.entries(D.WARDROBE).map(([k, s]) => `<button data-act="shelf" data-v="${k}" class="${k === shelf ? 'on' : ''}">${s.name}</button>`).join('')}</div>
+    <div class="tiles">${[[null, [S.none]], ...Object.entries(S.items)].map(([id, [name, cost, won]]) => { const mine = !id || meta.ownsLook(id); return `<button class="${id === trying ? 'on' : ''}" data-act="lookTry" data-v="${id || ''}"><img src="${tile(shelf, id, who)}" alt=""><b>${name}</b><small>${id === on ? 'In use' : mine ? 'Yours' : won ? 'Festival' : cur('gem', full(cost))}</small></button>`; }).join('')}</div><div class="ends two">${say}<button class="btn" data-act="looksDone">Done</button></div>`);
+  setLook({ ...d.looks.on, [shelf]: trying }); mirrorT = 1;
+}
+let mirrorT = 1;
 function settings() {
   const d = meta.d, row = (n, on, a) => `<button class="set" data-act="${a}"><span>${n}</span><b class="${on === true ? 'on' : ''}">${on === true ? 'On' : on === false ? 'Off' : on}</b></button>`;
-  modal(`<h2>Settings</h2><div class="sets">${row('Sound', !d.mute, 'muteSet')}${row('Hints', !d.hintsOff, 'hints')}${pc ? row('Mouse and keyboard', 'Show', 'keys') : ''}${row('Playing', second ? 'Second game' : 'Main game', 'games')}${second ? '' : row('Cloud save', cloudState().replace(/^./, c => c.toUpperCase()), 'cloud')}${row('Plays offline', offline.ready ? 'Ready' : offline.failed || !navigator.serviceWorker ? 'Not here' : 'Not yet', 'offlineInfo')}${pc ? '' : row('Screen fit', 'Check', 'fit')}${d.looks.lanterns ? row('Tower lanterns', !d.looks.off, 'lanternSet') : ''}${second ? '' : row('Share play stats', stats.on, 'statsInfo')}</div><button class="btn gold" data-act="close">Done</button><button class="btn red" data-act="erase1">Start from the beginning</button><div class="pairb"><button class="btn" data-act="note">Send feedback</button><button class="btn" data-act="credits">Credits</button></div><p class="ver">Wizard's Keep ${D.VERSION}</p>`);
+  modal(`<h2>Settings</h2><div class="sets">${row('Sound', !d.mute, 'muteSet')}${row('Hints', !d.hintsOff, 'hints')}${pc ? row('Mouse and keyboard', 'Show', 'keys') : ''}${row('Playing', second ? 'Second game' : 'Main game', 'games')}${second ? '' : row('Cloud save', cloudState().replace(/^./, c => c.toUpperCase()), 'cloud')}${row('Plays offline', offline.ready ? 'Ready' : offline.failed || !navigator.serviceWorker ? 'Not here' : 'Not yet', 'offlineInfo')}${pc ? '' : row('Screen fit', 'Check', 'fit')}${second ? '' : row('Share play stats', stats.on, 'statsInfo')}</div><button class="btn gold" data-act="close">Done</button><button class="btn red" data-act="erase1">Start from the beginning</button><div class="pairb"><button class="btn" data-act="note">Send feedback</button><button class="btn" data-act="credits">Credits</button></div><p class="ver">Wizard's Keep ${D.VERSION}</p>`);
 }
 // Feedback from the player. It opens over another panel at times, and goes back to it.
 let mood = -1, noteFrom = null;
@@ -561,7 +576,8 @@ const act = {
   start() { if (meta.d.snap) modal(`<h2>Start over?</h2><p>Your siege at wave ${meta.d.snap.wave} will end. Gold earned so far is already yours.</p><button class="btn gold big" data-act="startNew">Start a new siege</button><button class="btn" data-act="close">Cancel</button>`); else begin(); },
   gifts() { meta.visit(); giftCard(); }, gift(k) { const p = meta.openGift(k); if (p) { toast(`${p.gold ? cur('gold', fmt(p.gold)) + ' ' : ''}${reward(p)}`); sound('loot'); } giftCard(); },
   fest() { festCard(); }, light() { const f = meta.fest(), p = meta.light(); if (p) { toast(`<img src="assets/lantern.png"><span>${festPrize(p)}${p.look ? '<br>Four lanterns now drift around it.' : ''}</span>`); sound('loot'); stats.add('event', { id: f.id, lit: f.lit }); looks(); save(); } festCard(); },
-  lanternSet() { meta.d.looks.off = !meta.d.looks.off; looks(); settings(); },
+  looks() { trying = meta.d.looks.on[shelf] || null; wardrobe(); }, shelf(v) { shelf = v; act.looks(); }, lookTry(v) { trying = v || null; const y = $('#modal .box').scrollTop; wardrobe(); $('#modal .box').scrollTop = y; },
+  lookBuy() { if (meta.buyLook(shelf, trying)) { sound('loot'); save(); wardrobe(); } }, lookWear() { if (meta.wearLook(shelf, trying)) { sound('cast'); save(); wardrobe(); } }, looksDone() { closeModal(); looks(); home(); },
   daily() { if (page === 'siege' && !run) dailyCard(); }, dailyGo() { meta.daily(); beginDaily(); }, dailyOn() { const y = meta.daily(); beginDaily(y.snap); if (!run.calm) act.pause(); },
   goals(v) { goalTab = v; $('#page').scrollTop = 0; }, collect(id) { const p = meta.collect(id); if (p) { toast(`${D.DEEDS[id].name}: ${reward(p)}`); sound('loot'); } },
   startNew() { begin(); }, resume() { begin(meta.d.snap); if (!run.calm) act.pause(); }, reload() { location.reload(); },
@@ -743,6 +759,7 @@ function frame(t) {
   if (sideways) return;
   if (passage) { passage.draw(el); return; }
   if ((coachT += el) > 0.1) { guide(coachT); coachT = 0; }
+  const glass = !run && $('#mirror'); if (glass) { if ($('#modal').hidden) { glass.remove(); looks(); } else { if ((mirrorT += el) > 0.03) { mirror.draw(glass, meta.maxTier(), meta.maxTier(), mirrorT); mirrorT = 0; } return; } }
   if (!run) { sceneT += el; const cv = page === 'siege' && $('#scene'); if (cv && sceneT > 0.03) { scene.draw(cv, meta.d.tier, meta.maxTier(), sceneT); sceneT = 0; } return; } // the menu's picture, about 30 times a second
   if (!paused && !run.over && !run.planner && !view.rising()) {
     acc += el * meta.d.speed;

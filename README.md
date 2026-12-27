@@ -19,6 +19,7 @@ Plain JavaScript on a canvas: no build step, no libraries.
 | `js/meta.js` | What lasts between sieges |
 | `js/render.js` | Drawing, camera, walls (drawn in code so they join up) |
 | `js/main.js` | Screens, touch controls, saving, game loop |
+| `js/looks.js` | The looks bought with gems, and how they are drawn |
 | `js/starter.js` | The starter plan for a new player's first five sieges |
 | `js/coach.js` | Hints for new players: what to point at, when, and when they are done |
 | `tools/balance.mjs` | A bot that plays the game, for balance |
@@ -102,6 +103,7 @@ The menus were redesigned in 1.42 to 1.45 so the game stands apart from other to
 
 - **Pocket Change Games splash** (inline in `index.html`): the shared studio animation (`assets/brand/splash_sheet.png`) with this game's wizard and goblin around it. It doubles as the loading screen until `js/main.js` sends `keep-ready`. `assets/brand/logo.png` is its last frame, for Credits and `privacy.html`.
 - **Play stats** (`js/stats.js`): anonymous, off switch in Settings, only sent from the live site. `tools/supabase_stats.sql` sets up the table once; `node tools/report.mjs` prints the totals (needs the private report key in `~/.wizards-keep-report-key`). Until the script is run, events wait on the device.
+- **Tower looks** (`WARDROBE` in `js/data.js`, drawn by `js/looks.js`): colors, robes, company and weather bought with gems on the Relics page, open from wave 20 of the first age. Pictures only, never the battle. `d.looks.own` is what was bought, `d.looks.on` what is worn from each shelf. A new robe color is one line in `DYES`.
 - **Lantern Festival** (`FEST` in `js/data.js`, `fest`/`addFlames`/`light` in `js/meta.js`): two weeks on, two weeks off, from 2026-12-26. A wave beaten is 1 flame, a lamp thief (every fifth wave) 5, at most 120 a day; 1,000 flames light all 14 lanterns, so about 9 days of play finish it.
 
 ## Who does the damage

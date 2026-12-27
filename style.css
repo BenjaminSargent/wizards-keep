@@ -228,3 +228,8 @@ kbd { font:700 12px/1 ui-monospace,Menlo,Consolas,monospace; padding:4px 6px; bo
 .starter { margin:12px 0 4px; } .starter .btn { grid-column:1/-1; font-size:15px; } .starter .tell { grid-column:1/-1; margin:0 auto; padding:2px 10px; }
 .note { background:#2b2140; border:1px solid #6a4fa8; border-radius:12px; padding:12px; display:grid; gap:7px; } .note b { color:#fff; font-size:17px; } .note small { line-height:1.35; } .note i { font-style:normal; color:var(--gold); }
 .box details summary { cursor:pointer; color:var(--dim); font-size:14px; padding:9px 0; } .box details[open] { display:grid; gap:10px; }
+
+/* tower looks */
+.lookhead { display:flex; justify-content:space-between; align-items:center; } #mirror { width:100%; height:calc(var(--h) * .24); min-height:140px; max-height:270px; border-radius:10px; display:block; image-rendering:pixelated; }
+.tiles { display:grid; grid-template-columns:repeat(3,1fr); gap:7px; } .tiles button { display:grid; justify-items:center; gap:1px; padding:6px 2px 7px; background:var(--card); border:2px solid var(--edge); border-radius:9px; } .tiles .on { border-color:#b08be6; background:#3a3059; } .tiles img { width:44px; height:44px; image-rendering:pixelated; } .tiles b { font-size:13px; line-height:1.15; } .tiles small { font-size:12px; color:var(--dim); min-height:17px; } .how { margin:0; }
+.ends.two { grid-template-columns:1.6fr 1fr; align-items:stretch; padding-top:8px; } .ends.two .btn { margin:0; font-size:16px; padding:11px 6px; } .ends.two .how { align-self:center; font-size:13.5px; }
