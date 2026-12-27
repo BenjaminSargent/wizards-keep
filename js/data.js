@@ -1,7 +1,7 @@
 // All tunable game numbers live here. No drawing, no saving.
 export const SAVE_EVERY = 3; // seconds between saves during a siege
-export const VERSION = '1.60'; // shown in the game; tools/publish.sh raises it
-export const RELEASE = 60; // counts every update ever: cloud saves and file addresses compare this one
+export const VERSION = '1.61'; // shown in the game; tools/publish.sh raises it
+export const RELEASE = 61; // counts every update ever: cloud saves and file addresses compare this one
 
 // The world is a set of rings around the wizard's tower at (0, 0). Each ring is cut into slots about CS wide.
 // Slot 0 of a ring points north and they run clockwise. Cell 0 is the castle itself; buildable rings start at 2.
@@ -182,7 +182,7 @@ export const maxLv = t => BUILD[t].kind === 'post' ? POST_MAX : BUILD[t].kind ==
 export const JOBS = {
   builder:    { name: 'Builders', one: 'Builder', img: 'builder', tough: 1, carry: 2, desc: 'Raise walls, and repair them mid-battle' },
   bowman:     { name: 'Archers', one: 'Archer', img: 'bowman', tough: 1, carry: 2, shoots: true, range: 125, cd: 1, mult: 1, desc: 'Shoot from behind the outer walls, or from an archer tower' },
-  gatherer:   { name: 'Gatherers', one: 'Gatherer', img: 'gatherer', tough: 1, carry: 5, desc: 'Carry the most, and fetch drops mid-battle' },
+  gatherer:   { name: 'Gatherers', one: 'Gatherer', img: 'gatherer', tough: 1, carry: 5, desc: 'Bring in supplies during battle, so you can spend them sooner, and shorten the wait between waves' },
   guard:      { name: 'Guards', one: 'Guard', img: 'guard', tough: 3.5, carry: 2, range: 40, cd: 1, mult: 1.6, lock: 'job-guard', desc: 'Hold the gaps and draw enemies away from the others. Their spears reach over a wall' },
   apprentice: { name: 'Apprentices', one: 'Apprentice', img: 'apprentice', tough: 0.8, carry: 2, shoots: true, range: 120, cd: 1.4, mult: 0.8, lock: 'job-apprentice', desc: 'Stationed in your magic towers to make them stronger. With no tower free, they fight with sparks' },
   healer:     { name: 'Healers', one: 'Healer', img: 'healer', tough: 1, carry: 2, lock: 'job-healer', desc: 'Mend wounded people, in battle and between waves, until their salve runs out' },

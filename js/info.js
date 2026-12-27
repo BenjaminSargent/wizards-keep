@@ -149,7 +149,7 @@ function job(r, id) {
   if (id === 'healer') more.push(['Mends each second', pct(D.HEAL) + ' of full health'], ['Salve per wave', pct(D.SALVE) + ' of one person\'s health']);
   for (const [n, w] of D.RANKS.slice(1)) more.push([`${n}, after ${w} waves`, `${pc(D.RANK_GAIN * D.rankOf({ waves: w }))} health and skill`]);
   const hits = t => hitsOnFolk(r, t, J.tough); for (const t of ['goblin', 'wolf', 'orc', 'archer']) more.push([D.ENEMIES[t].name + ' hits to kill', hits(t)]);
-  return { title: J.name, img: J.img, desc: J.desc + '.', rows, more, note: r.hasJob(id) ? `Anyone below ${pct(D.BADLY_HURT)} health takes shelter on their own. Between waves, everyone helps collect drops.` : 'Unlock: ' + lockText(J.lock) };
+  return { title: J.name, img: J.img, desc: J.desc + '.', rows, more, note: r.hasJob(id) ? `Anyone below ${pct(D.BADLY_HURT)} health takes shelter on their own. ${id === 'gatherer' ? 'Supplies are never lost without gatherers: after a wave, everyone collects what is left on the ground.' : 'Between waves, everyone helps collect drops.'}` : 'Unlock: ' + lockText(J.lock) };
 }
 
 function enemy(r, e) {
