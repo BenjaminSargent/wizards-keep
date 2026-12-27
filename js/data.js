@@ -1,7 +1,7 @@
 // All tunable game numbers live here. No drawing, no saving.
 export const SAVE_EVERY = 3; // seconds between saves during a siege
-export const VERSION = '1.59'; // shown in the game; tools/publish.sh raises it
-export const RELEASE = 59; // counts every update ever: cloud saves and file addresses compare this one
+export const VERSION = '1.60'; // shown in the game; tools/publish.sh raises it
+export const RELEASE = 60; // counts every update ever: cloud saves and file addresses compare this one
 
 // The world is a set of rings around the wizard's tower at (0, 0). Each ring is cut into slots about CS wide.
 // Slot 0 of a ring points north and they run clockwise. Cell 0 is the castle itself; buildable rings start at 2.

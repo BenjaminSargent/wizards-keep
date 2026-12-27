@@ -521,10 +521,10 @@ const act = {
   goals(v) { goalTab = v; $('#page').scrollTop = 0; }, collect(id) { const p = meta.collect(id); if (p) { toast(`${D.DEEDS[id].name}: ${reward(p)}`); sound('loot'); } },
   startNew() { begin(); }, resume() { begin(meta.d.snap); if (!run.calm) act.pause(); }, reload() { location.reload(); },
   buyShop(v, e) { many(+e.dataset.n || 1, () => meta.buyShop(v)); }, buyTower(v) { many(1, () => meta.buyTowerShop(v)); },
-  draw() { const c = meta.drawCard(); if (!c) return; const C = D.CARDS[c.id], left = meta.d.gems >= D.CARD_COST;
+  draw() { const c = meta.drawCard(); if (!c) return; dug = performance.now(); const C = D.CARDS[c.id], left = meta.d.gems >= D.CARD_COST;
     modal(`<div class="reveal r${C.rar}"><h2>${c.isNew ? 'A new relic!' : c.leveled ? `Level ${D.cardLevel(meta.d.cards[c.id])}!` : 'Found another'}</h2><div class="flip"><i class="shine"></i><div class="find">${relicHtml(c.id, C).replace(/data-act="equip"/, 'data-act="close"')}</div><img class="mound" src="assets/ruins.png" alt=""></div>
       <p class="rar">${D.RARITY[C.rar]}</p><div class="after">${left ? `<button class="btn gold" data-act="draw">Search again ${cur('gem', D.CARD_COST)}</button>` : ''}<button class="btn ${left ? '' : 'gold'}" data-act="close">${left ? 'Done' : 'Nice'}</button></div></div>`);
-    sound('cast'); setTimeout(() => sound('loot'), still ? 0 : 750); },
+    sound('cast'); clearTimeout(chime); chime = setTimeout(() => sound('loot'), still ? 0 : 750); },
   cardSlot() { many(1, () => meta.buyCardSlot()); }, equip(v) { if (!meta.toggleCard(v)) toast('Every place by the crystal is taken. Tap a relic there to put it back.'); else sound('buy'); },
   track(v, e) { many(1, () => meta.upgradeWeapon(v, e.dataset.k)); },
   close() { closeModal(); }, closeInfo() { hideInfo(); }, info(v) { showInfo(...v.split(':')); },
@@ -629,8 +629,15 @@ document.addEventListener('keydown', ev => {
 });
 document.addEventListener('click', ev => { if (pc && ev.detail) document.activeElement?.closest?.('button')?.blur(); }); // so Space does not press the last button again
 
+// A tap while a relic is still being dug up only shows it at once; the next tap does what it says.
+let dug = -1e9, shownAt = -1e9, chime = 0;
+const DIG = 1400, LOOK = 350; // the animation in style.css (.reveal), and how long a hurried second tap is ignored
+function unearth() {
+  const R = $('#modal .reveal'), now = performance.now(); if (!R || $('#modal').hidden) return false; if (now - shownAt < LOOK) return true;
+  if (now - dug > DIG || matchMedia('(prefers-reduced-motion:reduce)').matches) return false; if (now - dug < 750) { clearTimeout(chime); sound('loot'); } dug = -1e9; shownAt = now; R.classList.add('shown'); return true;
+}
 document.addEventListener('click', ev => {
-  wake(); if (swallow) { swallow = false; return; }
+  wake(); if (swallow) { swallow = false; return; } if (unearth()) return;
   if (infoOpen && ev.target.id === 'modal') return hideInfo(); const b = ev.target.closest('[data-act]'); if (!b || b.disabled) return;
   act[b.dataset.act]?.(b.dataset.v, b);
   if (stale) return; if (run) { hud(); keep(); } else { save(); home(); } guide(0);

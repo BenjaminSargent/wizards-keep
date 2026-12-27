@@ -13,8 +13,8 @@
 <link rel="icon" href="assets/icon.png">
 <link rel="apple-touch-icon" href="assets/icon.png">
 <!-- versions: tools/publish.sh keeps this block up to date, so a phone never mixes files from two versions -->
-<link rel="stylesheet" href="style.css?v=59">
-<script type="importmap">{"imports": {"./js/alive.js": "./js/alive.js?v=59", "./js/anims.js": "./js/anims.js?v=59", "./js/audio.js": "./js/audio.js?v=59", "./js/cloud.js": "./js/cloud.js?v=59", "./js/coach.js": "./js/coach.js?v=59", "./js/data.js": "./js/data.js?v=59", "./js/info.js": "./js/info.js?v=59", "./js/land.js": "./js/land.js?v=59", "./js/main.js": "./js/main.js?v=59", "./js/meta.js": "./js/meta.js?v=59", "./js/notes.js": "./js/notes.js?v=59", "./js/offline.js": "./js/offline.js?v=59", "./js/passage.js": "./js/passage.js?v=59", "./js/planner.js": "./js/planner.js?v=59", "./js/render.js": "./js/render.js?v=59", "./js/scene.js": "./js/scene.js?v=59", "./js/sim.js": "./js/sim.js?v=59", "./js/stats.js": "./js/stats.js?v=59"}}</script>
+<link rel="stylesheet" href="style.css?v=60">
+<script type="importmap">{"imports": {"./js/alive.js": "./js/alive.js?v=60", "./js/anims.js": "./js/anims.js?v=60", "./js/audio.js": "./js/audio.js?v=60", "./js/cloud.js": "./js/cloud.js?v=60", "./js/coach.js": "./js/coach.js?v=60", "./js/data.js": "./js/data.js?v=60", "./js/info.js": "./js/info.js?v=60", "./js/land.js": "./js/land.js?v=60", "./js/main.js": "./js/main.js?v=60", "./js/meta.js": "./js/meta.js?v=60", "./js/notes.js": "./js/notes.js?v=60", "./js/offline.js": "./js/offline.js?v=60", "./js/passage.js": "./js/passage.js?v=60", "./js/planner.js": "./js/planner.js?v=60", "./js/render.js": "./js/render.js?v=60", "./js/scene.js": "./js/scene.js?v=60", "./js/sim.js": "./js/sim.js?v=60", "./js/stats.js": "./js/stats.js?v=60"}}</script>
 <script type="module">import './js/main.js';</script>
 <!-- /versions -->
 </head>
@@ -40,7 +40,7 @@
   const draw = now => {
     if (over) return;
     t += Math.min(now - (last || now), 50); last = now; // a slow start must not swallow the first frames
-    const at = still ? FRAMES : t * FPS / 1000, f = Math.min(FRAMES - 1, Math.floor(at)), T = now / 1000;
+    const clock = t * FPS / 1000, moving = still ? 0 : FRAMES, at = still ? FRAMES : clock, f = Math.min(FRAMES - 1, Math.floor(at)), T = now / 1000;
     if (sheet.naturalWidth) g.drawImage(sheet, f % COLS * 320, Math.floor(f / COLS) * 224, 320, 224, 0, 0, 320, 224); else { g.fillStyle = '#1b1826'; g.fillRect(0, 0, 320, 224); }
     STARS.forEach(([x, y], i) => { g.fillStyle = `rgba(174,205,255,${still ? .5 : .35 + .3 * Math.sin(T * 2 + i * 1.9)})`; g.fillRect(x, y, 1 + i % 2, 1 + i % 2); });
     g.fillStyle = '#0006'; g.fillRect(70, 138, 24, 2);
@@ -49,8 +49,8 @@
     if (cast) for (let i = 0; i < 9; i++) { const q = (i / 9 + at / 14) % 1, y0 = 108, y1 = at < 14 ? 40 : 22, x = 94 + (160 - 94) * q, y = y0 + (y1 - y0) * q - Math.sin(q * Math.PI) * 14; g.fillStyle = i % 3 ? '#8fdcff' : '#fff'; g.fillRect(Math.round(x), Math.round(y), 2 - i % 2, 2 - i % 2); }
     // the goblin creeps up on the coin, grabs at it, and slinks off when it drops back in the pocket
     if (!still) { const inn = Math.min(1, at / 12), out = Math.max(0, at - LAND - 4), x = 290 - 52 * inn + out * 2.6; if (x < 310) { const hop = at > 14 && at < 28 ? Math.abs(Math.sin((at - 14) / 14 * Math.PI * 2)) * 9 : 0; if (!hop) { g.fillStyle = '#0006'; g.fillRect(x - 10, 138, 20, 2); } who(goblin, 48, 40, inn < 1 || out ? Math.floor(at / 1.5) % 8 : hop ? 4 : 0, inn < 1 || out ? 1 : hop ? 4 : 7, x, 145 - Math.round(hop), !out); } }
-    el.classList.toggle('wait', !ready && at > FRAMES);
-    if (at > FRAMES + HOLD * FPS / 1000 && ready) end(); else requestAnimationFrame(draw);
+    el.classList.toggle('wait', !ready && clock > moving + (still ? 12 : 0));
+    if (clock > moving + HOLD * FPS / 1000 && ready) end(); else requestAnimationFrame(draw);
   };
   if (seen) setTimeout(() => { if (over || ready) return end(); el.hidden = false; requestAnimationFrame(draw); }, 350);
   else { el.hidden = false; const go = () => requestAnimationFrame(draw); sheet.onload = go; sheet.onerror = go; }
