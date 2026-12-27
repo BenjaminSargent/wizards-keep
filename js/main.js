@@ -14,10 +14,13 @@ import { Notes, MOODS, NOTE_MAX } from './notes.js';
 import { Cloud, tidy, pretty } from './cloud.js';
 import { offline, start as startOffline, lookForUpdate } from './offline.js';
 
-const KEY = 'wizards-keep-save2', $ = s => document.querySelector(s), fmt = D.fmt;
-const BAK = KEY + '-bak', OWN = KEY + '-owner', me = `${Date.now()}-${Math.random()}`;
+// Two games can be kept on a device: the main one, and a second one for seeing the game from the start again. Each has its own save; only the main one uses the cloud and the play stats.
+const SLOT = 'wizards-keep-slot', MAIN = 'wizards-keep-save2', SECOND = MAIN + '-second';
+let second = false; try { second = localStorage.getItem(SLOT) === 'second'; } catch { /* the main game */ }
+const KEY = second ? SECOND : MAIN, $ = s => document.querySelector(s), fmt = D.fmt;
+const BAK = KEY + '-bak', OWN = MAIN + '-owner', me = `${Date.now()}-${Math.random()}`;
 const read = k => { try { const d = JSON.parse(localStorage.getItem(k)); return d && typeof d === 'object' ? d : null; } catch { return null; } };
-const load = () => read(KEY) || read(BAK); // the backup is the last save that opened properly
+const load = (k = KEY) => read(k) || read(k + '-bak'); // the backup is the last save that opened properly
 const meta = new Meta(load());
 let stale = false, warned = false;
 try { if (read(KEY)) localStorage.setItem(BAK, localStorage.getItem(KEY)); localStorage.setItem(OWN, me); } catch { /* save() will say so */ }
@@ -30,8 +33,8 @@ function save() {
     localStorage.setItem(KEY, JSON.stringify(meta.d));
   } catch { if (!warned) { warned = true; toast('<b>Your progress is not being saved.</b> This browser is blocking storage, or it is full.'); } }
 }
-const stats = new Stats(meta), notes = new Notes();
-const cloud = new Cloud(() => JSON.stringify(meta.d)); cloud.tidied(localStorage.getItem(KEY));
+const stats = new Stats(meta, second ? false : undefined), notes = new Notes();
+const cloud = new Cloud(() => JSON.stringify(meta.d), !second); cloud.tidied(localStorage.getItem(KEY));
 function retire() { stale = true; paused = true; modal('<h2>Open somewhere else</h2><p>The game was opened in another tab, and your newest progress is there.</p><button class="btn gold big" data-act="reload">Play here instead</button>'); }
 setMuted(meta.d.mute);
 
@@ -104,7 +107,7 @@ const pages = {
     ${s ? `<button class="btn gold big" data-act="resume">Continue siege · wave ${s.wave}</button><div style="height:8px"></div><button class="btn big" data-act="start">Start a new siege</button>` : `<button class="btn gold big" data-act="start">Defend the castle</button>`}
     ${meta.past(5) ? festBtn() : ''}${meta.past(D.DAILY_AFTER) ? dailyBtn() : ''}${meta.past(10) ? `<button class="btn big" style="margin-top:8px;font-size:15px" data-act="plan">Plan your defenses${d.plan.length ? ` · ${d.plan.length} piece${d.plan.length > 1 ? 's' : ''}` : ''}</button>` : ''}
     ${next ? `<div style="margin-top:14px"><small>Next reward at wave ${next.w}: ${reward(next)}</small><div class="meter"><i style="width:${Math.min(100, best / next.w * 100)}%"></i></div></div>` : ''}
-    ${t === meta.maxTier() && t < D.TIERS ? `<p style="margin-top:10px">Hold out to wave ${D.tierWave(t)} and the next age begins: the ${D.landName(t + 1)}${D.keepFor(t + 1) !== D.keepFor(t) ? ', with a mightier wizard and tower' : ''}.</p>` : ''}${cloud.on || meta.past(10) ? `<button class="btn" style="margin:16px auto 0;display:block;font-size:13.5px" data-act="cloud">Cloud save: ${cloudState()}</button>` : ''}${offline.fresh ? `<button class="btn gold" style="margin:16px auto 0;display:block" data-act="update">A new version is ready: load it</button>` : ''}<p class="ver">Version ${D.VERSION} · Pocket Change Games</p><button class="tell" data-act="note">Send feedback${meta.notePay() ? cur('gem', '+' + meta.notePay()) : ''}</button>`;
+    ${t === meta.maxTier() && t < D.TIERS ? `<p style="margin-top:10px">Hold out to wave ${D.tierWave(t)} and the next age begins: the ${D.landName(t + 1)}${D.keepFor(t + 1) !== D.keepFor(t) ? ', with a mightier wizard and tower' : ''}.</p>` : ''}${second ? '<button class="btn" style="margin:16px auto 0;display:block;font-size:13.5px" data-act="games">Second game · Switch back</button>' : cloud.on || meta.past(10) ? `<button class="btn" style="margin:16px auto 0;display:block;font-size:13.5px" data-act="cloud">Cloud save: ${cloudState()}</button>` : ''}${offline.fresh ? `<button class="btn gold" style="margin:16px auto 0;display:block" data-act="update">A new version is ready: load it</button>` : ''}<p class="ver">Version ${D.VERSION} · Pocket Change Games</p><button class="tell" data-act="note">Send feedback${meta.notePay() ? cur('gem', '+' + meta.notePay()) : ''}</button>`;
   },
   shop() { if (pc) { room ||= 'spire'; return `<div>${keepPage()}</div><div>${roomPage()}</div>`; } return room ? roomPage() : keepPage(); },
   cards() {
@@ -426,7 +429,7 @@ const cloudState = () => !cloud.on ? 'off' : clash ? 'needs you' : cloud.error ?
 function looks() { const l = meta.d.looks; view.lanterns = scene.lanterns = !!l.lanterns && !l.off; }
 function settings() {
   const d = meta.d, row = (n, on, a) => `<button class="set" data-act="${a}"><span>${n}</span><b class="${on === true ? 'on' : ''}">${on === true ? 'On' : on === false ? 'Off' : on}</b></button>`;
-  modal(`<h2>Settings</h2><div class="sets">${row('Sound', !d.mute, 'muteSet')}${row('Hints', !d.hintsOff, 'hints')}${pc ? row('Mouse and keyboard', 'Show', 'keys') : ''}${row('Cloud save', cloudState().replace(/^./, c => c.toUpperCase()), 'cloud')}${row('Plays offline', offline.ready ? 'Ready' : offline.failed || !navigator.serviceWorker ? 'Not here' : 'Not yet', 'offlineInfo')}${pc ? '' : row('Screen fit', 'Check', 'fit')}${d.looks.lanterns ? row('Tower lanterns', !d.looks.off, 'lanternSet') : ''}${row('Share play stats', stats.on, 'statsInfo')}</div><button class="btn gold" data-act="close">Done</button><button class="btn red" data-act="erase1">Start from the beginning</button><div class="pairb"><button class="btn" data-act="note">Send feedback</button><button class="btn" data-act="credits">Credits</button></div><p class="ver">Wizard's Keep ${D.VERSION}</p>`);
+  modal(`<h2>Settings</h2><div class="sets">${row('Sound', !d.mute, 'muteSet')}${row('Hints', !d.hintsOff, 'hints')}${pc ? row('Mouse and keyboard', 'Show', 'keys') : ''}${row('Playing', second ? 'Second game' : 'Main game', 'games')}${second ? '' : row('Cloud save', cloudState().replace(/^./, c => c.toUpperCase()), 'cloud')}${row('Plays offline', offline.ready ? 'Ready' : offline.failed || !navigator.serviceWorker ? 'Not here' : 'Not yet', 'offlineInfo')}${pc ? '' : row('Screen fit', 'Check', 'fit')}${d.looks.lanterns ? row('Tower lanterns', !d.looks.off, 'lanternSet') : ''}${second ? '' : row('Share play stats', stats.on, 'statsInfo')}</div><button class="btn gold" data-act="close">Done</button><button class="btn red" data-act="erase1">Start from the beginning</button><div class="pairb"><button class="btn" data-act="note">Send feedback</button><button class="btn" data-act="credits">Credits</button></div><p class="ver">Wizard's Keep ${D.VERSION}</p>`);
 }
 // Feedback from the player. It opens over another panel at times, and goes back to it.
 let mood = -1, noteFrom = null;
@@ -437,6 +440,24 @@ function notePanel() {
 }
 function noteDone() { if (noteFrom) { const m = $('#modal'); m.innerHTML = noteFrom; m.hidden = false; } else closeModal(); noteFrom = null; }
 function leave(p) { run = null; endShown = false; page = p; $('#battle').hidden = true; $('#home').hidden = false; closeModal(); home(); $('#page').scrollTop = 0; }
+
+// --- two games ---------------------------------------------------------------------
+function gamesPanel() {
+  const other = load(second ? MAIN : SECOND), d = other && new Meta(other).d;
+  modal(second ? `<h2>Your games</h2>${recap('Main game', d ? about(d) : [])}<button class="btn gold" data-act="swap">Back to the main game</button>
+      ${recap('Second game, playing now', about(meta.d))}<button class="btn red" data-act="erase1">Start the second game over</button><p><small>The second game is kept only on this device, and stays here when you switch back.</small></p><button class="btn" data-act="close">Close</button>`
+    : `<h2>Your games</h2>${recap('Main game, playing now', about(meta.d))}${d ? recap('Second game', about(d)) : '<p>Start a second game to see everything from the beginning again.</p>'}<button class="btn gold" data-act="swap">${d ? 'Play the second game' : 'Start a second game'}</button>
+      <p><small>Your main game stays exactly as it is while you play the other one, and you can switch back at any time. The second game is kept only on this device.</small></p><button class="btn" data-act="close">Close</button>`);
+}
+async function swapGame() {
+  run ? keep() : save(); if (stale) return;
+  if (cloud.on) { modal('<h2>Your games</h2><p>Saving your main game...</p>'); await Promise.race([sync(), new Promise(r => setTimeout(r, 2500))]); if (stale) return; if (clash) return askClash(); save(); if (stale) return; }
+  try {
+    const to = second ? MAIN : SECOND; if (!second && !load(to)) localStorage.setItem(to, JSON.stringify({ ...new Meta().d, mute: meta.d.mute }));
+    second ? localStorage.removeItem(SLOT) : localStorage.setItem(SLOT, 'second');
+  } catch { modal('<h2>Your games</h2><p>This browser could not store a second game. Your main game is safe.</p><button class="btn" data-act="close">Close</button>'); return; }
+  stale = true; location.reload();
+}
 
 // --- cloud saves ---------------------------------------------------------------------
 // clash: { remote, code? } when this device and the cloud both have progress and you have to choose.
@@ -510,7 +531,8 @@ const act = {
   offlineInfo() { modal(`<h2>Playing offline</h2><p>${offline.ready ? 'The whole game is stored on this device. It opens and plays without a connection.' : 'The game is not stored on this device yet. Keep it open for a minute with a good connection, then look here again.'}</p><p>Your progress is always saved on this device first.${cloud.on ? ' Your cloud save catches up when you are back online.' : ''}</p><button class="btn gold" data-act="settings">Back</button>`); },
   statsInfo() { modal(`<h2>Play stats</h2><p>To see where the game gets too hard or dull, it sends how far you got, how long you played and how sieges ended.</p><p>It uses a random number for this device. It never sends your name, your save code or anything else about you. Turning this off also deletes what this device sent.</p><button class="btn gold" data-act="statsSet">${stats.on ? 'Turn it off' : 'Turn it on'}</button><a class="btn" href="privacy.html" target="_blank" rel="noopener">Privacy</a><button class="btn" data-act="settings">Back</button>`); }, statsSet() { stats.toggle(); settings(); },
   update() { run ? keep() : save(); location.reload(); }, hints() { const d = meta.d; d.hintsOff = !d.hintsOff; if (!d.hintsOff) d.hints = {}; settings(); }, muteSet() { act.mute(); settings(); },
-  erase1() { modal(`<h2>Start from the beginning?</h2><p>This erases your gold, upgrades, relics, specials and progress through the ages on this device. It cannot be undone.</p>${cloud.on ? `<p>Your cloud save stays as it is. Keep its code to get it back:</p><div class="code">${pretty(cloud.link.code)}</div>` : ''}<button class="btn gold" data-act="close">Keep my progress</button><button class="btn red" data-act="erase2">Erase everything</button>`); },
+  games() { gamesPanel(); }, swap() { return swapGame(); },
+  erase1() { if (second) return modal('<h2>Start the second game over?</h2><p>This erases only the second game. Your main game is not touched.</p><button class="btn gold" data-act="games">Keep it</button><button class="btn red" data-act="erase2">Start it over</button>'); modal(`<h2>Start from the beginning?</h2><p>This erases your gold, upgrades, relics, specials and progress through the ages on this device. It cannot be undone.</p>${cloud.on ? `<p>Your cloud save stays as it is. Keep its code to get it back:</p><div class="code">${pretty(cloud.link.code)}</div>` : ''}<p>Only want to see the beginning again? Start a second game instead, and keep this one.</p><button class="btn gold" data-act="games">Start a second game instead</button><button class="btn" data-act="close">Keep my progress</button><button class="btn red" data-act="erase2">Erase everything</button>`); },
   erase2() { if (cloud.on) cloud.off(); stale = true; try { localStorage.removeItem(KEY); localStorage.removeItem(BAK); } catch { /* nothing to erase */ } location.reload(); },
   page(v) { const why = shut[v]?.(); if (why) { sound('no'); toast(`${PAGES[v][0]} opens ${why}.`); return; } page = v; room = null; mapOpen = false; $('#page').scrollTop = 0; }, room(v) { if (v && $(`.floor.${v}`)?.classList.contains('shut')) { sound('no'); return; } room = v || null; $('#page').scrollTop = 0; }, pick(v) { picks[room] = v; }, bulk(v) { bulk = +v; },
   watch(v) { playAge(+v); },

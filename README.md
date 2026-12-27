@@ -59,6 +59,8 @@ Progress is kept in the browser's `localStorage`: every few seconds during a sie
 
 Cloud saves (`js/cloud.js`) are optional and use a private code. `tools/supabase_saves.sql` sets up the table and is run once by hand in Supabase. Each upload names the revision it builds on, so a device can never silently replace progress it has not seen; when two devices both have new progress the player picks one.
 
+A device can hold two games: the main one and a second one for playing from the start again (Settings, Playing). `wizards-keep-slot` says which is open, and the second is saved under `wizards-keep-save2-second`. It never uses the cloud or the play stats.
+
 ## Home-screen icon
 
 iOS fixes an icon's settings when it is added. Icons open `?app=2`, which tells the game that iOS starts it below the clock (`fit()` in `js/main.js`). Do not bring back `black-translucent`: WebKit bugs 301994 and 313800.

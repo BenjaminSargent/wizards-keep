@@ -7,7 +7,7 @@ const real = here.hostname === 'benjaminsargent.github.io' && !navigator.webdriv
 const id = () => [...crypto.getRandomValues(new Uint8Array(16))].map(b => (b % 36).toString(36)).join('');
 
 export class Stats {
-  constructor(meta, live = real) {
+  constructor(meta, live = real) { // the second game passes false, so it is not counted as a new player
     this.meta = meta; this.live = live; this.from = 0; this.quiet = false; this.busy = null;
     try { this.d = JSON.parse(localStorage.getItem(KEY)); } catch { /* start afresh */ }
     this.d ||= { who: id(), n: 0, q: [], off: !!navigator.globalPrivacyControl }; // a browser that asks not to be followed starts with this off

@@ -24,7 +24,7 @@ async function rpc(name, body, keepalive) {
 
 // link: { code, rev: last revision seen, synced: fingerprint of the save at that revision, tries: [id, fingerprint] of recent uploads, in case an answer never came }
 export class Cloud {
-  constructor(text) { this.text = text; this.error = ''; this.line = Promise.resolve(); try { this.link = JSON.parse(localStorage.getItem(KEY)); } catch { this.link = null; } }
+  constructor(text, live = true) { this.text = text; this.link = null; this.error = ''; this.line = Promise.resolve(); if (live) try { this.link = JSON.parse(localStorage.getItem(KEY)); } catch { /* not linked */ } } // the second game never uses the cloud
   get on() { return !!this.link; }
   keep() { this.link ? localStorage.setItem(KEY, JSON.stringify(this.link)) : localStorage.removeItem(KEY); }
   dirty() { return this.on && mark(this.text()) !== this.link.synced; }
