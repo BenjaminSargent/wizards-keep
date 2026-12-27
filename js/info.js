@@ -70,7 +70,7 @@ function fights(r, id, B, lvl, shop) {
   o.push(['Works with', W ? W.name + (own ? '' : ' (locked)') : 'every special you cast']);
   if (id === 'ballista') o.push(['Its extra fireball', big]);
   if (id === 'frost') o.push(['Its own nova', `${big}, reaches ${rings(B.range * B.burst)}`]);
-  if (id === 'bombard') o.push(['Extra meteors', `${B.extra}, ${big} each`]);
+  if (id === 'bombard') o.push([`Extra meteors, ${B.extra}`, `${big} each`]);
   if (id === 'cauldron') o.push(['Its full rift', big + ' a second']);
   if (id === 'obelisk') o.push(['Stormcall chance', '+' + pct(B.chance)], ['Stormcall leaps', '+' + B.more]);
   if (id === 'colossus') o.push(['Slam when you cast', `${fmt(d * 2)}, reaches ${rings(B.range * 1.7)}`]);
@@ -86,13 +86,37 @@ function evo(r, id) { // a look ahead at the evolved form
     more: (F.kind === 'trap' ? pit(r, id, F, lvl) : F.kind === 'post' ? [['Room for', D.postRoom({ B: F, lvl }) + ' people'], ...perch(F, lvl, shopLv(r, id))] : fights(r, id, F, lvl, shopLv(r, id))).map(([k, v], i) => i ? [k, v] : [`${k} (Lv ${lvl})`, v]), note: r.knows(id) ? `Raise it to level ${D.EVOLVE_LV}, then evolve it from the Upgrade list or by tapping it. It lasts until the siege ends.` : 'Unlock: ' + lockText('evo-' + id) };
 }
 
-function build(r, id, b) { // b: the one standing on the map, if any
+// The Loft's share of each number: the same facts worked out with and without it, so nothing here can drift from the rules.
+const withLoft = (r, id, n) => { const o = Object.create(r); o.cfg = { ...r.cfg, towers: { ...r.cfg.towers, ...Object.fromEntries((D.isWall(id) ? D.WALLS : [id]).map(k => [k, n])) } }; return o; };
+const PART = /^([^\d]*)([\d.]+)([KMBT]?)([\s\S]*)$/;
+function split(now, base) { // '132' and '105' become '105 + 27'
+  const a = PART.exec(now), b = PART.exec(base); if (!a || !b) return null;
+  const unit = x => x[3] + (x[4][0] === '%' ? '%' : ''), dec = Math.max(...[a, b].map(x => (x[2].split('.')[1] || '').length)), size = x => x[2] * { K: 1e3, M: 1e6, B: 1e9, T: 1e12 }[x[3]];
+  return `${b[2]}${unit(b)} + ${a[3] ? fmt(size(a) - (b[3] ? size(b) : +b[2])) : +(a[2] - b[2]).toFixed(dec) + unit(a)}`;
+}
+const PLAIN = { 'Damage from up there': 'damage of those up there', 'Each healer mends': 'healing', 'Repairs from inside': 'repair speed', 'Resting guards recover': "resting guards' recovery", 'Slam when you cast': 'slam damage', 'Its extra fireball': 'extra fireball', 'Its own nova': 'nova damage', 'Its full rift': 'full rift damage', 'Slows by': 'slowing', 'Damage blocked nearby': 'protection nearby', 'Casting and firing speed nearby': 'attack speed nearby' };
+const SAME = /hits to break|^Next level|^Logs|^Reinforced|^Stone|^Runes/;
+export function loftRaises(r, id) { // what more levels in the Loft make better
+  const n = shopLv(r, id), a = facts(r, id), b = facts(withLoft(r, id, n + 8), id), old = new Map([...a.rows, ...a.more]);
+  return [...b.rows, ...b.more].filter(([k, v]) => old.has(k) && old.get(k) !== v && !SAME.test(k)).map(([k]) => PLAIN[k] || k.replace(/, \d+( leaps)?$/, '').replace(/^./, c => c.toLowerCase()));
+}
+function build(r, id, b) {
+  const f = facts(r, id, b), n = shopLv(r, id);
+  if (n) {
+    const bare = withLoft(r, id, 0), m = b?.max && bare.maxHp(b.type, b.evo, b.lvl), z = facts(bare, id, b && { ...b, max: m, hp: b.hp / b.max * m }), old = new Map([...z.rows, ...z.more]);
+    for (const row of [...f.rows, ...f.more]) if (!SAME.test(row[0]) && old.has(row[0]) && old.get(row[0]) !== row[1]) { const s = split(String(row[1]), String(old.get(row[0]))); if (s) row[2] = s + ' Loft'; }
+  }
+  const up = loftRaises(r, id);
+  f.more.push(['Loft level', n]); if (up.length) f.note = `Each Loft level raises its ${up.length > 1 ? up.slice(0, -1).join(', ') + ' and ' + up.at(-1) : up[0]}. ` + f.note;
+  return f;
+}
+function facts(r, id, b) { // b: the one standing on the map, if any
   const B = b ? b.B : D.BUILD[id], shop = shopLv(r, id), lvl = b ? b.lvl : 1, rows = [], more = [];
   const max = r.maxHp(id);
   if (b) {
-    rows.push(['State', b.prog < 1 ? `Being built, ${Math.floor(b.prog * 100)}%` : b.max && b.hp < b.max ? 'Damaged' : 'Good']);
+    rows.push(['State', b.prog < 1 ? `Being built, ${Math.floor(b.prog * 100)}%` : b.max && b.hp < b.max ? `Damaged, ${pct(b.hp / b.max)} left` : 'Good']);
     if (D.maxLv(id) > 1) rows.push(['Level', `${b.lvl} of ${D.maxLv(id)}`]); if (B.kind === 'tower' && r.hasJob('apprentice')) rows.push(['Apprentices on duty', b.boost ? '+' + pct(b.boost) + ' power' : 'none']);
-    if (b.max) rows.push(['Strength', `${fmt(b.hp)} of ${fmt(b.max)}`]);
+    if (b.max) rows.push(['Strength', fmt(b.max)]);
     rows.push(['Removing returns', fmt(r.refund(b.c)) + ' supplies']);
   } else {
     rows.push(['Cost', fmt(r.placeCost(id)) + ' supplies']); if (max) rows.push(['Strength', fmt(max)]);
@@ -114,7 +138,6 @@ function build(r, id, b) { // b: the one standing on the map, if any
   if (B.kind === 'tower') more.push(...fights(r, id, B, lvl, shop));
   if (b && B.kind === 'tower' && b.lvl < D.TOWER_MAX) more.push(['Next level', id === 'shrine' ? '+' + pct(D.shrineBonus(lvl + 1, shop) * (B.income || 1)) + ' income' : id === 'banner' ? '+' + pct(D.bannerHaste(lvl + 1, shop)) + ' speed' : fmt(r.force(id, B, lvl + 1)) + ' damage'], ['Upgrade cost', fmt(D.upgradeCost(id, lvl)) + ' supplies']);
   if (D.EVOLVE[id] && !b?.evo) more.push(['Evolves into', D.EVOLVE[id].name], ['Needs', (r.knows(id) ? '' : lockShort('evo-' + id) + ', then ') + `level ${D.EVOLVE_LV} and ${fmt(D.evolveCost(id))} supplies`]);
-  more.push(['Loft bonus', `+${pct(D.shopPower(shop) - 1)}, next +${pct(D.shopPower(shop + 1) - 1)}`]);
   const note = !r.unlocked(id) ? 'Unlock: ' + lockText(B.lock) : B.kind === 'wall' ? 'Trolls, rams and warlords break straight through walls. The rest look for a gap first. An upgraded wall keeps standing while builders bring it up to its new strength. New and rebuilt walls start at the best level you have reached this siege, or as high as supplies allow.'
     : B.kind === 'post' ? `${B.crew ? D.JOBS[B.crew].name + ' go there by themselves in battle' + (r.hasJob(B.crew) ? r.jobs[B.crew] ? '. ' : ', but you have none yet: add one under People. ' : ', once you unlock that job. ') : ''}Needs no tower permit. You can have ${B.cap}.` : B.kind === 'trap' ? 'Enemies cannot damage it, and it needs no tower permit.' : `Uses a tower permit. ${B.one ? 'You can have one' : 'You can have two'} of these.`;
   return { title: B.name, img: B.img || id, desc: B.desc + joins(B), rows, more, note };

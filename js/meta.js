@@ -1,7 +1,7 @@
 // Everything that lasts between runs: gold, gems, runes, and what they bought.
 import * as D from './data.js';
 
-export const fresh = () => ({ v: 7, vet: false, hints: {}, hintsOff: false, start: { n: 0, todo: [] }, fresh: [], gold: 0, gems: 0, runes: 0, shop: {}, towers: {}, cards: {}, mastery: {}, equip: [], cardSlots: 1, weapons: {}, best: {}, claimed: [], plan: [], last: [], auto: true, autoWall: true, autoHorn: false, autoCast: false, autoRecruit: false, jobs: { builder: 1, bowman: 1, gatherer: 1 }, tier: 1, runs: 0, kills: 0, speed: 1, fast: 0, mute: false, snap: null, tot: {}, deeds: {}, day: null, gifts: { chest: 0, days: [], week: '', month: '', owed: [] }, fest: null, looks: {} });
+export const fresh = () => ({ v: 7, vet: false, hints: {}, hintsOff: false, start: { n: 0, todo: [] }, fresh: [], gold: 0, gems: 0, runes: 0, shop: {}, towers: {}, cards: {}, mastery: {}, equip: [], cardSlots: 1, weapons: {}, best: {}, claimed: [], plan: [], last: [], auto: true, autoWall: true, autoHorn: false, autoCast: false, autoRecruit: false, jobs: { builder: 1, bowman: 1, gatherer: 1 }, tier: 1, runs: 0, kills: 0, speed: 1, fast: 0, mute: false, snap: null, tot: {}, deeds: {}, log: [], day: null, gifts: { chest: 0, days: [], week: '', month: '', owed: [] }, fest: null, looks: {} });
 
 export class Meta {
   constructor(data) {
