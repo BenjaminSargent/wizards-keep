@@ -9,6 +9,7 @@ import { info } from './info.js';
 import { Coach } from './coach.js';
 import { sound, wake, setMuted } from './audio.js';
 import { Stats } from './stats.js';
+import { Notes, MOODS, NOTE_MAX } from './notes.js';
 import { Cloud, tidy, pretty } from './cloud.js';
 import { offline, start as startOffline, lookForUpdate } from './offline.js';
 
@@ -28,7 +29,7 @@ function save() {
     localStorage.setItem(KEY, JSON.stringify(meta.d));
   } catch { if (!warned) { warned = true; toast('<b>Your progress is not being saved.</b> This browser is blocking storage, or it is full.'); } }
 }
-const stats = new Stats(meta);
+const stats = new Stats(meta), notes = new Notes();
 const cloud = new Cloud(() => JSON.stringify(meta.d)); cloud.tidied(localStorage.getItem(KEY));
 function retire() { stale = true; paused = true; modal('<h2>Open somewhere else</h2><p>The game was opened in another tab, and your newest progress is there.</p><button class="btn gold big" data-act="reload">Play here instead</button>'); }
 setMuted(meta.d.mute);
@@ -95,7 +96,7 @@ const pages = {
     ${s ? `<button class="btn gold big" data-act="resume">Continue siege · wave ${s.wave}</button><div style="height:8px"></div><button class="btn big" data-act="start">Start a new siege</button>` : `<button class="btn gold big" data-act="start">Defend the castle</button>`}
     ${meta.past(5) ? festBtn() : ''}${meta.past(D.DAILY_AFTER) ? dailyBtn() : ''}${meta.past(10) ? `<button class="btn big" style="margin-top:8px;font-size:15px" data-act="plan">Plan your defenses${d.plan.length ? ` · ${d.plan.length} piece${d.plan.length > 1 ? 's' : ''}` : ''}</button>` : ''}
     ${next ? `<div style="margin-top:14px"><small>Next reward at wave ${next.w}: ${reward(next)}</small><div class="meter"><i style="width:${Math.min(100, best / next.w * 100)}%"></i></div></div>` : ''}
-    ${t === meta.maxTier() && t < D.TIERS ? `<p style="margin-top:10px">Hold out to wave ${D.tierWave(t)} here to travel on to ${D.landName(t + 1)}${D.keepFor(t + 1) !== D.keepFor(t) ? ', where your wizard and tower grow mightier' : ''}.</p>` : ''}${cloud.on || meta.past(10) ? `<button class="btn" style="margin:16px auto 0;display:block;font-size:13.5px" data-act="cloud">Cloud save: ${cloudState()}</button>` : ''}${offline.fresh ? `<button class="btn gold" style="margin:16px auto 0;display:block" data-act="update">A new version is ready: load it</button>` : ''}<p class="ver">Version ${D.VERSION} · Pocket Change Games</p>`;
+    ${t === meta.maxTier() && t < D.TIERS ? `<p style="margin-top:10px">Hold out to wave ${D.tierWave(t)} here to travel on to ${D.landName(t + 1)}${D.keepFor(t + 1) !== D.keepFor(t) ? ', where your wizard and tower grow mightier' : ''}.</p>` : ''}${cloud.on || meta.past(10) ? `<button class="btn" style="margin:16px auto 0;display:block;font-size:13.5px" data-act="cloud">Cloud save: ${cloudState()}</button>` : ''}${offline.fresh ? `<button class="btn gold" style="margin:16px auto 0;display:block" data-act="update">A new version is ready: load it</button>` : ''}<p class="ver">Version ${D.VERSION} · Pocket Change Games</p><button class="tell" data-act="note">Send feedback</button>`;
   },
   shop() { return room ? roomPage() : keepPage(); },
   cards() {
@@ -404,6 +405,7 @@ function finish() {
     ${recap('Enemies slain', [['Total', fmt(run.kills)], ...Object.entries(T.slain).sort((a, b) => b[1] - a[1]).map(([k, n]) => [D.ENEMIES[k].name, fmt(n)])])}
     ${recap('Your side', [['People lost', run.lost + run.recruits + (T.back || 0)], ...(T.healed ? [['Health mended', fmt(T.healed)]] : []), ['Buildings destroyed', T.ruined], ['Supplies carried home', fmt(T.supplies)]])}
     ${run.plan.length && !samePlan(run.plan, meta.d.plan) ? `<button class="btn" data-act="keepLayout">${meta.d.plan.length ? 'Replace my plan with this layout' : 'Save this layout as my plan'}</button>` : ''}
+    ${!meta.d.vet && meta.d.runs >= 2 && meta.d.runs <= 6 ? '<button class="btn ask" data-act="note"><b>How is the game so far?</b><small>Tell the maker what you like, or what got in your way</small></button>' : '<button class="tell" data-act="note">Send feedback</button>'}
     <div class="ends"><button class="btn gold big" data-act="home" data-v="shop">Spend gold</button><button class="btn" data-act="again">Defend again</button></div>`);
   $('#modal .box').scrollTop = 0;
 }
@@ -411,8 +413,16 @@ const cloudState = () => !cloud.on ? 'off' : clash ? 'needs you' : cloud.error ?
 function looks() { const l = meta.d.looks; view.lanterns = scene.lanterns = !!l.lanterns && !l.off; }
 function settings() {
   const d = meta.d, row = (n, on, a) => `<button class="set" data-act="${a}"><span>${n}</span><b class="${on === true ? 'on' : ''}">${on === true ? 'On' : on === false ? 'Off' : on}</b></button>`;
-  modal(`<h2>Settings</h2><div class="sets">${row('Sound', !d.mute, 'muteSet')}${row('Hints', !d.hintsOff, 'hints')}${row('Cloud save', cloudState().replace(/^./, c => c.toUpperCase()), 'cloud')}${row('Plays offline', offline.ready ? 'Ready' : offline.failed || !navigator.serviceWorker ? 'Not here' : 'Not yet', 'offlineInfo')}${row('Screen fit', 'Check', 'fit')}${d.looks.lanterns ? row('Tower lanterns', !d.looks.off, 'lanternSet') : ''}${row('Share play stats', stats.on, 'statsInfo')}</div><button class="btn gold" data-act="close">Done</button><button class="btn red" data-act="erase1">Start from the beginning</button><button class="btn" data-act="credits">Credits</button><p class="ver">Wizard's Keep ${D.VERSION}</p>`);
+  modal(`<h2>Settings</h2><div class="sets">${row('Sound', !d.mute, 'muteSet')}${row('Hints', !d.hintsOff, 'hints')}${row('Cloud save', cloudState().replace(/^./, c => c.toUpperCase()), 'cloud')}${row('Plays offline', offline.ready ? 'Ready' : offline.failed || !navigator.serviceWorker ? 'Not here' : 'Not yet', 'offlineInfo')}${row('Screen fit', 'Check', 'fit')}${d.looks.lanterns ? row('Tower lanterns', !d.looks.off, 'lanternSet') : ''}${row('Share play stats', stats.on, 'statsInfo')}</div><button class="btn gold" data-act="close">Done</button><button class="btn red" data-act="erase1">Start from the beginning</button><div class="pairb"><button class="btn" data-act="note">Send feedback</button><button class="btn" data-act="credits">Credits</button></div><p class="ver">Wizard's Keep ${D.VERSION}</p>`);
 }
+// Feedback from the player. It opens over another panel at times, and goes back to it.
+let mood = -1, noteFrom = null;
+function notePanel() {
+  mood = -1; modal(`<h2>How is it so far?</h2><div class="moods">${MOODS.map((m, i) => `<button data-act="mood" data-v="${i}" aria-pressed="false"><img src="assets/${['heart', 'moon', 'bones'][i]}.png" alt="">${m}</button>`).join('')}</div>
+    <textarea id="note" maxlength="${NOTE_MAX}" rows="5" placeholder="What did you like? Where were you stuck, bored or confused?" aria-label="Your feedback"></textarea><p id="notesay"></p>
+    <button class="btn gold" data-act="noteSend">Send</button><button class="btn" data-act="noteBack">Not now</button><p><small>Sent without your name, along with the wave you reached, the game's version and your screen size. Please leave out personal details.</small></p>`);
+}
+function noteDone() { if (noteFrom) { const m = $('#modal'); m.innerHTML = noteFrom; m.hidden = false; } else closeModal(); noteFrom = null; }
 function leave(p) { run = null; endShown = false; page = p; $('#battle').hidden = true; $('#home').hidden = false; closeModal(); home(); $('#page').scrollTop = 0; }
 
 // --- cloud saves ---------------------------------------------------------------------
@@ -475,6 +485,13 @@ setInterval(() => { if (!document.hidden) sync(); }, 20000);
 const many = (n, f) => { let ok = false; for (let i = 0; i < n && f(); i++) ok = true; sound(ok ? 'buy' : 'no'); };
 const act = {
   hintOk() { coach.ok(meta.d); }, folkHelp() { wasPaused = paused; paused = infoOpen = true; modal(`<h2>Your people</h2>${[['Jobs', '+1 moves the healthiest person from the busiest other job. Between waves everyone helps collect drops.'], ['Orders', 'Go out or Stay inside applies during battle. Anyone inside the tower is safe.'], ['Wounds', 'Wounds last until a healer mends them. The badly hurt take shelter by themselves.'], ['The fallen', 'One comes back free after each wave. Auto-replace pays for the rest between waves, before anything is built. Each one costs more than the last.'], ['Ranks', 'People who last enough waves rise to Veteran, Elite and Champion: tougher, and better at their work.'], ['More people', 'Train them under Utility, and toughen them under Defense.']].map(([a, b]) => `<p style="text-align:left"><b>${a}.</b> ${b}</p>`).join('')}<button class="btn gold" data-act="closeInfo">Got it</button>`); },
+  note() { const m = $('#modal'); noteFrom = m.hidden ? null : m.innerHTML; notePanel(); }, mood(v, b) { mood = +v; $('#notesay').textContent = ''; for (const o of b.parentNode.children) { o.classList.toggle('on', o === b); o.setAttribute('aria-pressed', o === b); } }, noteBack() { noteDone(); },
+  async noteSend() {
+    const text = $('#note').value; if (mood < 0 && !text.trim()) { $('#notesay').textContent = 'Pick one above, or write a few words.'; return; }
+    const at = { v: D.VERSION, ...(run && !run.planner ? { t: run.tier, w: run.wave } : { t: meta.d.tier }), best: stats.far(), runs: meta.d.runs, app: sizes().app, size: `${innerWidth}x${innerHeight}` };
+    modal('<h2>Thank you!</h2><p>Sending...</p>'); const r = await notes.add(mood < 0 ? 1 : mood, text, at, D.today());
+    modal(`<h2>Thank you!</h2><p>${{ sent: 'Your feedback is on its way to the maker of the game.', waiting: 'It is saved on this device and will be sent once a connection gets through.', enough: 'That is a lot of feedback for one day! Please send more tomorrow.' }[r]}</p><button class="btn gold" data-act="noteBack">Done</button>`);
+  },
   settings() { settings(); }, credits() { modal(`<h2>Credits</h2><img class="studio" src="assets/brand/logo.png" alt="Pocket Change Games"><p><b>Wizard's Keep</b><br>A Pocket Change Games game</p><p><small>Pixel art made with PixelLab</small></p><a class="btn" href="privacy.html" target="_blank" rel="noopener">Privacy</a><button class="btn gold" data-act="settings">Back</button><p class="ver">Version ${D.VERSION}</p>`); },
   offlineInfo() { modal(`<h2>Playing offline</h2><p>${offline.ready ? 'The whole game is stored on this device. It opens and plays without a connection.' : 'The game is not stored on this device yet. Keep it open for a minute with a good connection, then look here again.'}</p><p>Your progress is always saved on this device first.${cloud.on ? ' Your cloud save catches up when you are back online.' : ''}</p><button class="btn gold" data-act="settings">Back</button>`); },
   statsInfo() { modal(`<h2>Play stats</h2><p>To see where the game gets too hard or dull, it sends how far you got, how long you played and how sieges ended.</p><p>It uses a random number for this device. It never sends your name, your save code or anything else about you. Turning this off also deletes what this device sent.</p><button class="btn gold" data-act="statsSet">${stats.on ? 'Turn it off' : 'Turn it on'}</button><a class="btn" href="privacy.html" target="_blank" rel="noopener">Privacy</a><button class="btn" data-act="settings">Back</button>`); }, statsSet() { stats.toggle(); settings(); },
@@ -528,7 +545,7 @@ const act = {
   autoWall() { const on = !(run.auto && run.autoWall); run.autoWall = meta.d.autoWall = on; if (on) run.auto = meta.d.auto = true; },
   first() { const b = run.grid[view.sel], v = !b.first; for (const o of run.grid) if (o) o.first = false; b.first = v; sound('buy'); }, remove() { run.remove(view.sel); view.sel = -1; cleared = null; keepPlan(); sound('crumble'); },
   speed() { meta.d.speed = meta.d.speed % D.MAX_SPEED + 1; meta.d.fast = 0; },
-  pause() { paused = true; modal(`<h2>Paused</h2><button class="btn gold big" data-act="unpause">Keep fighting</button><button class="btn" data-act="goHome">Save and go home</button><button class="btn" data-act="mute">Sound on or off</button><button class="btn red" data-act="retreat">End the siege, keep the gold</button><p class="ver">Version ${D.VERSION}</p>`); },
+  pause() { paused = true; modal(`<h2>Paused</h2><button class="btn gold big" data-act="unpause">Keep fighting</button><button class="btn" data-act="goHome">Save and go home</button><button class="btn" data-act="mute">Sound on or off</button><button class="btn" data-act="note">Send feedback</button><button class="btn red" data-act="retreat">End the siege, keep the gold</button><p class="ver">Version ${D.VERSION}</p>`); },
   unpause() { paused = false; closeModal(); }, retreat() { paused = false; run.over = true; finish(); }, home(v) { leave(v); }, again() { endShown = false; if (run.daily) { meta.daily(); beginDaily(); } else begin(); },
   ...cloudActs, ...fitActs,
 };
@@ -636,7 +653,7 @@ function frame(t) {
 }
 // iPhones ignore a web app's wish to stay upright, and turning one there and back leaves the page scrolled up by the height of the clock, more than once
 // and only after the resize event. So the page is put back whenever it has moved, and on its side the game waits behind a cover.
-const typing = () => document.activeElement?.tagName === 'INPUT';
+const typing = () => /^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName);
 function unscroll() { const d = document.scrollingElement; if (!typing() && (scrollY || d.scrollTop || document.body.scrollTop || $('#app').scrollTop)) { scrollTo(0, 0); d.scrollTop = document.body.scrollTop = $('#app').scrollTop = 0; } }
 function settle() {
   if (!typing()) { sideways = innerWidth > innerHeight && innerHeight < 500 && matchMedia('(pointer:coarse)').matches; $('#turn').hidden = !sideways; }
@@ -663,4 +680,4 @@ startOffline(() => { if (!touched && !run && !stale) return location.reload(); i
 view = new View($('#cv')); wireCanvas($('#cv')); looks();
 if (location.hostname === 'localhost') window.game = { meta, get run() { return run; }, view, save, home };
 // Wait a moment for a newer cloud save, but never hold the game up for long.
-Promise.all([loadArt(n => window.keepLoading?.(n)), Promise.race([look(), new Promise(r => setTimeout(r, 2500))])]).then(() => { if (stale) return; stats.open(!meta.d.runs, matchMedia('(display-mode: standalone)').matches || navigator.standalone ? 'icon' : 'browser'); home(); requestAnimationFrame(t => { lastT = t; frame(t); }); dispatchEvent(new Event('keep-ready')); });
+Promise.all([loadArt(n => window.keepLoading?.(n)), Promise.race([look(), new Promise(r => setTimeout(r, 2500))])]).then(() => { if (stale) return; notes.send(); stats.open(!meta.d.runs, matchMedia('(display-mode: standalone)').matches || navigator.standalone ? 'icon' : 'browser'); home(); requestAnimationFrame(t => { lastT = t; frame(t); }); dispatchEvent(new Event('keep-ready')); });
