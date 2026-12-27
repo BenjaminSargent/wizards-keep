@@ -13,8 +13,8 @@
 <link rel="icon" href="assets/icon.png">
 <link rel="apple-touch-icon" href="assets/icon.png">
 <!-- versions: tools/publish.sh keeps this block up to date, so a phone never mixes files from two versions -->
-<link rel="stylesheet" href="style.css?v=55">
-<script type="importmap">{"imports": {"./js/alive.js": "./js/alive.js?v=55", "./js/anims.js": "./js/anims.js?v=55", "./js/audio.js": "./js/audio.js?v=55", "./js/cloud.js": "./js/cloud.js?v=55", "./js/coach.js": "./js/coach.js?v=55", "./js/data.js": "./js/data.js?v=55", "./js/info.js": "./js/info.js?v=55", "./js/land.js": "./js/land.js?v=55", "./js/main.js": "./js/main.js?v=55", "./js/meta.js": "./js/meta.js?v=55", "./js/notes.js": "./js/notes.js?v=55", "./js/offline.js": "./js/offline.js?v=55", "./js/planner.js": "./js/planner.js?v=55", "./js/render.js": "./js/render.js?v=55", "./js/scene.js": "./js/scene.js?v=55", "./js/sim.js": "./js/sim.js?v=55", "./js/stats.js": "./js/stats.js?v=55"}}</script>
+<link rel="stylesheet" href="style.css?v=56">
+<script type="importmap">{"imports": {"./js/alive.js": "./js/alive.js?v=56", "./js/anims.js": "./js/anims.js?v=56", "./js/audio.js": "./js/audio.js?v=56", "./js/cloud.js": "./js/cloud.js?v=56", "./js/coach.js": "./js/coach.js?v=56", "./js/data.js": "./js/data.js?v=56", "./js/info.js": "./js/info.js?v=56", "./js/land.js": "./js/land.js?v=56", "./js/main.js": "./js/main.js?v=56", "./js/meta.js": "./js/meta.js?v=56", "./js/notes.js": "./js/notes.js?v=56", "./js/offline.js": "./js/offline.js?v=56", "./js/planner.js": "./js/planner.js?v=56", "./js/render.js": "./js/render.js?v=56", "./js/scene.js": "./js/scene.js?v=56", "./js/sim.js": "./js/sim.js?v=56", "./js/stats.js": "./js/stats.js?v=56"}}</script>
 <script type="module">import './js/main.js';</script>
 <!-- /versions -->
 </head>
@@ -26,7 +26,7 @@
 (() => {
   const el = document.getElementById('splash'), cv = el.firstChild, g = cv.getContext('2d'), bar = el.querySelector('i'), pic = src => { const i = new Image(); i.src = src; return i; };
   let seen = null; try { seen = sessionStorage.getItem('splash'); sessionStorage.setItem('splash', '1'); } catch { /* private mode: just show it */ }
-  const COLS = 8, FRAMES = 48, FPS = 24, HOLD = 650, LAND = 30, still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const COLS = 8, FRAMES = 48, FPS = 24, HOLD = 1150, LAND = 30, still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let t = seen ? 1e6 : 0, last = 0, over = false, ready = false, skip = false;
   const size = () => { const k = Math.min(innerWidth / 224, innerHeight / 270, 4); cv.style.width = 320 * k + 'px'; cv.style.height = 224 * k + 'px'; };
   const end = () => { if (over) return; over = true; removeEventListener('resize', size); el.style.opacity = 0; el.style.pointerEvents = 'none'; setTimeout(() => el.remove(), 320); };
