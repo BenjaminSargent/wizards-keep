@@ -39,6 +39,8 @@ export class Meta {
     if (d.snap) { d.snap.mana += back([15, 1.12], d.snap.lv?.goldWave); if (d.snap.lv) delete d.snap.lv.goldWave; }
     d.v = 5;
   }
+  notePay(now = Date.now()) { const n = this.d.noted; return !n ? D.NOTE_PAY.first : now - n >= D.NOTE_PAY.days * 864e5 || now < n - 864e5 ? D.NOTE_PAY.again : 0; } // gems the next written note earns
+  payNote(text, now = Date.now()) { const g = text.trim().length >= D.NOTE_PAY.min ? this.notePay(now) : 0; if (g) { this.d.gems += g; this.d.noted = now; } return g; }
   tidyUpgrades() { // Moneylender is gone and Soul Siphon is part of Mending Stone: everything spent on them comes back
     const d = this.d, back = (c, l) => { let v = 0; for (let i = 0; i < (l || 0); i++) v += D.cost(c, i); return v; };
     for (const [id, shop, run] of [['interest', [120, 1.13], [30, 1.13]], ['steal', [200, 1.12], [40, 1.12]]]) {

@@ -97,3 +97,9 @@ The menus were redesigned in 1.42 to 1.45 so the game stands apart from other to
 ## Who does the damage
 
 The wizard is meant to be the star. In a well-upgraded siege his bolts and specials do 55-65% of the damage, towers and people most of the rest, and Briar Walls and pits under a quarter: they buy time. `S.aim` (Far Sight) and overcharge strengthen the specials he casts (`S.spell`); Stormcall scales from Bolt Power alone, because it rides on every bolt. Save version 7 removed Moneylender and folded Soul Siphon into Mending Stone, with refunds (`tidyUpgrades` in `js/meta.js`).
+
+## Computer screens and feedback
+
+At 960x540 and up, wider than tall, `layout()` in `js/main.js` puts the `pc` class on the page: specials and the horn on the left, the map in the middle, building and upgrades on the right. All of its styles start with `.pc` at the end of `style.css`. `say()` turns "tap" into "click" there. Keys press the buttons on screen (`KEYS`), and pointing at anything with `data-info` shows its details.
+
+Players send notes with `js/notes.js`; run `tools/supabase_notes.sql` once in Supabase to receive them, and `node tools/report.mjs` to read them. Written notes earn gems (`NOTE_PAY`), the same for praise and complaints.

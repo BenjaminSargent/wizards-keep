@@ -30,8 +30,8 @@ export const STEPS = [
 ];
 
 export class Coach {
-  constructor(root) {
-    this.root = root; this.el = document.createElement('div'); this.el.id = 'coach'; this.el.hidden = true;
+  constructor(root, say = s => s) {
+    this.root = root; this.say = say; this.el = document.createElement('div'); this.el.id = 'coach'; this.el.hidden = true;
     this.el.innerHTML = '<div class="ring"></div><div class="hand"></div><div class="tip" role="status"><span></span><button data-act="hintOk">Got it</button></div>'; root.append(this.el);
     [this.ring, this.hand, this.tip] = this.el.children; this.now = null; this.t = 0;
   }
@@ -44,7 +44,7 @@ export class Coach {
     if (!s) { this.el.hidden = true; return; }
     this.t += dt; if (s.ttl && this.t > s.ttl) { d.hints[s.id] = 1; this.el.hidden = true; return; }
     const sel = s.at?.(c), t = sel ? this.root.querySelector(sel) : null, base = this.root.getBoundingClientRect(); if (sel && !t) { this.el.hidden = true; return; }
-    const text = typeof s.text === 'function' ? s.text(c) : s.text, span = this.tip.firstChild; if (span.textContent !== text) span.textContent = text; this.el.hidden = false;
+    const text = this.say(typeof s.text === 'function' ? s.text(c) : s.text), span = this.tip.firstChild; if (span.textContent !== text) span.textContent = text; this.el.hidden = false;
     this.hand.hidden = !s.draw; this.ring.hidden = !t;
     let r = t && t.getBoundingClientRect();
     if (r) Object.assign(this.ring.style, { left: r.left - base.left - 4 + 'px', top: r.top - base.top - 4 + 'px', width: r.width + 8 + 'px', height: r.height + 8 + 'px' });

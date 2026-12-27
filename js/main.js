@@ -39,8 +39,14 @@ let run = null, banked = null, paused = false, page = 'siege', mapOpen = false, 
 const cur = (k, v) => `<span class="cur"><img src="assets/${k}.png" alt="${{ gold: 'Gold', gem: 'Gems', rune: 'Runes', supply: 'Supplies', ember: 'Flames' }[k]}">${v}</span>`;
 const reward = m => [m.name && `<b>${m.name}</b>`, m.also && `<b class="head">${m.alsoName}</b>`, m.gems && cur('gem', m.gems), m.runes && cur('rune', m.runes)].filter(Boolean).join(' ');
 
+// A computer screen gets the wide layout, with the controls beside the map, and words for a mouse.
+let pc = false;
+const isWide = () => innerWidth >= 960 && innerHeight >= 540 && innerWidth > innerHeight * 1.2;
+const say = s => !pc ? s : s.replace(/Tap to see its range, tap again to (build|place)\./g, 'Click a spot to $1 it.').replace(/Tap a spot to see how far it reaches\. Tap the same spot again to build\./, 'Point at a spot to see how far it reaches, then click to build.').replace(/\bDrag your finger across\b/g, 'Hold the mouse button and drag across').replace(/\bHold anything\b/g, 'Point at anything').replace(/\bTap\b/g, 'Click').replace(/\btap\b/g, 'click');
+
 // Update only what changed, so a tap is never lost to a redraw and scrolling stays put.
 function paint(el, html) {
+  html = say(html);
   if (el._h === html) return; el._h = html;
   const t = document.createElement('template'); t.innerHTML = html; morph(el, t.content);
 }
@@ -58,8 +64,8 @@ function morph(a, b) {
   });
   x.slice(y.length).forEach(n => n.remove());
 }
-function toast(html, slow) { const d = document.createElement('div'); d.className = 'toast' + (slow ? ' slow' : ''); d.innerHTML = html; $('#toasts').append(d); setTimeout(() => d.remove(), slow ? 5600 : 3400); }
-function modal(html) { const m = $('#modal'); m.innerHTML = `<div class="box">${html}</div>`; m.hidden = false; }
+function toast(html, slow) { const d = document.createElement('div'); d.className = 'toast' + (slow ? ' slow' : ''); d.innerHTML = say(html); $('#toasts').append(d); setTimeout(() => d.remove(), slow ? 5600 : 3400); }
+function modal(html) { const m = $('#modal'); m.innerHTML = `<div class="box">${say(html)}</div>`; m.hidden = false; hideTip(); }
 const closeModal = () => { $('#modal').hidden = true; };
 
 // --- home screens -------------------------------------------------------------
@@ -96,9 +102,9 @@ const pages = {
     ${s ? `<button class="btn gold big" data-act="resume">Continue siege · wave ${s.wave}</button><div style="height:8px"></div><button class="btn big" data-act="start">Start a new siege</button>` : `<button class="btn gold big" data-act="start">Defend the castle</button>`}
     ${meta.past(5) ? festBtn() : ''}${meta.past(D.DAILY_AFTER) ? dailyBtn() : ''}${meta.past(10) ? `<button class="btn big" style="margin-top:8px;font-size:15px" data-act="plan">Plan your defenses${d.plan.length ? ` · ${d.plan.length} piece${d.plan.length > 1 ? 's' : ''}` : ''}</button>` : ''}
     ${next ? `<div style="margin-top:14px"><small>Next reward at wave ${next.w}: ${reward(next)}</small><div class="meter"><i style="width:${Math.min(100, best / next.w * 100)}%"></i></div></div>` : ''}
-    ${t === meta.maxTier() && t < D.TIERS ? `<p style="margin-top:10px">Hold out to wave ${D.tierWave(t)} here to travel on to ${D.landName(t + 1)}${D.keepFor(t + 1) !== D.keepFor(t) ? ', where your wizard and tower grow mightier' : ''}.</p>` : ''}${cloud.on || meta.past(10) ? `<button class="btn" style="margin:16px auto 0;display:block;font-size:13.5px" data-act="cloud">Cloud save: ${cloudState()}</button>` : ''}${offline.fresh ? `<button class="btn gold" style="margin:16px auto 0;display:block" data-act="update">A new version is ready: load it</button>` : ''}<p class="ver">Version ${D.VERSION} · Pocket Change Games</p><button class="tell" data-act="note">Send feedback</button>`;
+    ${t === meta.maxTier() && t < D.TIERS ? `<p style="margin-top:10px">Hold out to wave ${D.tierWave(t)} here to travel on to ${D.landName(t + 1)}${D.keepFor(t + 1) !== D.keepFor(t) ? ', where your wizard and tower grow mightier' : ''}.</p>` : ''}${cloud.on || meta.past(10) ? `<button class="btn" style="margin:16px auto 0;display:block;font-size:13.5px" data-act="cloud">Cloud save: ${cloudState()}</button>` : ''}${offline.fresh ? `<button class="btn gold" style="margin:16px auto 0;display:block" data-act="update">A new version is ready: load it</button>` : ''}<p class="ver">Version ${D.VERSION} · Pocket Change Games</p><button class="tell" data-act="note">Send feedback${meta.notePay() ? cur('gem', '+' + meta.notePay()) : ''}</button>`;
   },
-  shop() { return room ? roomPage() : keepPage(); },
+  shop() { if (pc) { room ||= 'spire'; return `<div>${keepPage()}</div><div>${roomPage()}</div>`; } return room ? roomPage() : keepPage(); },
   cards() {
     const d = meta.d, sc = D.CARD_SLOT_COST[d.cardSlots], done = Object.keys(D.CARDS).every(id => (d.cards[id] || 0) >= D.CARD_COPIES.at(-1));
     const ring = Array.from({ length: D.CARD_SLOT_COST.length }, (_, i) => { const a = i / D.CARD_SLOT_COST.length * Math.PI * 2 - Math.PI / 2, at = `style="left:calc(50% + ${Math.round(Math.cos(a) * 112)}px);top:${Math.round(136 + Math.sin(a) * 92)}px"`, id = d.equip[i], C = D.CARDS[id];
@@ -133,7 +139,7 @@ function keepPage() {
   return `<div class="keep"><div class="crown"><img src="${portrait(K.img)}" alt=""></div><div class="floors">${Object.entries(D.ROOMS).map(([k, R]) => {
     const loft = k === 'loft', ids = loft ? D.CHOICES.filter(openB) : roomStats(k).filter(openStat), n = loft ? ids.filter(id => meta.d.gold >= meta.towerShopCost(id)).length : ids.filter(canStudy).length;
     const first = ids.length ? '' : (loft ? D.CHOICES.map(id => D.BUILD[id].lock) : roomStats(k).map(id => D.STATS[id].lock)).filter(Boolean).sort((a, b) => order(a) - order(b))[0];
-    return `<button class="floor ${k} ${ids.length ? '' : 'shut'}" data-act="room" data-v="${k}"><span class="who"><img src="${faceOf(k)}" alt=""></span><span class="what"><b>${R.name}</b><small>${ids.length ? R.sub : lockName(first)}</small><span class="ics">${ids.slice(0, 8).map(id => `<img src="${loft ? icon(id) : `assets/${D.STAT_IMG[id]}.png`}" alt="">`).join('')}</span></span>${n ? `<em>${n} ready</em>` : ''}</button>`;
+    return `<button class="floor ${k} ${ids.length ? '' : 'shut'} ${pc && room === k ? 'here' : ''}" data-act="room" data-v="${k}"><span class="who"><img src="${faceOf(k)}" alt=""></span><span class="what"><b>${R.name}</b><small>${ids.length ? R.sub : lockName(first)}</small><span class="ics">${ids.slice(0, 8).map(id => `<img src="${loft ? icon(id) : `assets/${D.STAT_IMG[id]}.png`}" alt="">`).join('')}</span></span>${n ? `<em>${n} ready</em>` : ''}</button>`;
   }).join('')}</div></div><p class="foot">What you learn here lasts forever: every siege starts with it.</p>`;
 }
 function roomPage() {
@@ -205,7 +211,7 @@ function home() {
   paint($('#purse'), cur('gold', fmt(Math.floor(d.gold))) + cur('gem', d.gems) + cur('rune', d.runes) + `<span class="sp"></span><button class="sq" data-act="settings" aria-label="Settings"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="5.5" stroke-width="3.5"/><circle cx="12" cy="12" r="9" stroke-width="3.5" stroke-dasharray="3.53 3.54"/></svg></button>`);
   const dots = { rewards: Object.keys(D.DEEDS).some(id => meta.deedReady(id)), shop: Object.keys(D.STATS).some(id => (!D.STATS[id].lock || meta.unlocks().has(D.STATS[id].lock)) && (d.shop[id] || 0) < D.STATS[id].max && d.gold >= meta.shopCost(id)), cards: d.gems >= D.CARD_COST, arcana: Object.entries(meta.specials()).some(([id, o]) => Object.keys(D.WEAPONS[id].tracks).some(k => (o[k] || 0) < D.WEAPON_MAX && d.runes >= D.weaponCost(o[k] || 0))) };
   paint($('#nav'), Object.entries(PAGES).map(([k, [n, i]]) => `<button data-act="page" data-v="${k}" class="${page === k ? 'on' : ''} ${shut[k]?.() ? 'shut' : dots[k] ? 'dot' : ''}"><img src="assets/${i}.png" alt="">${n}</button>`).join(''));
-  paint($('#page'), pages[page]());
+  $('#page').className = page === 'siege' && mapOpen ? 'map' : page; paint($('#page'), pages[page]());
 }
 
 // --- battle screen --------------------------------------------------------------
@@ -218,16 +224,16 @@ function hud() {
   $('#hp i').style.transform = `scaleX(${Math.max(0, run.hp / run.S.health)})`;
   const ph = run.card('phoenix'); paint($('#hp b'), ph ? `<em data-info="phoenix" class="${run.usedPhoenix ? 'burning' : ''}" aria-label="Phoenix ${run.usedPhoenix ? 'burning' : 'ready'}">${run.usedPhoenix ? `<u>+${Math.round(run.fervor() * 100)}%</u>` : ''}<img src="assets/phoenix.png" alt=""></em>` : ''); $('#hp').classList.toggle('reborn', run.rebornT > 0);
   $('#hp span').textContent = run.rebornT > 0 ? `Reborn! Safe for ${Math.ceil(run.rebornT)}s` : `Castle ${fmt(Math.min(run.S.health, Math.ceil(Math.max(0, run.hp))))} / ${fmt(run.S.health)}`;
-  const lead = run.cfg.unlocks.has('up-folk'); $('#horn').hidden = !run.calm; $('#spells').hidden = run.calm; $('#bell').hidden = run.calm || !lead;
+  const lead = run.cfg.unlocks.has('up-folk'); $('#horn').hidden = !run.calm; $('#spells').hidden = run.calm && !pc; $('#bell').hidden = run.calm || !lead;
   const out = run.folk.filter(f => !f.in).length;
   paint($('#bell'), allIn() ? `<button class="chip on" data-act="bell"><img src="assets/up-folk.png" alt=""><span>Send out</span></button>` : `<button class="chip" data-act="bell" aria-label="Everyone inside: ${out} of ${run.folk.length} people are outside"><img src="assets/up-folk.png" alt=""><span>All inside!</span>${out ? `<b>${out}</b>` : ''}</button>`);
   const w = run.wave, F = D.fronts(w), nf = w > 1 && F.find(f => f.w === w);
-  paint($('#horn'), `<button class="btn gold" data-act="horn">Sound the horn · wave ${w}</button>${meta.past(5) ? `<button class="chip ${run.autoHorn ? 'on' : ''}" data-act="autoHorn">Auto ${run.autoHorn ? 'on' : 'off'}</button>` : ''}`);
+  paint($('#horn'), `<button class="btn gold" data-act="horn">Sound the horn${pc ? `<small>Wave ${w}</small>` : ` · wave ${w}`}</button>${meta.past(5) ? `<button class="chip ${run.autoHorn ? 'on' : ''}" data-act="autoHorn">Auto ${run.autoHorn ? 'on' : 'off'}</button>` : ''}`);
   $('#foes').hidden = !run.calm; $('#foes').textContent = nf ? `New attack from the ${nf.name}!` : `Attack from the ${F.map(f => f.name).join(', ')}`;
   if (run.calm && view.aiming) view.aiming = null;
   const sp = Object.keys(run.cfg.weapons).filter(id => !D.WEAPONS[id].passive);
-  paint($('#spells'), sp.map(id => { const t = Math.max(0, run.timers[id] || 0), W = D.WEAPONS[id]; return `<button data-act="cast" data-v="${id}" data-info="spec:${id}" aria-label="${W.name}" class="${view.aiming === id ? 'aim' : ''} ${t > 0 || run.calm ? 'wait' : ''}" style="--f:${(t / run.weapon(id, 'cd') * 100).toFixed(0)}%"><img src="assets/${W.img}.png" alt="">${t > 0 ? `<b>${Math.ceil(t)}</b>` : ''}</button>`; }).join('') + (sp.length ? `<button class="auto ${run.autoCast ? 'on' : ''}" data-act="autoCast">Auto</button>` : '<small>Your first special unlocks at wave 3</small>'));
-  $('#aimhint').hidden = !view.aiming; if (view.aiming) $('#aimhint').textContent = `Tap a target for ${D.WEAPONS[view.aiming].name}, or tap the spell again for the thickest group`;
+  paint($('#spells'), sp.map((id, i) => { const t = Math.max(0, run.timers[id] || 0), W = D.WEAPONS[id]; return `<button data-act="cast" data-v="${id}" data-info="spec:${id}" aria-label="${W.name}" class="${view.aiming === id ? 'aim' : ''} ${t > 0 || run.calm ? 'wait' : ''}" style="--f:${(t / run.weapon(id, 'cd') * 100).toFixed(0)}%"><img src="assets/${W.img}.png" alt="">${t > 0 ? `<b>${Math.ceil(t)}</b>` : ''}${pc ? `<span>${W.name}</span><kbd>${i + 1}</kbd>` : ''}</button>`; }).join('') + (sp.length ? `<button class="auto ${run.autoCast ? 'on' : ''}" data-act="autoCast">${pc ? `Cast by themselves: ${run.autoCast ? 'on' : 'off'}` : 'Auto'}</button>` : '<small>Your first special unlocks at wave 3</small>'));
+  $('#aimhint').hidden = !view.aiming; if (view.aiming) $('#aimhint').textContent = say(`Tap a target for ${D.WEAPONS[view.aiming].name}, or tap the spell again for the thickest group`);
   const shown = Object.entries(TABS).filter(([k]) => k === 'build' || (k === 'folk' ? lead : Object.keys(D.STATS).some(id => D.STATS[id].tab === k && run.available(id))));
   paint($('#tabs'), shown.map(([k, n]) => `<button data-act="tab" data-v="${k}" class="${tab === k ? 'on' : locksIn(k).some(isNew) ? 'dot' : ''}">${n}</button>`).join(''));
   paint($('#panel'), tab === 'build' ? buildPanel() : tab === 'folk' ? folkPanel() : bulkSeg() + medals(tab));
@@ -336,7 +342,8 @@ function fit() {
   st.setProperty('--top', raised ? '0px' : 'env(safe-area-inset-top)'); st.setProperty('--h', raised ? `${Math.min(z.high, z.tall - z.gap)}px` : '100dvh');
 }
 function layout() {
-  fit(); if (!run) return; const a = $('#app'), H = a.clientHeight - parseFloat(getComputedStyle($('#battle')).paddingTop);
+  const was = pc; pc = isWide(); if (pc !== was) { document.documentElement.classList.toggle('pc', pc); (pc ? $('#actions') : $('#stage')).append($('#bell')); hideTip(); if (view) run ? hud() : home(); }
+  fit(); if (!run) return; if (pc) { const s = $('#stage'); view.resize(s.clientWidth, s.clientHeight); acc = 0; return; } const a = $('#app'), H = a.clientHeight - parseFloat(getComputedStyle($('#battle')).paddingTop);
   view.resize(a.clientWidth, Math.round(Math.min(H * 0.6, a.clientWidth * (navigator.standalone ? 0.92 : 0.97) + 60)) - $('#actions').offsetHeight); acc = 0; // a square map is plenty: the rest goes to the upgrades
 }
 // The first time a siege goes past your best wave, drop to a speed you can react at. Once per siege; the button still works after.
@@ -405,7 +412,7 @@ function finish() {
     ${recap('Enemies slain', [['Total', fmt(run.kills)], ...Object.entries(T.slain).sort((a, b) => b[1] - a[1]).map(([k, n]) => [D.ENEMIES[k].name, fmt(n)])])}
     ${recap('Your side', [['People lost', run.lost + run.recruits + (T.back || 0)], ...(T.healed ? [['Health mended', fmt(T.healed)]] : []), ['Buildings destroyed', T.ruined], ['Supplies carried home', fmt(T.supplies)]])}
     ${run.plan.length && !samePlan(run.plan, meta.d.plan) ? `<button class="btn" data-act="keepLayout">${meta.d.plan.length ? 'Replace my plan with this layout' : 'Save this layout as my plan'}</button>` : ''}
-    ${!meta.d.vet && meta.d.runs >= 2 && meta.d.runs <= 6 ? '<button class="btn ask" data-act="note"><b>How is the game so far?</b><small>Tell the maker what you like, or what got in your way</small></button>' : '<button class="tell" data-act="note">Send feedback</button>'}
+    ${!meta.d.vet && meta.d.runs >= 2 && meta.d.runs <= 6 ? '<button class="btn ask" data-act="note"><b>How is the game so far?</b><small>Tell the maker what you like, or what got in your way</small>' + (meta.notePay() ? cur('gem', '+' + meta.notePay()) : '') + '</button>' : '<button class="tell" data-act="note">Send feedback</button>'}
     <div class="ends"><button class="btn gold big" data-act="home" data-v="shop">Spend gold</button><button class="btn" data-act="again">Defend again</button></div>`);
   $('#modal .box').scrollTop = 0;
 }
@@ -413,13 +420,13 @@ const cloudState = () => !cloud.on ? 'off' : clash ? 'needs you' : cloud.error ?
 function looks() { const l = meta.d.looks; view.lanterns = scene.lanterns = !!l.lanterns && !l.off; }
 function settings() {
   const d = meta.d, row = (n, on, a) => `<button class="set" data-act="${a}"><span>${n}</span><b class="${on === true ? 'on' : ''}">${on === true ? 'On' : on === false ? 'Off' : on}</b></button>`;
-  modal(`<h2>Settings</h2><div class="sets">${row('Sound', !d.mute, 'muteSet')}${row('Hints', !d.hintsOff, 'hints')}${row('Cloud save', cloudState().replace(/^./, c => c.toUpperCase()), 'cloud')}${row('Plays offline', offline.ready ? 'Ready' : offline.failed || !navigator.serviceWorker ? 'Not here' : 'Not yet', 'offlineInfo')}${row('Screen fit', 'Check', 'fit')}${d.looks.lanterns ? row('Tower lanterns', !d.looks.off, 'lanternSet') : ''}${row('Share play stats', stats.on, 'statsInfo')}</div><button class="btn gold" data-act="close">Done</button><button class="btn red" data-act="erase1">Start from the beginning</button><div class="pairb"><button class="btn" data-act="note">Send feedback</button><button class="btn" data-act="credits">Credits</button></div><p class="ver">Wizard's Keep ${D.VERSION}</p>`);
+  modal(`<h2>Settings</h2><div class="sets">${row('Sound', !d.mute, 'muteSet')}${row('Hints', !d.hintsOff, 'hints')}${pc ? row('Mouse and keyboard', 'Show', 'keys') : ''}${row('Cloud save', cloudState().replace(/^./, c => c.toUpperCase()), 'cloud')}${row('Plays offline', offline.ready ? 'Ready' : offline.failed || !navigator.serviceWorker ? 'Not here' : 'Not yet', 'offlineInfo')}${pc ? '' : row('Screen fit', 'Check', 'fit')}${d.looks.lanterns ? row('Tower lanterns', !d.looks.off, 'lanternSet') : ''}${row('Share play stats', stats.on, 'statsInfo')}</div><button class="btn gold" data-act="close">Done</button><button class="btn red" data-act="erase1">Start from the beginning</button><div class="pairb"><button class="btn" data-act="note">Send feedback</button><button class="btn" data-act="credits">Credits</button></div><p class="ver">Wizard's Keep ${D.VERSION}</p>`);
 }
 // Feedback from the player. It opens over another panel at times, and goes back to it.
 let mood = -1, noteFrom = null;
 function notePanel() {
   mood = -1; modal(`<h2>How is it so far?</h2><div class="moods">${MOODS.map((m, i) => `<button data-act="mood" data-v="${i}" aria-pressed="false"><img src="assets/${['heart', 'moon', 'bones'][i]}.png" alt="">${m}</button>`).join('')}</div>
-    <textarea id="note" maxlength="${NOTE_MAX}" rows="5" placeholder="What did you like? Where were you stuck, bored or confused?" aria-label="Your feedback"></textarea><p id="notesay"></p>
+    <textarea id="note" maxlength="${NOTE_MAX}" rows="5" placeholder="What did you like? Where were you stuck, bored or confused?" aria-label="Your feedback"></textarea>${meta.notePay() ? `<p class="paynote">Write a sentence or more and get ${cur('gem', meta.notePay())}<br><small>Praise or complaints earn the same.</small></p>` : ''}<p id="notesay"></p>
     <button class="btn gold" data-act="noteSend">Send</button><button class="btn" data-act="noteBack">Not now</button><p><small>Sent without your name, along with the wave you reached, the game's version and your screen size. Please leave out personal details.</small></p>`);
 }
 function noteDone() { if (noteFrom) { const m = $('#modal'); m.innerHTML = noteFrom; m.hidden = false; } else closeModal(); noteFrom = null; }
@@ -489,9 +496,10 @@ const act = {
   async noteSend() {
     const text = $('#note').value; if (mood < 0 && !text.trim()) { $('#notesay').textContent = 'Pick one above, or write a few words.'; return; }
     const at = { v: D.VERSION, ...(run && !run.planner ? { t: run.tier, w: run.wave } : { t: meta.d.tier }), best: stats.far(), runs: meta.d.runs, app: sizes().app, size: `${innerWidth}x${innerHeight}` };
-    modal('<h2>Thank you!</h2><p>Sending...</p>'); const r = await notes.add(mood < 0 ? 1 : mood, text, at, D.today());
-    modal(`<h2>Thank you!</h2><p>${{ sent: 'Your feedback is on its way to the maker of the game.', waiting: 'It is saved on this device and will be sent once a connection gets through.', enough: 'That is a lot of feedback for one day! Please send more tomorrow.' }[r]}</p><button class="btn gold" data-act="noteBack">Done</button>`);
+    modal('<h2>Thank you!</h2><p>Sending...</p>'); const r = await notes.add(mood < 0 ? 1 : mood, text, at, D.today()), won = r === 'enough' ? 0 : meta.payNote(text); if (won) { save(); noteFrom = noteFrom?.replace(/<button class="btn ask"[^]*?<\/button>/, '');  sound('loot'); if (!run) home(); }
+    modal(`<h2>Thank you!</h2><p>${{ sent: 'Your feedback is on its way to the maker of the game.', waiting: 'It is saved on this device and will be sent once a connection gets through.', enough: 'That is a lot of feedback for one day! Please send more tomorrow.' }[r]}</p>${won ? `<div class="won">${cur('gem', '+' + won)}</div>` : ''}<button class="btn gold" data-act="noteBack">Done</button>`);
   },
+  keys() { modal(`<h2>Mouse and keyboard</h2>${recap('', KEYS)}<p>Point at anything to see what it does.</p><button class="btn gold" data-act="settings">Back</button>`); },
   settings() { settings(); }, credits() { modal(`<h2>Credits</h2><img class="studio" src="assets/brand/logo.png" alt="Pocket Change Games"><p><b>Wizard's Keep</b><br>A Pocket Change Games game</p><p><small>Pixel art made with PixelLab</small></p><a class="btn" href="privacy.html" target="_blank" rel="noopener">Privacy</a><button class="btn gold" data-act="settings">Back</button><p class="ver">Version ${D.VERSION}</p>`); },
   offlineInfo() { modal(`<h2>Playing offline</h2><p>${offline.ready ? 'The whole game is stored on this device. It opens and plays without a connection.' : 'The game is not stored on this device yet. Keep it open for a minute with a good connection, then look here again.'}</p><p>Your progress is always saved on this device first.${cloud.on ? ' Your cloud save catches up when you are back online.' : ''}</p><button class="btn gold" data-act="settings">Back</button>`); },
   statsInfo() { modal(`<h2>Play stats</h2><p>To see where the game gets too hard or dull, it sends how far you got, how long you played and how sieges ended.</p><p>It uses a random number for this device. It never sends your name, your save code or anything else about you. Turning this off also deletes what this device sent.</p><button class="btn gold" data-act="statsSet">${stats.on ? 'Turn it off' : 'Turn it on'}</button><a class="btn" href="privacy.html" target="_blank" rel="noopener">Privacy</a><button class="btn" data-act="settings">Back</button>`); }, statsSet() { stats.toggle(); settings(); },
@@ -553,11 +561,14 @@ const act = {
 // Press and hold: details for whatever is under the finger. The battle waits while they are open.
 let hold = null, swallow = false, infoOpen = false, wasPaused = false;
 function showInfo(kind, v) {
+  const t = describe(kind, v); if (!t) return;
+  wasPaused = paused; paused = true; infoOpen = true; sound('buy'); modal(`${t}<button class="btn gold" data-act="closeInfo">Got it</button>`);
+}
+function describe(kind, v) { // what a thing does, as a card
   const r = run || new Run({ ...meta.config(), quiet: true }), home = !run || run.planner;
   const i = kind === 'spot' ? r.grid[v] && info.build(r, r.grid[v].type, r.grid[v]) : kind === 'build' ? info.build(r, v) : info[kind](r, v, home, meta.d.cards[v] || 0); if (!i) return;
   const table = rows => rows?.length ? `<dl>${rows.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>` : '';
-  wasPaused = paused; paused = true; infoOpen = true; sound('buy');
-  modal(`<div class="info">${i.img ? `<img src="${D.BUILD[i.img] ? icon(i.img) : i.img.startsWith('keep') ? portrait(i.img) : `assets/${i.img}.png`}" alt="">` : ''}<h2>${i.title}</h2></div><p>${i.desc}</p>${table(i.rows)}${table(i.more)}${i.note ? `<p>${i.note}</p>` : ''}<button class="btn gold" data-act="closeInfo">Got it</button>`);
+  return `<div class="info">${i.img ? `<img src="${D.BUILD[i.img] ? icon(i.img) : i.img.startsWith('keep') ? portrait(i.img) : `assets/${i.img}.png`}" alt="">` : ''}<h2>${i.title}</h2></div><p>${i.desc}</p>${table(i.rows)}${table(i.more)}${i.note ? `<p>${i.note}</p>` : ''}`;
 }
 function hideInfo() { infoOpen = false; paused = wasPaused; closeModal(); }
 function startHold(ev, find) {
@@ -579,6 +590,41 @@ document.addEventListener('pointerdown', ev => {
 document.addEventListener('pointermove', ev => { if (hold && Math.hypot(ev.clientX - hold.x, ev.clientY - hold.y) > 14) stopHold(); }, true);
 for (const e of ['pointerup', 'pointercancel', 'scroll']) document.addEventListener(e, stopHold, true);
 document.addEventListener('contextmenu', ev => ev.preventDefault());
+
+// With a mouse: point at something and its details appear beside it. The battle goes on.
+let tipT = 0, tipFor = null;
+function hideTip() { clearTimeout(tipT); tipFor = null; const el = $('#tip'); if (el) el.hidden = true; }
+function tipSoon(key, box, find) { // box: what the card must not cover
+  if (tipFor === key) return; hideTip(); tipFor = key;
+  tipT = setTimeout(() => {
+    const t = $('#modal').hidden && find(), html = t && describe(...t), el = $('#tip'); if (!html) return; el.innerHTML = say(html); el.hidden = false;
+    const w = el.offsetWidth, h = el.offsetHeight, left = box.right + 12 + w < innerWidth ? box.right + 12 : box.left - 12 - w; el.style.left = Math.max(8, left) + 'px'; el.style.top = Math.max(8, Math.min(innerHeight - h - 8, box.top)) + 'px';
+  }, 420);
+}
+document.addEventListener('pointermove', ev => {
+  if (ev.pointerType !== 'mouse' || !pc) return; if (ev.buttons || !$('#modal').hidden) return hideTip();
+  if (ev.target.id === 'cv') {
+    if (!run) return; const w = view.toWorld(ev), c = D.cellAt(w.x, w.y); if (view.placing) { view.hover = c; return hideTip(); } if (view.aiming) return hideTip();
+    const find = mapTarget(ev), t = find(); return t ? tipSoon(t.join(':') + (t[0] === 'enemy' ? '' : c), { left: ev.clientX, right: ev.clientX, top: ev.clientY - 30 }, find) : hideTip();
+  }
+  const t = ev.target.closest?.('[data-info]'); if (!t) return hideTip(); tipSoon(t.dataset.info, t.getBoundingClientRect(), () => t.isConnected ? t.dataset.info.split(':') : null);
+});
+document.addEventListener('pointerdown', hideTip, true); document.addEventListener('wheel', hideTip, { capture: true, passive: true }); document.addEventListener('pointerleave', hideTip);
+
+// Keys press the buttons on screen, so they can never do what a click could not.
+const KEYS = [['Space', 'Sound the horn, or pause'], ['1 to 6', 'Cast a special. Press again to aim by itself'], ['Q and E', 'Previous and next tab'], ['F', 'Change the speed'], ['A', 'Everyone inside, or back out'], ['Esc or right-click', 'Cancel, or pause'], ['Wheel', 'Zoom. Drag with the right button to move']];
+const hit = s => { const b = $(s); if (!b || b.disabled || !b.getClientRects().length) return false; b.click(); return true; };
+function cancel() { if (!run || !(view.placing || view.aiming || view.sel >= 0 || erasing)) return false; view.placing = view.aiming = null; view.sel = view.hover = -1; erasing = false; hud(); return true; }
+document.addEventListener('keydown', ev => {
+  if (!pc || typing() || ev.metaKey || ev.ctrlKey || ev.altKey || ev.repeat || stale) return; const k = ev.key.toLowerCase(), open = !$('#modal').hidden;
+  if ((k === ' ' || k === 'enter') && document.activeElement?.matches?.('button:focus-visible')) return; // the keyboard is on a button: press that
+  if (k === 'escape') { ev.preventDefault(); if (open) { if (infoOpen) hideInfo(); else hit('#modal [data-act=noteBack]') || hit('#modal [data-act=close]') || hit('#modal [data-act=unpause]'); } else if (!cancel()) { if (run) hit('[data-act=planDone]') || hit('#hud [data-act=pause]'); else if (mapOpen) hit('[data-act=map]'); } return; }
+  if (k === ' ') { ev.preventDefault(); if (open) hit('#modal [data-act=unpause]'); else if (run) hit('[data-act=horn]') || hit('#hud [data-act=pause]'); return; }
+  if (open || !run) return;
+  if (k >= '1' && k <= '9') hit(`#spells button:nth-of-type(${k})[data-act=cast]`); else if (k === 'f') hit('[data-act=speed]'); else if (k === 'a') hit('[data-act=bell]');
+  else if (k === 'q' || k === 'e') { const all = [...document.querySelectorAll('#tabs button')], i = all.findIndex(b => b.classList.contains('on')); all[(i + (k === 'e' ? 1 : all.length - 1)) % all.length]?.click(); }
+});
+document.addEventListener('click', ev => { if (pc && ev.detail) document.activeElement?.closest?.('button')?.blur(); }); // so Space does not press the last button again
 
 document.addEventListener('click', ev => {
   wake(); if (swallow) { swallow = false; return; }
@@ -607,23 +653,27 @@ function wireCanvas(cv) {
   const mid = () => { const [a, b] = [...fingers.values()]; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) || 1 }; };
   const slide = (dx, dy) => { view.user.x -= dx / view.s; view.user.y -= dy / view.s; view.clampUser(run); };
   cv.addEventListener('pointerdown', ev => {
-    if (!run) return; fingers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY }); cv.setPointerCapture(ev.pointerId); lastCell = -1;
+    if (!run) return; if (ev.button > 0) { slid = 0; right = { x: ev.clientX, y: ev.clientY }; cv.setPointerCapture(ev.pointerId); return; }
+    fingers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY }); cv.setPointerCapture(ev.pointerId); lastCell = -1;
     if (fingers.size === 2) { pan = mid(); view.gesture = true; } else if (fingers.size === 1) press(ev, true); if (fingers.size > 1) stopHold();
   });
+  let right = null, slid = 0; // the right mouse button moves the map, or cancels when it is only clicked
   cv.addEventListener('pointermove', ev => {
+    if (right && run) { const dx = ev.clientX - right.x, dy = ev.clientY - right.y; slid += Math.abs(dx) + Math.abs(dy); right = { x: ev.clientX, y: ev.clientY }; if (view.user.z > 1.02) slide(dx, dy); return; }
     const f = fingers.get(ev.pointerId); if (!f || !run) return; const dx = ev.clientX - f.x, dy = ev.clientY - f.y; f.x = ev.clientX; f.y = ev.clientY;
     if (fingers.size === 2) { const m = mid(); view.user.z *= m.d / pan.d; slide(m.x - pan.x, m.y - pan.y); pan = m; }
     else if ((view.placing || erasing) && !view.gesture) press(ev, false);
     else if (view.user.z > 1.02) slide(dx, dy);
   });
-  for (const e of ['pointerup', 'pointercancel']) cv.addEventListener(e, ev => { fingers.delete(ev.pointerId); if (!fingers.size) view.gesture = false; });
+  for (const e of ['pointerup', 'pointercancel']) cv.addEventListener(e, ev => { if (right) { right = null; if (slid < 6) cancel(); return; } fingers.delete(ev.pointerId); if (!fingers.size) view.gesture = false; });
+  cv.addEventListener('pointerleave', () => { if (pc && view.placing) view.hover = -1; });
   cv.addEventListener('wheel', ev => { ev.preventDefault(); if (run) { view.user.z *= Math.exp(-ev.deltaY * 0.002); view.clampUser(run); } }, { passive: false });
 }
 
 // --- loop --------------------------------------------------------------------------
 const DT = 1 / 60;
 const scene = new Scene(); let sceneT = 1, coachT = 0;
-const coach = new Coach($('#app'));
+const coach = new Coach($('#app'), s => say(s));
 const guide = dt => coach.tick({ meta, run, page, room, tab, view, blocked: !$('#modal').hidden || !!view.aiming || view.gesture, pal: id => { const g = GROUPS.findIndex(g => g[1].includes(D.BUILD[id].kind)), b = document.querySelector(`[data-act=palTab][data-v="${g}"]`); return b && !b.classList.contains('on') ? `[data-act=palTab][data-v="${g}"]` : null; } }, dt);
 const still = matchMedia('(prefers-reduced-motion:reduce)').matches;
 function cheer() { // the wave just beaten, what it brought, and a bigger show after a boss
