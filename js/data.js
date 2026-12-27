@@ -1,7 +1,7 @@
 // All tunable game numbers live here. No drawing, no saving.
 export const SAVE_EVERY = 3; // seconds between saves during a siege
-export const VERSION = '1.56'; // shown in the game; tools/publish.sh raises it
-export const RELEASE = 56; // counts every update ever: cloud saves and file addresses compare this one
+export const VERSION = '1.57'; // shown in the game; tools/publish.sh raises it
+export const RELEASE = 57; // counts every update ever: cloud saves and file addresses compare this one
 
 // The world is a set of rings around the wizard's tower at (0, 0). Each ring is cut into slots about CS wide.
 // Slot 0 of a ring points north and they run clockwise. Cell 0 is the castle itself; buildable rings start at 2.
@@ -289,11 +289,19 @@ export const START_SUPPLIES = 45;
 
 export const CASTLE_HIT = 3; // enemies at the tower do real damage, so stop them at the walls
 export const TIERS = 10;
-// The Long Road: each tier is a land on the way to the Demon's Door.
+// Each tier is an age: the same valley and the same tower, later in time. tale: what the cutscene tells when it begins (before, meanwhile, now).
 export const LANDS = [
-  ['Greenvale', 'A quiet valley, until the goblins came.'], ['Trampled Fields', 'The harvest is gone. The warbands are not.'], ["Wreckers' Moor", 'Broken siege engines, and the trolls who broke them.'], ['Gravewood', 'Nothing grows here, but plenty moves.'], ['Cinder Pass', 'The ground is warm, and the dead walk on it.'],
-  ['The Burning Mile', 'Every step is hotter than the last.'], ['Dragonscar', 'Something with wings made these marks.'], ['Emberfall', 'It rains ash. Watch the sky.'], ['The Violet Waste', 'The stones hum. The demons listen.'], ["The Demon's Door", 'The end of the road. Hold it.'],
-].map(([name, say]) => ({ name, say }));
+  [1, 'Green Age', 'A quiet valley, until the goblins came.', ['There was a quiet valley, and a wizard who wanted to read in peace.', 'He raised a tower of plain stone, and people settled at its foot.', 'Then the goblins came.']],
+  [25, 'Age of War', 'The harvest is gone. The warbands are not.', ['The goblins broke against your walls, and the valley slept again.', 'But word of the tower spread, and old enemies remembered it.', 'Now warbands burn the harvest, and they are coming for you.']],
+  [60, 'Age of Siege', 'Broken siege engines, and the trolls who broke them.', ['For a generation the warbands came, and for a generation they fell.', 'So they built engines, and dug tunnels, and waited for a king.', 'The Troll King has come.']],
+  [110, 'Withered Age', 'Nothing grows here, but plenty moves.', ['The siege engines rotted where they stood.', 'The wells ran dry, and the trees forgot how to grow.', 'Nothing is left to fight over but the tower. Still they come.']],
+  [180, 'Age of Ash', 'The ground is warm, and the dead walk on it.', ['Then the mountains woke.', 'Ash fell for many winters, and the dead did not stay buried.', 'A Lich walks the valley now, and it knows your name.']],
+  [270, 'Age of Bones', 'Every year is hotter than the last.', ['Great beasts came to the fires for warmth, and died where they lay.', 'Children grew old telling of a wizard who never did.', 'The fires are rising, and the dead still march.']],
+  [390, 'Age of Wings', 'Something with wings made these marks.', ['The fires called to something older than the valley.', 'One night the stars went out, and wings had covered them.', 'The dragons have come, and no wall will stop them.']],
+  [540, 'Age of Fire', 'It rains ash. Watch the sky.', ['You drove the dragons back into the smoke.', 'Then the ground split, and the rivers ran red.', 'The whole valley burns. Still the tower stands.']],
+  [720, 'Violet Age', 'The stones hum. The demons listen.', ['At last the fires burned out, and the valley was silent.', 'Then the stones began to hum, and violet light rose through the cracks.', 'Something below has noticed you.']],
+  [1000, 'Last Age', 'The end of all the ages. Hold it.', ['For nearly a thousand years you have held this tower.', 'The light below became a door, and the door began to open.', 'This is the last age. Hold it.']],
+].map(([year, name, say, tale]) => ({ year, name, say, tale }));
 export const landName = t => LANDS[t - 1].name;
 // Tiers 1 to 3 climb steeply, because upgrades are still cheap. After that each tier asks for about 2 to 2.5 times the strength and pays about
 // 2.8 times the gold, which is what keeps every tier roughly as long as the one before. Check with FROM=<tier> SHOP=<levels> in tools/balance.mjs.
@@ -346,7 +354,7 @@ export const MILESTONES = (() => {
     { t: 2, w: 5, unlock: 'barracks', name: 'Barracks', info: 'build:barracks' },
     { t: 2, w: 28, unlock: 'den', name: "Alchemist's Den", info: 'build:den' },
     { t: 2, w: 45, unlock: 'evo-spikes', name: 'Spike Pit evolves: Molten Pit', info: 'evo:spikes' },
-    { t: 1, w: 40, unlock: 'tier2', name: 'Trampled Fields', gems: 40, runes: 10 },
+    { t: 1, w: 40, unlock: 'tier2', name: landName(2), gems: 40, runes: 10 },
     { t: 1, w: 60, gems: 20, runes: 5 },
     { t: 1, w: 80, unlock: 'bounce', name: 'Leaping Bolt upgrade', runes: 10 },
     { t: 1, w: 100, gems: 60, runes: 15 },
@@ -356,12 +364,12 @@ export const MILESTONES = (() => {
     { t: 2, w: 30, unlock: 'slot', name: 'Fourth tower permit', gems: 30 },
     { t: 2, w: 40, gems: 20, runes: 10 },
     { t: 2, w: 50, unlock: 'obelisk', name: 'Storm Obelisk tower', gems: 30 },
-    { t: 2, w: 60, unlock: 'tier3', name: "Wreckers' Moor", gems: 50, runes: 15 },
+    { t: 2, w: 60, unlock: 'tier3', name: landName(3), gems: 50, runes: 15 },
     { t: 2, w: 80, gems: 40, runes: 15 }, { t: 2, w: 100, gems: 60, runes: 20 },
     { t: 3, w: 10, gems: 25 },
     { t: 3, w: 25, unlock: 'slot', name: 'Fifth tower permit', runes: 10 },
     { t: 3, w: 40, gems: 40, runes: 10 },
-    { t: 3, w: 60, unlock: 'tier4', name: 'Gravewood', gems: 50, runes: 20 },
+    { t: 3, w: 60, unlock: 'tier4', name: landName(4), gems: 50, runes: 20 },
     { t: 3, w: 80, gems: 50, runes: 20 }, { t: 3, w: 100, gems: 80, runes: 25 },
     { t: 4, w: 25, unlock: 'slot', name: 'Sixth tower permit', runes: 15 },
   ];
@@ -378,7 +386,7 @@ export const MILESTONES = (() => {
 // What Tier 1 hands out that older saves (before 1.31) always had.
 export const STARTERS = ['ballista', ...new Set(Object.values(STATS).map(S => S.lock).filter(l => l?.startsWith('up-')))];
 // Where something is unlocked, in words.
-export const lockText = l => { const m = MILESTONES.find(m => m.unlock === l || m.also === l); return !m ? '' : m.also === l ? `open ${m.name}` : `${landName(m.t)}, wave ${m.w}`; };
+export const lockText = l => { const m = MILESTONES.find(m => m.unlock === l || m.also === l); return !m ? '' : m.also === l ? `reach the ${m.name}` : `${landName(m.t)}, wave ${m.w}`; };
 
 // --- goals ----------------------------------------------------------------------------
 // Achievements: each has several steps; a step pays once, when you collect it.
@@ -387,7 +395,7 @@ export const DEEDS = {
   slayer: { name: 'Goblin Bane', img: 'goblin', say: n => `Slay ${n} enemies`, at: [100, 1000, 10000, 50000, 250000] },
   boss: { name: 'Kingbreaker', img: 'boss', say: n => `Defeat ${n} boss${n === '1' ? '' : 'es'}`, at: [1, 10, 50, 200, 1000] },
   waves: { name: 'Unbroken', img: 'keep', say: n => `Beat ${n} waves`, at: [25, 250, 1000, 5000, 20000] },
-  tiers: { name: 'Into the Fire', img: 'orc', say: n => `Reach ${landName(n)}`, at: [2, 3, 5, 7, 10] },
+  tiers: { name: 'Ageless', img: 'orc', say: n => `Reach the ${landName(n)}`, at: [2, 3, 5, 7, 10] },
   caster: { name: 'Spellslinger', img: 'fireball', say: n => `Cast ${n} specials`, at: [10, 100, 1000, 5000, 20000] },
   shepherd: { name: 'Shepherd', img: 'gatherer', say: n => `Reach wave ${n} without losing anyone`, at: [10, 20, 30, 45, 60] },
   supplies: { name: 'Full Stores', img: 'sack', say: n => `Carry home ${n} supplies`, at: [500, 10000, 100000, 1e6, 1e7] },

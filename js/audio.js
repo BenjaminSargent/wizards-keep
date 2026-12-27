@@ -23,6 +23,7 @@ const FX = {
   buy: [40, () => tone(520, 780, 0.07, 'triangle', 0.06)], loot: [100, () => [660, 880, 1320].forEach((f, i) => tone(f, f, 0.12, 'triangle', 0.06, i * 0.07))],
   cast: [200, () => tone(200, 900, 0.3, 'sawtooth', 0.03)], wave: [500, () => { tone(196, 196, 0.35, 'sawtooth', 0.035); tone(147, 147, 0.35, 'sawtooth', 0.03, 0.05); }],
   phoenix: [2000, () => { noise(1.6, 700, 0.2); tone(110, 440, 1.7, 'sawtooth', 0.045); [262, 330, 392, 523, 659, 784].forEach((f, i) => tone(f, f * 1.01, 0.5, 'triangle', 0.08, 0.35 + i * 0.22)); tone(1400, 2300, 0.45, 'triangle', 0.05, 1.45); tone(1047, 1047, 1.1, 'triangle', 0.09, 1.9); tone(130, 60, 0.9, 'sawtooth', 0.07, 1.9); }],
+  tick: [120, () => tone(740, 520, 0.05, 'triangle', 0.025)], age: [1500, () => { noise(1.4, 600, 0.16); [196, 247, 294, 392, 494].forEach((f, i) => tone(f, f * 1.01, 0.8, 'triangle', 0.06, i * 0.13)); }],
   horn: [500, () => { tone(147, 150, 0.6, 'sawtooth', 0.06); tone(220, 222, 0.9, 'sawtooth', 0.05, 0.5); }], over: [500, () => [330, 262, 220, 165].forEach((f, i) => tone(f, f * 0.97, 0.3, 'triangle', 0.08, i * 0.22))],
   ouch: [150, () => tone(420, 260, 0.08, 'triangle', 0.05)], slain: [200, () => tone(400, 90, 0.5, 'triangle', 0.09)],
   roar: [600, () => { noise(0.7, 420, 0.2); tone(150, 60, 0.7, 'sawtooth', 0.05); }],

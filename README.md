@@ -84,7 +84,7 @@ The menus were redesigned in 1.42 to 1.45 so the game stands apart from other to
 | In the game | In the code |
 |---|---|
 | The Keep and its rooms | page `shop`, `ROOMS`; a room's upgrades are the `STATS` with its key as their `tab` |
-| Lands on the Long Road | `tier`, names in `LANDS` |
+| Ages (one valley, later in time) | `tier`, names, years and cutscene lines in `LANDS`; the cutscene is `js/passage.js` |
 | Relics, places by the crystal | `CARDS`, `cardSlots`, page `cards` |
 | Stormcall, Hungry Rift, Harvest Moon | specials `chain`, `vortex`, `golden` |
 
