@@ -9,7 +9,7 @@ const hitsOnFolk = (r, type, tough = 1) => Math.ceil(r.S.grit * tough / (D.ENEMI
 const critAvg = S => 1 + Math.min(1, S.crit) * (S.critMult - 1);
 const shopLv = (r, id) => r.cfg.towers[id] || 0;
 const open = (r, kind) => Object.keys(D.BUILD).filter(id => D.BUILD[id].kind === kind && r.unlocked(id));
-const { lockText } = D;
+const { lockText, lockShort } = D;
 
 // What each upgrade changes in practice.
 const EFFECTS = {
@@ -98,7 +98,7 @@ function build(r, id, b) { // b: the one standing on the map, if any
     rows.push(['Cost', fmt(r.placeCost(id)) + ' supplies']); if (max) rows.push(['Strength', fmt(max)]);
     rows.push(['One builder needs', `${secs(B.work / D.CALM_WORK)}, or ${B.work}s in battle`]);
   }
-  if (B.kind === 'wall') { D.WALLS.forEach(k => more.push([`${D.BUILD[k].stage}${k === (b ? b.type : id) && b ? ' (now)' : ''}`, r.unlocked(k) ? fmt(r.maxHp(k)) + ' strength' : lockText(D.BUILD[k].lock)])); for (const t of ['goblin', 'orc', 'troll', 'ram']) more.push([D.ENEMIES[t].name + ' hits to break', hitsOnWall(r, b ? b.hp : max, t)]); if (B.burn) more.push(['Burns attackers for', fmt(r.S.damage * B.burn * D.shopPower(shop))]); }
+  if (B.kind === 'wall') { D.WALLS.forEach(k => more.push([`${D.BUILD[k].stage}${k === (b ? b.type : id) && b ? ' (now)' : ''}`, r.unlocked(k) ? fmt(r.maxHp(k)) + ' strength' : lockShort(D.BUILD[k].lock)])); for (const t of ['goblin', 'orc', 'troll', 'ram']) more.push([D.ENEMIES[t].name + ' hits to break', hitsOnWall(r, b ? b.hp : max, t)]); if (B.burn) more.push(['Burns attackers for', fmt(r.S.damage * B.burn * D.shopPower(shop))]); }
   if (B.kind === 'trap') { more.push(...pit(r, id, B, lvl)); if (b && lvl < D.TOWER_MAX) more.push(['Next level', fmt(r.force(id, B, lvl + 1)) + ' a second'], ['Upgrade cost', fmt(D.upgradeCost(id, lvl)) + ' supplies']); }
   if (B.kind === 'post') {
     const at = l => D.postRoom({ B, lvl: l }); more.push(['Room for', at(lvl) + (lvl < D.POST_MAX ? ` people (${at(D.POST_MAX)} at level ${D.POST_MAX})` : ' people')]);
@@ -113,7 +113,7 @@ function build(r, id, b) { // b: the one standing on the map, if any
   }
   if (B.kind === 'tower') more.push(...fights(r, id, B, lvl, shop));
   if (b && B.kind === 'tower' && b.lvl < D.TOWER_MAX) more.push(['Next level', id === 'shrine' ? '+' + pct(D.shrineBonus(lvl + 1, shop) * (B.income || 1)) + ' income' : id === 'banner' ? '+' + pct(D.bannerHaste(lvl + 1, shop)) + ' speed' : fmt(r.force(id, B, lvl + 1)) + ' damage'], ['Upgrade cost', fmt(D.upgradeCost(id, lvl)) + ' supplies']);
-  if (D.EVOLVE[id] && !b?.evo) more.push(['Evolves into', D.EVOLVE[id].name], ['Needs', (r.knows(id) ? '' : lockText('evo-' + id) + ', then ') + `level ${D.EVOLVE_LV} and ${fmt(D.evolveCost(id))} supplies`]);
+  if (D.EVOLVE[id] && !b?.evo) more.push(['Evolves into', D.EVOLVE[id].name], ['Needs', (r.knows(id) ? '' : lockShort('evo-' + id) + ', then ') + `level ${D.EVOLVE_LV} and ${fmt(D.evolveCost(id))} supplies`]);
   more.push(['Loft bonus', `+${pct(D.shopPower(shop) - 1)}, next +${pct(D.shopPower(shop + 1) - 1)}`]);
   const note = !r.unlocked(id) ? 'Unlock: ' + lockText(B.lock) : B.kind === 'wall' ? 'Trolls, rams and warlords break straight through walls. The rest look for a gap first. An upgraded wall keeps standing while builders bring it up to its new strength. New and rebuilt walls start at the best level you have reached this siege, or as high as supplies allow.'
     : B.kind === 'post' ? `${B.crew ? D.JOBS[B.crew].name + ' go there by themselves in battle' + (r.hasJob(B.crew) ? r.jobs[B.crew] ? '. ' : ', but you have none yet: add one under People. ' : ', once you unlock that job. ') : ''}Needs no tower permit. You can have ${B.cap}.` : B.kind === 'trap' ? 'Enemies cannot damage it, and it needs no tower permit.' : `Uses a tower permit. ${B.one ? 'You can have one' : 'You can have two'} of these.`;

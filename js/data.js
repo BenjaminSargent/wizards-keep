@@ -1,7 +1,7 @@
 // All tunable game numbers live here. No drawing, no saving.
 export const SAVE_EVERY = 3; // seconds between saves during a siege
-export const VERSION = '1.64'; // shown in the game; tools/publish.sh raises it
-export const RELEASE = 64; // counts every update ever: cloud saves and file addresses compare this one
+export const VERSION = '1.65'; // shown in the game; tools/publish.sh raises it
+export const RELEASE = 65; // counts every update ever: cloud saves and file addresses compare this one
 
 // The world is a set of rings around the wizard's tower at (0, 0). Each ring is cut into slots about CS wide.
 // Slot 0 of a ring points north and they run clockwise. Cell 0 is the castle itself; buildable rings start at 2.
@@ -362,13 +362,13 @@ export const MILESTONES = (() => {
     { t: 1, w: 2, unlock: 'up-speed', name: 'Quick Casting upgrade', why: 'Fire more often. Look under Wizard.' },
     { t: 1, w: 4, unlock: 'ballista', name: 'Flame Tower', why: 'A tower that throws fire. Look under Build.' },
     { t: 1, w: 6, unlock: 'up-folk', name: 'Command your people', why: 'Give them jobs under People, or train more.' },
-    { t: 1, w: 9, unlock: 'up-mason', name: 'Masonry and Mending Stone upgrades', why: 'Stronger walls, and a tower that mends itself.' },
-    { t: 1, w: 11, unlock: 'up-supply', name: 'Plunder and Wave Supplies upgrades', why: 'More supplies from every wave.' },
-    { t: 1, w: 13, unlock: 'up-crit', name: 'Focus and Overcharge upgrades', why: 'Some bolts hit much harder.' },
-    { t: 1, w: 17, unlock: 'up-land', name: 'Land upgrade', why: 'Build farther out.' },
+    { t: 1, w: 9, unlock: 'up-mason', name: 'Masonry and Mending Stone upgrades', why: 'Stronger walls, and a tower that mends itself. Look under Walls.' },
+    { t: 1, w: 11, unlock: 'up-supply', name: 'Plunder and Wave Supplies upgrades', why: 'More supplies from every wave. Look under Stores.' },
+    { t: 1, w: 13, unlock: 'up-crit', name: 'Focus and Overcharge upgrades', why: 'Some bolts hit much harder. Look under Wizard.' },
+    { t: 1, w: 17, unlock: 'up-land', name: 'Land upgrade', why: 'Build farther out. Look under Walls.' },
     { t: 1, w: 19, unlock: 'up-drill', name: 'Far Sight and Combat Training upgrades', why: 'Shoot farther, and train your fighters.' },
-    { t: 1, w: 21, unlock: 'up-gold', name: 'Tribute upgrade', why: 'Take more home from every siege.' },
-    { t: 1, w: 23, unlock: 'up-armor', name: 'Armor upgrade', why: 'Blocks part of every blow.' },
+    { t: 1, w: 21, unlock: 'up-gold', name: 'Tribute upgrade', why: 'Take more gold home from every siege. Look under Stores.' },
+    { t: 1, w: 23, unlock: 'up-armor', name: 'Armor upgrade', why: 'Blocks part of every blow. Look under Walls.' },
     { t: 1, w: 3, unlock: 'sp-fireball', name: 'Fireball special', runes: 2, why: 'Tap its button in battle, then a target.' },
     { t: 1, w: 18, unlock: 'sp-nova', name: 'Frost Nova special', runes: 2, why: 'Freezes everyone near your tower.' },
     { t: 1, w: 28, unlock: 'sp-ward', name: 'Guardian Ward special', runes: 3, why: 'Shields your walls and people.' },
@@ -431,7 +431,8 @@ export const MILESTONES = (() => {
 // What Tier 1 hands out that older saves (before 1.31) always had.
 export const STARTERS = ['ballista', ...new Set(Object.values(STATS).map(S => S.lock).filter(l => l?.startsWith('up-')))];
 // Where something is unlocked, in words.
-export const lockText = l => { const m = MILESTONES.find(m => m.unlock === l || m.also === l); return !m ? '' : m.also === l ? `reach the ${m.name}` : `${landName(m.t)}, wave ${m.w}`; };
+export const lockText = l => { const m = MILESTONES.find(m => m.unlock === l || m.also === l); return !m ? '' : m.also === l ? `reach the ${m.name}` : `reach wave ${m.w} in the ${landName(m.t)}`; };
+export const lockShort = l => { const m = MILESTONES.find(m => m.unlock === l || m.also === l); return !m ? '' : m.also === l ? m.name : m.t === 1 ? `Wave ${m.w}` : `${landName(m.t)}, wave ${m.w}`; }; // where there is little room
 
 // --- goals ----------------------------------------------------------------------------
 // Achievements: each has several steps; a step pays once, when you collect it.

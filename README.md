@@ -61,6 +61,8 @@ Cloud saves (`js/cloud.js`) are optional and use a private code. `tools/supabase
 
 A device can hold two games: the main one and a second one for playing from the start again (Settings, Playing). `wizards-keep-slot` says which is open, and the second is saved under `wizards-keep-save2-second`. It never uses the cloud or the play stats.
 
+Everything that can be unlocked is shown from the start, grayed out with what opens it: `lockText` (full) and `lockShort` (tiles) in `js/data.js`, `later()` and `gate()` in `js/main.js`. Specials join the battle bar only once unlocked.
+
 ## Home-screen icon
 
 iOS fixes an icon's settings when it is added. Icons open `?app=2`, which tells the game that iOS starts it below the clock (`fit()` in `js/main.js`). Do not bring back `black-translucent`: WebKit bugs 301994 and 313800.
