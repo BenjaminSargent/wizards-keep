@@ -1,7 +1,7 @@
 // All tunable game numbers live here. No drawing, no saving.
 export const SAVE_EVERY = 3; // seconds between saves during a siege
-export const VERSION = '1.54'; // shown in the game; tools/publish.sh raises it
-export const RELEASE = 54; // counts every update ever: cloud saves and file addresses compare this one
+export const VERSION = '1.55'; // shown in the game; tools/publish.sh raises it
+export const RELEASE = 55; // counts every update ever: cloud saves and file addresses compare this one
 
 // The world is a set of rings around the wizard's tower at (0, 0). Each ring is cut into slots about CS wide.
 // Slot 0 of a ring points north and they run clockwise. Cell 0 is the castle itself; buildable rings start at 2.
@@ -136,7 +136,7 @@ export const BUILD = {
   frost:    { kind: 'tower', name: 'Frost Crystal', img: 'frost', with: 'nova', desc: 'Chills and slows everything near it, and now and then freezes it solid for a moment.', joins: 'It bursts with a nova of its own, so the freeze reaches farther than the wizard can.', build: 50, shop: [80, 1.35], range: 80, cd: 1, mult: 0.25, freeze: 0.6, every: 7, burst: 1.5, lock: 'frost' },
   bombard:  { kind: 'tower', name: 'Meteor Spire', img: 'meteorspire', with: 'meteor', desc: 'Calls down a meteor on the thickest crowd it can reach.', joins: 'It adds 2 meteors to the storm.', build: 80, shop: [150, 1.35], range: 150, cd: 3.2, mult: 2.0, blast: 36, extra: 2, lock: 'bombard' },
   cauldron: { kind: 'tower', name: 'Rift Well', img: 'well', with: 'vortex', desc: 'Opens small rifts that drag enemies together. Anything caught in a rift takes 15% more damage.', joins: 'It opens a second full rift on another group.', build: 110, shop: [300, 1.35], range: 115, cd: 5, mult: 1.1, blast: 36, lasts: 2.5, weak: 0.15, lock: 'cauldron' },
-  shrine:   { kind: 'tower', name: 'Dragon Shrine', img: 'shrine', with: 'golden', desc: 'Never attacks. Raises all gold and supplies earned.', joins: 'Harvest Moon lasts 3s longer, and enemies drop half again as many supplies during it.', build: 100, shop: [500, 1.35], range: 0, cd: 0, mult: 0, longer: 3, bounty: 0.5, lock: 'shrine', one: true },
+  shrine:   { kind: 'tower', name: 'Dragon Shrine', img: 'shrine', with: 'golden', desc: 'Never attacks. Raises all gold and supplies earned.', joins: 'Harvest Moon lasts 3s longer, and enemies drop 50% more supplies during it.', build: 100, shop: [500, 1.35], range: 0, cd: 0, mult: 0, longer: 3, bounty: 0.5, lock: 'shrine', one: true },
   obelisk:  { kind: 'tower', name: 'Storm Obelisk', img: 'obelisk', with: 'chain', desc: 'Strikes with leaping lightning. Any lightning passing within its range jumps through it and leaps on.', joins: 'It makes Stormcall strike more often, leap farther and hit one more enemy.', build: 160, shop: [600, 1.35], range: 130, cd: 1.9, mult: 1.2, leaps: 4, relay: 3, chance: 0.05, more: 1, farther: 20, lock: 'obelisk' },
   banner:   { kind: 'tower', name: 'Guardian Banner', img: 'banner', with: 'ward', desc: 'Never attacks. Shields the walls, towers and people near it, and makes towers and archers there attack faster.', joins: 'The ward lasts 2s longer, and attacks near the banner speed up even more until it ends.', build: 120, shop: [900, 1.35], range: 140, cd: 0, mult: 0, longer: 2, lock: 'banner' },
   colossus: { kind: 'tower', name: 'Arcane Colossus', img: 'colossus', with: '*', desc: 'A stone guardian as tough as a wall. Its fists smash, stun and throw back everything close by. Place it where the fighting is.', joins: 'It slams the ground at once, twice as hard and much wider.', build: 260, shop: [2500, 1.35], range: 66, cd: 2, mult: 7, hp: 1200, work: 10, lock: 'colossus', one: true },
@@ -399,13 +399,13 @@ export const DEEDS = {
 };
 // The daily siege: one twist a day, the same for everybody, at the highest tier you can handle.
 export const TWISTS = {
-  flood: { name: 'Goblin Flood', img: 'goblin', say: 'Twice as many enemies, each with little more than half the health.', count: 2, hp: 0.6, dmg: 0.6 },
-  kings: { name: 'Night of Kings', img: 'boss', say: 'A boss leads every fifth wave.', kings: 5 },
-  storm: { name: 'Arcane Storm', img: 'storm', say: 'Your specials recharge more than twice as fast, but your bolts are weaker.', cd: 0.4, damage: 0.65 },
-  march: { name: 'Forced March', img: 'wolf', say: 'Enemies move much faster, and drop half again as many supplies.', spd: 1.4, mana: 1.5 },
-  giants: { name: 'Giants Walk', img: 'troll', say: 'Half as many enemies, each more than twice as tough.', count: 0.5, hp: 2.2, dmg: 1.6 },
-  fog: { name: 'Thick Fog', img: 'wraith', say: 'Your wizard cannot see as far, but hits half again as hard.', range: 0.75, damage: 1.5 },
-  stores: { name: 'Last Stores', img: 'sack', say: 'Start with 220 supplies, but enemies drop far fewer.', start: 220, mana: 0.55 },
+  flood: { name: 'Goblin Flood', img: 'goblin', say: 'Twice as many enemies, but each has 40% less health and hits 40% softer. Bosses stay the same.', count: 2, hp: 0.6, dmg: 0.6 },
+  kings: { name: 'Night of Kings', img: 'boss', say: 'A boss comes every 5 waves instead of every 10.', kings: 5 },
+  storm: { name: 'Arcane Storm', img: 'storm', say: 'Your specials recharge in less than half the time, but your wizard, people and towers all hit 35% softer.', cd: 0.4, damage: 0.65 },
+  march: { name: 'Forced March', img: 'wolf', say: 'Enemies move 40% faster, but drop 50% more supplies.', spd: 1.4, mana: 1.5 },
+  giants: { name: 'Giants Walk', img: 'troll', say: 'Half as many enemies, but each has more than twice the health and hits 60% harder. Bosses stay the same.', count: 0.5, hp: 2.2, dmg: 1.6 },
+  fog: { name: 'Thick Fog', img: 'wraith', say: 'Your wizard\'s range is 25% shorter, but your wizard, people and towers all hit 50% harder.', range: 0.75, damage: 1.5 },
+  stores: { name: 'Last Stores', img: 'sack', say: 'You start with 220 supplies, but enemies drop 45% fewer.', start: 220, mana: 0.55 },
 };
 export const DAILY = [{ w: 10, gems: 10 }, { w: 20, gems: 15, runes: 1 }, { w: 30, gems: 25, runes: 2 }], DAILY_AFTER = 20;
 export const today = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
