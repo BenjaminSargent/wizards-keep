@@ -1,7 +1,7 @@
 // All tunable game numbers live here. No drawing, no saving.
 export const SAVE_EVERY = 3; // seconds between saves during a siege
-export const VERSION = '1.53'; // shown in the game; tools/publish.sh raises it
-export const RELEASE = 53; // counts every update ever: cloud saves and file addresses compare this one
+export const VERSION = '1.54'; // shown in the game; tools/publish.sh raises it
+export const RELEASE = 54; // counts every update ever: cloud saves and file addresses compare this one
 
 // The world is a set of rings around the wizard's tower at (0, 0). Each ring is cut into slots about CS wide.
 // Slot 0 of a ring points north and they run clockwise. Cell 0 is the castle itself; buildable rings start at 2.
@@ -73,6 +73,7 @@ export function fmt(v) {
 // run: [first supply cost, growth] while playing. shop: [first gold cost, growth] in the Keep.
 // The value depends on the Keep level + levels bought in the run.
 // The rooms of the Keep, top to bottom. A room's upgrades are the STATS with its name as their tab; the Loft holds the buildings.
+export const endless = id => STATS[id].max >= 999; // in practice these have no last level
 // Thanks for written feedback: more the first time, then once a week. The same whether it is praise or not.
 export const NOTE_PAY = { first: 50, again: 20, days: 7, min: 15 };
 export const siphon = l => 0.004 * l, aim = l => 1 + 0.015 * l; // Mending Stone: share of bolt damage that heals the castle. Far Sight: how much harder bolts hit

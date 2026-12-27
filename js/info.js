@@ -45,7 +45,7 @@ const NOTES = {
 function stat(r, id, home) {
   const T = D.STATS[id], l = r.level(id), v = n => T.f(T.val(n)), rows = [['Now', v(l)]];
   if (l < T.max) rows.push(['Next level', v(l + 1)], ['Ten levels on', v(Math.min(T.max, l + 10))]);
-  rows.push(['Level', `${l} of ${T.max}`]);
+  rows.push(['Level', D.endless(id) ? `${l}, with no last level` : `${l} of ${T.max}`]);
   if (!home) rows.push(['From the Keep', r.cfg.shop[id] || 0], ['Bought this siege', r.lv[id]]);
   return { title: T.name, img: D.STAT_IMG[id], desc: T.desc, rows, more: r.available(id) ? EFFECTS[id]?.(r) : null, note: r.available(id) ? NOTES[id] : 'Unlock: ' + lockText(T.lock) };
 }

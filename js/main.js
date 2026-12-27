@@ -78,8 +78,8 @@ const bulkSeg = () => !meta.past(10) ? '' : `<div class="seg">${[1, 5, 25].map(n
 const total = (price, have, max, n) => { let c = 0, k = 0; while (k < n && have + k < max) c += D.cost(price, have + k++); return [c, k]; };
 
 const infoDot = (id, name) => `<span class="i" role="button" data-act="info" data-v="${id}" aria-label="What ${name} does">i</span>`;
-// An upgrade as a medallion: its rim fills up on the way to every tenth level.
-const medal = (id, lvl, tag, max, body, cls = '') => `<${tag} data-info="stat:${id}"><span class="rim ${max ? 'full' : ''}" style="--p:${max ? 100 : lvl % 10 * 10}%"><img src="assets/${D.STAT_IMG[id]}.png" alt=""></span><b>${D.STATS[id].name}</b>${body}</${tag.split(' ')[0]}>`;
+// An upgrade as a medallion: its rim shows how far it is to its last level, and stays plain if it has none.
+const medal = (id, lvl, tag, max, body, cls = '') => `<${tag} data-info="stat:${id}"><span class="rim ${max ? 'full' : D.endless(id) ? 'plain' : ''}" style="--p:${max ? 100 : Math.ceil(lvl / D.STATS[id].max * 100)}%"><img src="assets/${D.STAT_IMG[id]}.png" alt=""></span><b>${D.STATS[id].name}</b>${body}</${tag.split(' ')[0]}>`;
 function siegeMedal(id) { // during a siege one tap buys
   const S = D.STATS[id], lvl = run.level(id), base = S.val(lvl) || 1, now = id === 'manaKill' || id === 'goldKill' ? S.val(lvl) : run.S[id], scale = ['crit', 'multi'].includes(id) ? 1 : now / base || 1;
   const [c, k] = total(S.run, run.lv[id], run.lv[id] + S.max - lvl, bulk), max = lvl >= S.max;
@@ -150,7 +150,7 @@ function roomPage() {
   }).join('');
   const here = roomStats(room), list = [...here.filter(openStat), ...soon(here, id => D.STATS[id].lock, 1)], id = list.includes(picks[room]) ? picks[room] : list[0], S = D.STATS[id], l = d.shop[id] || 0;
   const steps = meta.past(10) ? [1, 5, 25] : [1], buy = n => { const [c, k] = total(S.shop, l, S.max, n); return `<button class="btn ${n === 1 ? 'gold' : ''}" data-act="buyShop" data-v="${id}" data-n="${n}" ${d.gold < c ? 'disabled' : ''}>${n === 1 ? `${R.verb} once` : `×${k}`}${cur('gold', fmt(c))}</button>`; };
-  return head + `<div class="meds four">${list.map(x => { const lv = d.shop[x] || 0, top = lv >= D.STATS[x].max, open = openStat(x); return medal(x, lv, `button class="med ${x === id ? 'sel' : ''} ${open ? '' : 'lock'} ${canStudy(x) ? 'can' : ''}" data-act="pick" data-v="${x}"`, top, `<small>${open ? top ? 'MAX' : 'Level ' + lv : 'Locked'}</small>`); }).join('')}</div>
+  return head + `<div class="meds four">${list.map(x => { const lv = d.shop[x] || 0, top = lv >= D.STATS[x].max, open = openStat(x); return medal(x, lv, `button class="med ${x === id ? 'sel' : ''} ${open ? '' : 'lock'} ${canStudy(x) ? 'can' : ''}" data-act="pick" data-v="${x}"`, top, `<small>${open ? top ? 'MAX' : `Level ${lv}${D.endless(x) ? '' : ' of ' + D.STATS[x].max}` : 'Locked'}</small>`); }).join('')}</div>
     <div class="desk" data-info="stat:${id}"><div class="top"><img src="assets/${D.STAT_IMG[id]}.png" alt=""><div><b>${S.name}</b>${infoDot('stat:' + id, S.name)}<p>${S.desc}</p></div></div>${!openStat(id) ? `<p class="mid">Unlock: ${lockName(S.lock)}</p>` : `<p class="mid">${S.f(S.val(l))}${l < S.max ? ` <i>→</i> <b>${S.f(S.val(l + 1))}</b>` : ' · as good as it gets'}</p>${l < S.max ? `<div class="buys">${steps.map(buy).join('')}</div>` : ''}`}</div>`;
 }
 // The Long Road: every tier as a land, from the green valley at the bottom to the Demon's Door at the top.
