@@ -314,7 +314,7 @@ export class Run {
     for (let i = 0; i < 16; i++) { const f = F[i % F.length]; out.push(f[Math.floor(i / F.length) % f.length]); }
     return out;
   }
-  deposit(f) { this.mana += f.load; this.tally.supplies += f.load; this.emit({ k: 'deposit', x: f.x, y: f.y, v: f.load }); f.load = 0; f.n2 = 0; }
+  deposit(f) { const v = f.load * (f.job === 'gatherer' ? 1 + D.HAUL : 1); this.mana += v; this.tally.supplies += v; this.emit({ k: 'deposit', x: f.x, y: f.y, v }); f.load = 0; f.n2 = 0; }
   home(f, dt) {
     f.goal = null;
     if (this.walk(f, f.load ? 0 : -40 + (f.n * 17 + (f.job === 'builder' ? 0 : 9)) % 80, f.load ? 40 : 46, dt)) { f.in = !this.calm; if (f.load) this.deposit(f); } // in battle, the tower door shuts behind them

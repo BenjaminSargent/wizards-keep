@@ -1,7 +1,7 @@
 // All tunable game numbers live here. No drawing, no saving.
 export const SAVE_EVERY = 3; // seconds between saves during a siege
-export const VERSION = '1.61'; // shown in the game; tools/publish.sh raises it
-export const RELEASE = 61; // counts every update ever: cloud saves and file addresses compare this one
+export const VERSION = '1.62'; // shown in the game; tools/publish.sh raises it
+export const RELEASE = 62; // counts every update ever: cloud saves and file addresses compare this one
 
 // The world is a set of rings around the wizard's tower at (0, 0). Each ring is cut into slots about CS wide.
 // Slot 0 of a ring points north and they run clockwise. Cell 0 is the castle itself; buildable rings start at 2.
@@ -182,7 +182,7 @@ export const maxLv = t => BUILD[t].kind === 'post' ? POST_MAX : BUILD[t].kind ==
 export const JOBS = {
   builder:    { name: 'Builders', one: 'Builder', img: 'builder', tough: 1, carry: 2, desc: 'Raise walls, and repair them mid-battle' },
   bowman:     { name: 'Archers', one: 'Archer', img: 'bowman', tough: 1, carry: 2, shoots: true, range: 125, cd: 1, mult: 1, desc: 'Shoot from behind the outer walls, or from an archer tower' },
-  gatherer:   { name: 'Gatherers', one: 'Gatherer', img: 'gatherer', tough: 1, carry: 5, desc: 'Bring in supplies during battle, so you can spend them sooner, and shorten the wait between waves' },
+  gatherer:   { name: 'Gatherers', one: 'Gatherer', img: 'gatherer', tough: 1, carry: 5, desc: 'Get 50% more out of everything they carry home, and bring in supplies during battle' },
   guard:      { name: 'Guards', one: 'Guard', img: 'guard', tough: 3.5, carry: 2, range: 40, cd: 1, mult: 1.6, lock: 'job-guard', desc: 'Hold the gaps and draw enemies away from the others. Their spears reach over a wall' },
   apprentice: { name: 'Apprentices', one: 'Apprentice', img: 'apprentice', tough: 0.8, carry: 2, shoots: true, range: 120, cd: 1.4, mult: 0.8, lock: 'job-apprentice', desc: 'Stationed in your magic towers to make them stronger. With no tower free, they fight with sparks' },
   healer:     { name: 'Healers', one: 'Healer', img: 'healer', tough: 1, carry: 2, lock: 'job-healer', desc: 'Mend wounded people, in battle and between waves, until their salve runs out' },
@@ -197,6 +197,7 @@ export const TAUNT = 0.55;                   // enemies see guards as this much 
 export const FEAR = 58;                      // with a bunker nearby, people run for it when an enemy with a clear path is this close
 export const FALL = 0.25;                    // health lost when the building around someone collapses
 export const POST_MAX = 5, postRoom = b => b.B.room + (b.lvl >> 1), postHp = lvl => 1 + 0.35 * (lvl - 1), postPower = lvl => 1.2 + 0.1 * (lvl - 1);
+export const HAUL = 0.5;       // how much more a gatherer gets out of what they carry home (the text in JOBS says so too)
 export const WARY = 60;         // gatherers leave a drop alone if an enemy is this close to it
 // How hard an enemy of strength 1 hits a person. This climbs far more slowly than the blows on walls and the tower,
 // so that people never fall to a single scratch and every level of Villager Health counts.
