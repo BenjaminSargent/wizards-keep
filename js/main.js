@@ -441,7 +441,7 @@ function finish() {
     ${recap('Your side', [['People lost', run.lost + run.recruits + (T.back || 0)], ...(T.healed ? [['Health mended', fmt(T.healed)]] : []), ['Buildings destroyed', T.ruined], ['Supplies carried home', fmt(T.supplies)]])}${guided ? '</details>' : ''}
     ${run.plan.length && !samePlan(run.plan, meta.d.plan) ? `<button class="btn" data-act="keepLayout">${meta.d.plan.length ? 'Replace my plan with this layout' : 'Save this layout as my plan'}</button>` : ''}
     ${!meta.d.vet && meta.d.runs >= 2 && meta.d.runs <= 6 ? '<button class="btn ask" data-act="note"><b>How is the game so far?</b><small>Tell the maker what you like, or what got in your way</small>' + (meta.notePay() ? cur('gem', '+' + meta.notePay()) : '') + '</button>' : '<button class="tell" data-act="note">Send feedback</button>'}
-    <div class="ends"><button class="btn gold big" data-act="home" data-v="shop">${guided && G.next(meta.d) ? 'Make your castle stronger' : 'Spend gold'}</button><button class="btn" data-act="again">Defend again</button></div>`);
+    <div class="ends"><button class="btn gold big" data-act="home" data-v="shop">Upgrade your tower</button><button class="btn" data-act="again">Defend again</button></div>`);
   $('#modal .box').scrollTop = 0;
 }
 const cloudState = () => !cloud.on ? 'off' : clash ? 'needs you' : cloud.error ? 'waiting for a connection' : 'on';
