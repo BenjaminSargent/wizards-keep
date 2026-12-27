@@ -1,7 +1,7 @@
 // All tunable game numbers live here. No drawing, no saving.
 export const SAVE_EVERY = 3; // seconds between saves during a siege
-export const VERSION = '1.68'; // shown in the game; tools/publish.sh raises it
-export const RELEASE = 68; // counts every update ever: cloud saves and file addresses compare this one
+export const VERSION = '1.69'; // shown in the game; tools/publish.sh raises it
+export const RELEASE = 69; // counts every update ever: cloud saves and file addresses compare this one
 
 // The world is a set of rings around the wizard's tower at (0, 0). Each ring is cut into slots about CS wide.
 // Slot 0 of a ring points north and they run clockwise. Cell 0 is the castle itself; buildable rings start at 2.
@@ -57,6 +57,7 @@ export const PHOENIX = { safe: l => 4 + l, might: l => +(0.3 + 0.2 * l).toFixed(
 export const spawnDist = land => (land + 5) * CS;
 
 const pct = v => (v * 100).toFixed(v < 0.1 ? 1 : 0) + '%';
+const fine = v => +(v * 100).toFixed(1) + '%'; // relics grow in small steps
 const num = v => fmt(v);
 
 export function fmt(v) {
@@ -233,24 +234,26 @@ export const weaponCost = l => 2 + l * 2 + Math.floor(l * l / 3);
 
 // Cards: v(level) with level 1..7.
 export const CARDS = {
-  blades:  { name: 'Sharp Blades', img: 'sword', rar: 0, v: l => 0.15 + 0.1 * l, d: v => `+${pct(v)} damage` },
-  haste:   { name: 'Winged Boots', img: 'boots', rar: 0, v: l => 0.08 + 0.05 * l, d: v => `+${pct(v)} casting speed` },
-  heart:   { name: 'Iron Heart', img: 'heart', rar: 0, v: l => 0.2 + 0.15 * l, d: v => `+${pct(v)} castle health` },
-  draught: { name: 'Healing Draught', img: 'potion', rar: 0, v: l => 0.25 + 0.2 * l, d: v => `+${pct(v)} Mending Stone` },
-  eye:     { name: 'Keen Eye', img: 'target', rar: 0, v: l => 0.03 + 0.015 * l, d: v => `+${pct(v)} Focus` },
-  glass:   { name: 'Spyglass', img: 'spyglass', rar: 0, v: l => 0.04 + 0.03 * l, d: v => `+${pct(v)} range` },
-  tome:    { name: "Steward's Ledger", img: 'book', rar: 0, v: l => 0.15 + 0.1 * l, d: v => `+${pct(v)} supplies` },
-  sack:    { name: 'Coin Sack', img: 'sack', rar: 1, v: l => 0.15 + 0.1 * l, d: v => `+${pct(v)} gold` },
-  volley:  { name: 'Volley', img: 'arrows', rar: 1, v: l => 0.06 + 0.03 * l, d: v => `+${pct(v)} Split Bolt chance` },
-  chill:   { name: 'Frost Aura', img: 'snow', rar: 1, v: l => 0.08 + 0.04 * l, d: v => `Enemies in range move ${pct(v)} slower` },
-  fury:    { name: 'Last Stand', img: 'bolt', rar: 2, v: l => 0.5 + 0.35 * l, d: v => `Up to +${pct(v)} damage as health falls` },
-  phoenix: { name: 'Phoenix', img: 'phoenix', rar: 2, v: l => l, d: l => `The first time the tower falls: back at full health, safe for ${PHOENIX.safe(l)}s, then +${pct(PHOENIX.might(l))} damage all siege` },
+  blades:  { name: 'Sharp Blades', img: 'sword', rar: 0, v: l => 0.15 + 0.1 * l, d: v => `+${fine(v)} damage` },
+  haste:   { name: 'Winged Boots', img: 'boots', rar: 0, v: l => 0.08 + 0.05 * l, d: v => `+${fine(v)} casting speed` },
+  heart:   { name: 'Iron Heart', img: 'heart', rar: 0, v: l => 0.2 + 0.15 * l, d: v => `+${fine(v)} castle health` },
+  draught: { name: 'Healing Draught', img: 'potion', rar: 0, v: l => 0.25 + 0.2 * l, d: v => `+${fine(v)} Mending Stone` },
+  eye:     { name: 'Keen Eye', img: 'target', rar: 0, v: l => 0.03 + 0.015 * l, d: v => `+${fine(v)} Focus` },
+  glass:   { name: 'Spyglass', img: 'spyglass', rar: 0, v: l => 0.04 + 0.03 * l, d: v => `+${fine(v)} range` },
+  tome:    { name: "Steward's Ledger", img: 'book', rar: 0, v: l => 0.15 + 0.1 * l, d: v => `+${fine(v)} supplies` },
+  sack:    { name: 'Coin Sack', img: 'sack', rar: 1, v: l => 0.15 + 0.1 * l, d: v => `+${fine(v)} gold` },
+  volley:  { name: 'Volley', img: 'arrows', rar: 1, v: l => 0.06 + 0.03 * l, d: v => `+${fine(v)} Split Bolt chance` },
+  chill:   { name: 'Frost Aura', img: 'snow', rar: 1, v: l => Math.min(0.6, 0.08 + 0.04 * l), d: v => `Enemies in range move ${fine(v)} slower` },
+  fury:    { name: 'Last Stand', img: 'bolt', rar: 2, v: l => 0.5 + 0.35 * l, d: v => `Up to +${fine(v)} damage as health falls` },
+  phoenix: { name: 'Phoenix', img: 'phoenix', rar: 2, v: l => l, d: l => `The first time the tower falls: back at full health, safe for ${+PHOENIX.safe(l).toFixed(1)}s, then +${pct(PHOENIX.might(l))} damage all siege` },
 };
 export const RARITY = ['Common', 'Rare', 'Epic'];
 export const RARITY_ODDS = [0.72, 0.23, 0.05];
 export const CARD_COPIES = [1, 2, 4, 7, 11, 16, 22]; // total copies needed for level 1..7
 export const CARD_COST = 20;
 export const cardLevel = n => CARD_COPIES.filter(c => n >= c).length;
+// Mastery: once a relic is full, gems keep it growing, a tenth of a level at a time. Each step costs more, and there is no end to it.
+export const MASTERY = { step: 0.1, cost: n => 100 + 25 * n };
 export const CARD_SLOT_COST = [0, 40, 100, 200, 350, 600]; // the first slot is free
 
 // hunt: how far it will leave its path to chase one of your people.

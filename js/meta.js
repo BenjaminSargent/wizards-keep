@@ -1,7 +1,7 @@
 // Everything that lasts between runs: gold, gems, runes, and what they bought.
 import * as D from './data.js';
 
-export const fresh = () => ({ v: 7, vet: false, hints: {}, hintsOff: false, start: { n: 0, todo: [] }, fresh: [], gold: 0, gems: 0, runes: 0, shop: {}, towers: {}, cards: {}, equip: [], cardSlots: 1, weapons: {}, best: {}, claimed: [], plan: [], last: [], auto: true, autoWall: true, autoHorn: false, autoCast: false, autoRecruit: false, jobs: { builder: 1, bowman: 1, gatherer: 1 }, tier: 1, runs: 0, kills: 0, speed: 1, fast: 0, mute: false, snap: null, tot: {}, deeds: {}, day: null, gifts: { chest: 0, days: [], week: '', month: '', owed: [] }, fest: null, looks: {} });
+export const fresh = () => ({ v: 7, vet: false, hints: {}, hintsOff: false, start: { n: 0, todo: [] }, fresh: [], gold: 0, gems: 0, runes: 0, shop: {}, towers: {}, cards: {}, mastery: {}, equip: [], cardSlots: 1, weapons: {}, best: {}, claimed: [], plan: [], last: [], auto: true, autoWall: true, autoHorn: false, autoCast: false, autoRecruit: false, jobs: { builder: 1, bowman: 1, gatherer: 1 }, tier: 1, runs: 0, kills: 0, speed: 1, fast: 0, mute: false, snap: null, tot: {}, deeds: {}, day: null, gifts: { chest: 0, days: [], week: '', month: '', owed: [] }, fest: null, looks: {} });
 
 export class Meta {
   constructor(data) {
@@ -67,7 +67,7 @@ export class Meta {
   config(snap, daily) {
     const d = this.d;
     return { tier: snap ? snap.tier : daily ? d.day.tier : d.tier, shop: { ...d.shop }, unlocks: this.unlocks(), towers: { ...d.towers, ...Object.fromEntries(D.WALLS.map(k => [k, d.towers.palisade || 0])) }, permits: this.permits(), plan: d.plan, auto: d.auto, autoHorn: d.autoHorn, autoCast: d.autoCast, autoWall: d.autoWall, autoRecruit: d.autoRecruit, jobs: { ...d.jobs },
-      fest: !!D.festOn() && this.past(5), twist: daily ? d.day.twist : null, cards: Object.fromEntries(d.equip.map(id => [id, D.cardLevel(d.cards[id])])), weapons: this.specials(), snap };
+      fest: !!D.festOn() && this.past(5), twist: daily ? d.day.twist : null, cards: Object.fromEntries(d.equip.map(id => [id, this.relicPower(id)])), weapons: this.specials(), snap };
   }
 
   // Record the wave reached; hands out any milestones and returns them.
@@ -146,6 +146,11 @@ export class Meta {
     this.d.gold -= c; this.d.towers[id] = (this.d.towers[id] || 0) + 1; return true;
   }
 
+  relicFull(id) { return (this.d.cards[id] || 0) >= D.CARD_COPIES.at(-1); }
+  relicPower(id, more = 0) { return D.cardLevel(this.d.cards[id] || 0) + ((this.d.mastery[id] || 0) + more) * D.MASTERY.step; }
+  relicPeak(id) { return D.CARDS[id].v(this.relicPower(id)) === D.CARDS[id].v(this.relicPower(id, 1)); } // Frost Aura can only slow so much // its level, with mastery counted
+  masterCost(id) { return D.MASTERY.cost(this.d.mastery[id] || 0); }
+  master(id) { if (!D.CARDS[id] || !this.relicFull(id) || this.relicPeak(id) || this.d.gems < this.masterCost(id)) return false; this.d.gems -= this.masterCost(id); this.d.mastery[id] = (this.d.mastery[id] || 0) + 1; return true; }
   drawCard() {
     const d = this.d; if (d.gems < D.CARD_COST) return null;
     const open = r => Object.keys(D.CARDS).filter(id => D.CARDS[id].rar === r && (d.cards[id] || 0) < D.CARD_COPIES.at(-1));

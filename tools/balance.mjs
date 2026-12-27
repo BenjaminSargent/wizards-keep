@@ -110,7 +110,8 @@ if (process.env.ARENA) {
     if (process.env.LAND) meta.d.shop.land = +process.env.LAND;
     if (process.env.FOLK) meta.d.shop.folk = +process.env.FOLK;
     if (process.env.T) { meta.reach(1, 100); meta.reach(2, 90); meta.d.tier = +process.env.T; } else if (lv >= 25) meta.reach(1, 45); else if (lv >= 8) meta.reach(1, 30); else if (lv >= 3) meta.reach(1, 15);
-    spend(meta); runs.push(battle(meta));
+    if (process.env.MASTER) { meta.d.cardSlots = 6; for (const id in D.CARDS) { meta.d.cards[id] = D.CARD_COPIES.at(-1); meta.d.mastery[id] = +process.env.MASTER; } } // every relic full, with this many steps of mastery
+    spend(meta); if (i && Date.now() > LIMIT) break; runs.push(battle(meta));
   }
   runs.sort((a, b) => a.wave - b.wave); const avg = f => runs.reduce((a, r) => a + f(r), 0) / runs.length;
   console.log(LAYOUT.padEnd(5), (process.env.ORDERS || 'careless').padEnd(8), process.env.NOCAST ? 'no-specials' : 'specials   ', 'trained', process.env.FOLK || 0, 'shop', String(lv).padStart(2), ' median wave', runs[runs.length >> 1].wave, ' avg', avg(r => r.wave).toFixed(1), ' fight s/wave', avg(r => (r.time - r.calmAll) / r.wave).toFixed(0), ' calm s/wave', avg(r => r.calmAll / r.wave).toFixed(0), ' people lost', avg(r => r.fallen).toFixed(1), ' pits', (avg(r => ((r.tally.dealt.spikes || 0) + (r.tally.dealt.lava || 0)) / Object.values(r.tally.dealt).reduce((a, b) => a + b, 1)) * 100).toFixed(0) + '%',' spent on building', (avg(r => r.spentBuild) ).toFixed(0), ' last hits by', JSON.stringify(runs.reduce((o, r) => { o[r.killer] = (o[r.killer] || 0) + 1; return o; }, {})));

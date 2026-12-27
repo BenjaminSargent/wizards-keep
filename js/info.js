@@ -136,10 +136,11 @@ function spec(r, id, home) {
   return { title: W.name, img: W.img, desc: W.desc + (h ? ` With a ${D.BUILD[h].name}: ${D.BUILD[h].joins}` : ''), rows, more, note: own ? 'Upgraded with runes between sieges, up to level 10.' + (W.passive ? '' : ' Cooldowns only run down during battle.') : 'Unlock: ' + lockText('sp-' + id) };
 }
 
-function card(r, id, home, copies) {
+function card(r, id, home, copies, grown = 0) {
   const C = D.CARDS[id], l = D.cardLevel(copies), top = D.CARD_COPIES.length, rows = [['Level', `${l} of ${top}`], ['Found', copies + (copies === 1 ? ' time' : ' times')]];
   if (l < top) rows.push(['Next level at', D.CARD_COPIES[l] + ' found']);
-  return { title: C.name, img: C.img, desc: C.d(C.v(l)), rows, more: Array.from({ length: top }, (_, i) => [`Level ${i + 1}${i + 1 === l ? ' (now)' : ''}`, C.d(C.v(i + 1))]), note: `${D.RARITY[C.rar]} relic. Works only while it is set by the crystal, from the start of your next siege.` };
+  else rows.push(['Mastery', grown || 'None yet']);
+  return { title: C.name, img: C.img, desc: C.d(C.v(l + grown * D.MASTERY.step)), rows, more: Array.from({ length: top }, (_, i) => [`Level ${i + 1}${i + 1 === l && !grown ? ' (now)' : ''}`, C.d(C.v(i + 1))]), note: `${D.RARITY[C.rar]} relic. Works only while it is set by the crystal, from the start of your next siege.` };
 }
 
 function job(r, id) {
@@ -172,7 +173,7 @@ function castle(r) {
 function phoenix(r) {
   const p = r.tally.phoenix, l = r.card('phoenix'), used = r.usedPhoenix;
   return { title: 'Phoenix', img: 'phoenix', desc: used ? 'The phoenix brought your tower back, and its fire still burns: everything you have hits harder until this siege ends.' : 'Ready. The first time your tower falls, the phoenix brings it back at full health and throws every enemy outward.',
-    rows: [[used ? 'Damage now' : 'Damage after that, all siege', '+' + pct(D.PHOENIX.might(l))], ['Nothing can hurt the tower for', D.PHOENIX.safe(l) + 's'], ...(p ? [['Rose at', 'wave ' + p.wave]] : [])], note: 'Works once per siege. Higher relic levels make both stronger.' };
+    rows: [[used ? 'Damage now' : 'Damage after that, all siege', '+' + pct(D.PHOENIX.might(l))], ['Nothing can hurt the tower for', secs(D.PHOENIX.safe(l))], ...(p ? [['Rose at', 'wave ' + p.wave]] : [])], note: 'Works once per siege. Higher relic levels make both stronger.' };
 }
 
 export const info = { stat, build, evo, spec, card, job, enemy, castle, phoenix };

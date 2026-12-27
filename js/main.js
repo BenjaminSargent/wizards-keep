@@ -120,13 +120,13 @@ const pages = {
   },
   shop() { if (pc) { room ||= 'spire'; return `<div>${keepPage()}</div><div>${roomPage()}</div>`; } return room ? roomPage() : keepPage(); },
   cards() {
-    const d = meta.d, sc = D.CARD_SLOT_COST[d.cardSlots], done = Object.keys(D.CARDS).every(id => (d.cards[id] || 0) >= D.CARD_COPIES.at(-1));
+    const d = meta.d, sc = D.CARD_SLOT_COST[d.cardSlots], done = Object.keys(D.CARDS).every(id => meta.relicFull(id));
     const ring = Array.from({ length: D.CARD_SLOT_COST.length }, (_, i) => { const a = i / D.CARD_SLOT_COST.length * Math.PI * 2 - Math.PI / 2, at = `style="left:calc(50% + ${Math.round(Math.cos(a) * 112)}px);top:${Math.round(136 + Math.sin(a) * 92)}px"`, id = d.equip[i], C = D.CARDS[id];
       return C ? `<button class="sock full r${C.rar}" ${at} data-act="equip" data-v="${id}" data-info="card:${id}" aria-label="Put ${C.name} back on the shelf"><img src="assets/${C.img}.png" alt=""></button>` : i < d.cardSlots ? `<span class="sock" ${at}></span>` : i === d.cardSlots ? `<button class="sock shut" ${at} data-act="cardSlot" aria-label="Open another place" ${d.gems < sc ? 'disabled' : ''}>${cur('gem', sc)}</button>` : `<span class="sock shut" ${at}></span>`; }).join('');
     return `<div class="altar"><h2>Relics</h2><img class="heart" src="assets/crystal.png" alt="">${ring}</div>
     <p class="foot">${d.equip.length ? '' : 'Tap a relic to set it by the crystal. '}Only relics around the crystal work. Finding one again makes it stronger.</p>
-    <button class="dig" data-act="draw" ${d.gems < D.CARD_COST || done ? 'disabled' : ''}><img src="assets/ruins.png" alt=""><span><b>${done ? 'Nothing left to find' : 'Search the ruins'}</b><small>${D.RARITY.map((r, i) => `${r} ${Math.round(D.RARITY_ODDS[i] * 100)}%`).join(' · ')}</small></span>${done ? '' : cur('gem', D.CARD_COST)}</button>
-    ${looksBtn()}
+    <button class="dig" data-act="draw" ${d.gems < D.CARD_COST || done ? 'disabled' : ''}><img src="assets/ruins.png" alt=""><span><b>${done ? 'Every relic is full' : 'Search the ruins'}</b><small>${done ? 'Relic mastery keeps them growing' : D.RARITY.map((r, i) => `${r} ${Math.round(D.RARITY_ODDS[i] * 100)}%`).join(' · ')}</small></span>${done ? '' : cur('gem', D.CARD_COST)}</button>
+    ${masteryBtn()}${looksBtn()}
     <div class="shelves">${Object.entries(D.CARDS).map(([id, C]) => relicHtml(id, C)).join('')}</div>`;
   },
   arcana() {
@@ -220,13 +220,13 @@ function dailyCard() {
 function relicHtml(id, C) {
   const n = meta.d.cards[id] || 0, l = D.cardLevel(n), need = D.CARD_COPIES[l];
   if (!n) return `<div class="relic unk r${C.rar}"><img src="assets/${C.img}.png" alt=""><b>Not found yet</b><small>${D.RARITY[C.rar]} · search the ruins to find it</small></div>`;
-  return `<button class="relic r${C.rar} ${meta.d.equip.includes(id) ? 'on' : ''}" data-act="equip" data-v="${id}" data-info="card:${id}"><img src="assets/${C.img}.png" alt=""><b>${C.name}</b><small>${C.d(C.v(l))}</small><small class="lv">Level ${l}${need ? ` · ${n} of ${need}` : ' · full'}</small></button>`;
+  return `<button class="relic r${C.rar} ${meta.d.equip.includes(id) ? 'on' : ''}" data-act="equip" data-v="${id}" data-info="card:${id}"><img src="assets/${C.img}.png" alt=""><b>${C.name}</b><small>${C.d(C.v(meta.relicPower(id)))}</small><small class="lv">Level ${l}${need ? ` · ${n} of ${need}` : meta.d.mastery[id] ? ` · mastery ${meta.d.mastery[id]}` : ' · full'}</small></button>`;
 }
 function home() {
   meta.visit();
   const d = meta.d;
   paint($('#purse'), cur('gold', fmt(Math.floor(d.gold))) + cur('gem', d.gems) + cur('rune', d.runes) + `<span class="sp"></span><button class="sq" data-act="settings" aria-label="Settings"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="5.5" stroke-width="3.5"/><circle cx="12" cy="12" r="9" stroke-width="3.5" stroke-dasharray="3.53 3.54"/></svg></button>`);
-  const dots = { rewards: Object.keys(D.DEEDS).some(id => meta.deedReady(id)), shop: Object.keys(D.STATS).some(id => (!D.STATS[id].lock || meta.unlocks().has(D.STATS[id].lock)) && (d.shop[id] || 0) < D.STATS[id].max && d.gold >= meta.shopCost(id)), cards: d.gems >= D.CARD_COST, arcana: Object.entries(meta.specials()).some(([id, o]) => Object.keys(D.WEAPONS[id].tracks).some(k => (o[k] || 0) < D.WEAPON_MAX && d.runes >= D.weaponCost(o[k] || 0))) };
+  const dots = { rewards: Object.keys(D.DEEDS).some(id => meta.deedReady(id)), shop: Object.keys(D.STATS).some(id => (!D.STATS[id].lock || meta.unlocks().has(D.STATS[id].lock)) && (d.shop[id] || 0) < D.STATS[id].max && d.gold >= meta.shopCost(id)), cards: d.gems >= D.CARD_COST && !Object.keys(D.CARDS).every(id => meta.relicFull(id)), arcana: Object.entries(meta.specials()).some(([id, o]) => Object.keys(D.WEAPONS[id].tracks).some(k => (o[k] || 0) < D.WEAPON_MAX && d.runes >= D.weaponCost(o[k] || 0))) };
   paint($('#nav'), Object.entries(PAGES).map(([k, [n, i]]) => `<button data-act="page" data-v="${k}" class="${page === k ? 'on' : ''} ${shut[k]?.() ? 'shut' : dots[k] ? 'dot' : ''}"><img src="assets/${i}.png" alt="">${shut[k]?.() ? `<i class="till">${shut[k]().replace('at wave', 'Wave').replace('after your first siege', '1 siege')}</i>` : ''}${n}</button>`).join(''));
   $('#page').className = page === 'siege' && mapOpen ? 'map' : page; paint($('#page'), pages[page]());
 }
@@ -448,6 +448,15 @@ function finish() {
 }
 const cloudState = () => !cloud.on ? 'off' : clash ? 'needs you' : cloud.error ? 'waiting for a connection' : 'on';
 const looks = () => setLook(meta.d.looks.on);
+// Mastery: where gems go once relics are full.
+const fullRelics = () => Object.keys(D.CARDS).filter(id => meta.relicFull(id));
+const masteryBtn = () => fullRelics().length ? `<button class="daily" data-act="mastery"><img src="assets/up-critMult.png" alt=""><span><b>Relic mastery</b><small>Keep strengthening a relic after level ${D.CARD_COPIES.length}.</small></span><em>See</em></button>` : `<button class="daily shutrow" data-act="locked" data-v="<b>Relic mastery</b><br>Bring any relic to level ${D.CARD_COPIES.length} to unlock this."><img src="assets/up-critMult.png" alt=""><span><b>Relic mastery</b><small>Bring any relic to level ${D.CARD_COPIES.length}</small></span>${KEY_IMG}</button>`;
+function mastery() {
+  const d = meta.d, ids = fullRelics().sort((a, b) => d.equip.includes(b) - d.equip.includes(a)), rest = Object.keys(D.CARDS).length - ids.length;
+  modal(`<div class="lookhead"><h2>Relic mastery</h2>${cur('gem', full(d.gems))}</div><p>Each step makes a relic a little stronger, for good, and the next one costs more.</p>
+    ${ids.map(id => { const C = D.CARDS[id], n = d.mastery[id] || 0, p = meta.masterCost(id), top = meta.relicPeak(id), poor = top || d.gems < p; return `<div class="grow r${C.rar}"><img src="assets/${C.img}.png" alt=""><div><b>${C.name}${n ? ` · ${n}` : ''}</b><small>${id === 'phoenix' ? `Safe ${+D.PHOENIX.safe(meta.relicPower(id)).toFixed(1)}s → ${+D.PHOENIX.safe(meta.relicPower(id, 1)).toFixed(1)}s, damage +${Math.round(D.PHOENIX.might(meta.relicPower(id)) * 100)}% → +${Math.round(D.PHOENIX.might(meta.relicPower(id, 1)) * 100)}%` : `${C.d(C.v(meta.relicPower(id)))}<br>Next: ${C.d(C.v(meta.relicPower(id, 1))).match(/[\d.]+%/)[0]}`}</small>${d.equip.includes(id) ? '' : '<small class="off">Not set by the crystal</small>'}</div><button class="btn gold" data-act="master" data-v="${id}" ${poor ? 'disabled' : ''} aria-label="Strengthen ${C.name}">${top ? 'As strong as it gets' : cur('gem', full(p))}</button></div>`; }).join('')}
+    ${rest ? `<p><small>${rest === 1 ? '1 more relic joins' : rest + ' more relics join'} at level ${D.CARD_COPIES.length}.</small></p>` : ''}<div class="ends"><button class="btn" data-act="masteryDone">Done</button></div>`);
+}
 // The looks shop. Tapping a look tries it on in the picture above; nothing is spent until Buy.
 let shelf = 'crystal', trying = null; const mirror = new Scene();
 const looksBtn = () => !meta.past(D.LOOKS_AT) ? gated('Tower looks', D.LOOKS_AT, 'crystal2') : `<button class="daily" data-act="looks"><img src="${tile('crystal', meta.d.looks.on.crystal || null, '')}" alt=""><span><b>Tower looks</b><small>New colors, robes and company for your tower. For show only.</small></span><em>See</em></button>`;
@@ -576,6 +585,7 @@ const act = {
   start() { if (meta.d.snap) modal(`<h2>Start over?</h2><p>Your siege at wave ${meta.d.snap.wave} will end. Gold earned so far is already yours.</p><button class="btn gold big" data-act="startNew">Start a new siege</button><button class="btn" data-act="close">Cancel</button>`); else begin(); },
   gifts() { meta.visit(); giftCard(); }, gift(k) { const p = meta.openGift(k); if (p) { toast(`${p.gold ? cur('gold', fmt(p.gold)) + ' ' : ''}${reward(p)}`); sound('loot'); } giftCard(); },
   fest() { festCard(); }, light() { const f = meta.fest(), p = meta.light(); if (p) { toast(`<img src="assets/lantern.png"><span>${festPrize(p)}${p.look ? '<br>Four lanterns now drift around it.' : ''}</span>`); sound('loot'); stats.add('event', { id: f.id, lit: f.lit }); looks(); save(); } festCard(); },
+  mastery() { mastery(); }, master(v) { if (!meta.master(v)) return; const y = $('#modal .box').scrollTop; sound('buy'); save(); mastery(); $('#modal .box').scrollTop = y; }, masteryDone() { closeModal(); home(); },
   looks() { trying = meta.d.looks.on[shelf] || null; wardrobe(); }, shelf(v) { shelf = v; act.looks(); }, lookTry(v) { trying = v || null; const y = $('#modal .box').scrollTop; wardrobe(); $('#modal .box').scrollTop = y; },
   lookBuy() { if (meta.buyLook(shelf, trying)) { sound('loot'); save(); wardrobe(); } }, lookWear() { if (meta.wearLook(shelf, trying)) { sound('cast'); save(); wardrobe(); } }, looksDone() { closeModal(); looks(); home(); },
   daily() { if (page === 'siege' && !run) dailyCard(); }, dailyGo() { meta.daily(); beginDaily(); }, dailyOn() { const y = meta.daily(); beginDaily(y.snap); if (!run.calm) act.pause(); },
@@ -631,7 +641,7 @@ function showInfo(kind, v) {
 }
 function describe(kind, v) { // what a thing does, as a card
   const r = run || new Run({ ...meta.config(), quiet: true }), home = !run || run.planner;
-  const i = kind === 'spot' ? r.grid[v] && info.build(r, r.grid[v].type, r.grid[v]) : kind === 'build' ? info.build(r, v) : info[kind](r, v, home, meta.d.cards[v] || 0); if (!i) return;
+  const i = kind === 'spot' ? r.grid[v] && info.build(r, r.grid[v].type, r.grid[v]) : kind === 'build' ? info.build(r, v) : info[kind](r, v, home, meta.d.cards[v] || 0, meta.d.mastery[v] || 0); if (!i) return;
   const table = rows => rows?.length ? `<dl>${rows.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>` : '';
   return `<div class="info">${i.img ? `<img src="${D.BUILD[i.img] ? icon(i.img) : i.foe ? face(dress(i.img, r.tier)) : i.img.startsWith('keep') ? portrait(i.img) : `assets/${i.img}.png`}" alt="">` : ''}<h2>${i.title}</h2></div><p>${i.desc}</p>${table(i.rows)}${table(i.more)}${i.note ? `<p>${i.note}</p>` : ''}`;
 }
