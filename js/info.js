@@ -18,7 +18,7 @@ const EFFECTS = {
   crit: r => [['Overcharged bolts hit for', '×' + r.S.critMult.toFixed(2)], ['Average damage gain', '+' + pct(critAvg(r.S) - 1)]],
   critMult: r => [['Focus', pct(r.S.crit)], ['Average damage gain', '+' + pct(critAvg(r.S) - 1)]],
   range: r => [['Bolts reach', rings(r.S.range)], ['Bolts hit harder by', '+' + pct(r.S.aim - 1)], ['Aimed specials reach', rings(r.reach())]],
-  multi: () => [['Targets when it triggers', 3]],
+  multi: r => [['Targets when it triggers', r.S.multi > 1 ? `${1 + 2 * Math.floor(r.S.multi)} or ${3 + 2 * Math.floor(r.S.multi)}` : 3]],
   bounce: () => [['Extra enemies hit', 'up to 2']],
   drill: r => Object.values(D.JOBS).filter(J => J.mult && (!J.lock || r.cfg.unlocks.has(J.lock))).map(J => [J.one, `${fmt(r.S.damage * r.S.drill * J.mult)} every ${J.cd === 1 ? 'second' : J.cd + 's'}`]),
   health: r => ['goblin', 'orc', 'troll'].map(t => [D.ENEMIES[t].name + ' hits to fall', fmt(Math.ceil(r.S.health / (blow(r, t) * D.CASTLE_HIT * (1 - r.S.armor))))]),

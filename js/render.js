@@ -213,6 +213,7 @@ export class View {
       else if (e.k === 'mend') { this.fx.push({ k: 'plus', x: e.x + (Math.random() - 0.5) * 10, y: e.y - 14, t: 0, d: 0.8 }); }
       else if (e.k === 'rank') { this.burst(e.x, e.y - 10, 8, '#ffd36c'); this.fx.push({ k: 'num', x: e.x, y: e.y - 20, t: 0, d: 1.8, s: e.name + '!', crit: true }); }
       else if (e.k === 'jab') this.fx.push({ ...e, t: 0, d: 0.12 });
+      else if (e.k === 'wrath') { this.burst(0, -30, 10, '#9fd8ff'); if (!this.fx.some(f => f.rage && f.t < 0.5)) this.fx.push({ k: 'num', rage: true, x: 0, y: -62, t: 0, d: 1.6, s: `Last Stand +${Math.round(e.v * 100)}%`, crit: true }); }
       else if (e.k === 'back') { this.fx.push({ k: 'num', x: 0, y: 58, t: 0, d: 2.2, s: 'A villager returns!', crit: true }); this.burst(0, 44, 10, '#74b85a'); }
       else if (e.k === 'loot') { this.fx.push({ ...e, t: 0, d: 1.3 }); sound('loot'); }
       else if (e.k === 'deposit') { this.fx.push({ k: 'num', x: e.x, y: e.y - 14, t: 0, d: 0.9, s: '+' + D.fmt(e.v), crit: true }); sound('buy'); }

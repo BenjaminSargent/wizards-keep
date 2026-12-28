@@ -93,7 +93,7 @@ function spend(meta) {
     if (D.CARD_SLOT_COST[meta.d.cardSlots] <= Object.keys(meta.d.cards).length * 25 && meta.d.cardSlots < 6) { if (meta.buyCardSlot()) continue; break; }
     if (!meta.drawCard()) break;
   }
-  const pref = ['blades', 'phoenix', 'sack', 'haste', 'heart', 'volley', 'fury', 'chill', 'tome', 'eye', 'draught', 'glass'];
+  const pref = ['phoenix', 'tome', 'blades', 'fury', 'chill', 'volley', 'haste', 'sack', 'eye', 'glass', 'heart', 'draught'];
   meta.d.equip = pref.filter(c => meta.d.cards[c]).slice(0, meta.d.cardSlots);
   for (let go = true; go;) { // runes: raise every special evenly
     go = false; const sp = meta.specials();

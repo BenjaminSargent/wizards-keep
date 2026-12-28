@@ -41,12 +41,12 @@ export class Run {
   // Saved in the middle of a wave: everyone goes back to where they were. Shots in the air are not kept.
   battle() {
     const pick = (o, ks) => Object.fromEntries(ks.filter(k => o[k]).map(k => [k, o[k]]));
-    return { waveT: this.waveT, rebornT: this.rebornT, wardT: this.wardT, goldenT: this.goldenT, pending: this.pending.map(p => ({ ...p })), fires: this.fires.map(f => ({ ...f })), rifts: this.rifts.map(v => ({ ...v })),
+    return { waveT: this.waveT, wrath: this.wrath || 0, rebornT: this.rebornT, wardT: this.wardT, goldenT: this.goldenT, pending: this.pending.map(p => ({ ...p })), fires: this.fires.map(f => ({ ...f })), rifts: this.rifts.map(v => ({ ...v })),
       enemies: this.enemies.filter(e => !e.dead).map(e => pick(e, ['type', 'lamp', 'x', 'y', 'ox', 'oy', 'hp', 'max', 'dmg', 't', 'wave', 'dir', 'flip', 'frozen', 'stun', 'shatter', 'under', 'deep', 'cool', 'called', 'trait', 'guard', 'shield', 'risen', 'raised', 'last', 'same'])),
       folk: this.folk.map(f => ({ ...(f.at || f.in ? { in: true } : { x: f.x, y: f.y }), salve: f.salve })) };
   }
   rejoin(b) {
-    this.calm = false; Object.assign(this, { waveT: b.waveT, rebornT: b.rebornT || 0, wardT: b.wardT, goldenT: b.goldenT, pending: b.pending.map(p => ({ ...p })), fires: b.fires.map(f => ({ ...f })), rifts: b.rifts.map(v => ({ ...v })) });
+    this.calm = false; Object.assign(this, { waveT: b.waveT, wrath: b.wrath || 0, rebornT: b.rebornT || 0, wardT: b.wardT, goldenT: b.goldenT, pending: b.pending.map(p => ({ ...p })), fires: b.fires.map(f => ({ ...f })), rifts: b.rifts.map(v => ({ ...v })) });
     this.enemies = b.enemies.filter(e => D.ENEMIES[e.type]).map(e => ({ x: 0, y: 0, ox: 0, oy: 0, t: 0.4, dir: 0, slow: 0, weak: 0, flash: 0, ph: Math.random() * 40, ...e, E: D.ENEMIES[e.type] }));
     this.folk.forEach((f, i) => Object.assign(f, b.folk[i]));
   }
@@ -72,7 +72,7 @@ export class Run {
     S.speed *= 1 + this.card('haste');
     S.health *= 1 + this.card('heart');
     S.masonry *= 1 + this.card('heart') * D.RELIC.stone;
-    S.regen *= 1 + this.card('draught'); S.steal *= 1 + this.card('draught'); S.grit *= 1 + this.card('draught') * D.RELIC.tough;
+    S.regen *= 1 + this.card('draught'); S.steal *= 1 + this.card('draught'); S.drill *= 1 + this.card('draught') * D.RELIC.might; S.grit *= 1 + this.card('draught') * D.RELIC.tough;
     S.crit += this.card('eye'); S.critMult += this.card('eye') * D.RELIC.crit;
     S.range *= 1 + this.card('glass'); S.aim *= 1 + this.card('glass') * D.RELIC.aim;
     S.multi += this.card('volley');
@@ -189,7 +189,7 @@ export class Run {
       this.thorn(e);
     }
     if (b.hp <= 0 && this.grid[b.c] === b) {
-      this.grid[b.c] = null; this.dirty = true; this.recalc(); this.tally.ruined++; this.emit({ k: 'crumble', x: b.x, y: b.y, type: b.type }); this.eject(b, true);
+      this.grid[b.c] = null; this.dirty = true; this.recalc(); this.tally.ruined++; this.emit({ k: 'crumble', x: b.x, y: b.y, type: b.type }); this.eject(b, true); this.mourn(b);
     }
   }
 
@@ -239,7 +239,7 @@ export class Run {
     if (f.drop) f.drop.by = null;
     if (f.load) this.drops.push({ x: f.x, y: f.y, v: f.load });
     this.folk.splice(this.folk.indexOf(f), 1); this.lost++; this.jobs[f.job]--; this.fell[f.job]++;
-    this.emit({ k: 'slain', x: f.x, y: f.y, job: f.job, flip: f.flip, dir: f.dir }); this.staff();
+    this.emit({ k: 'slain', x: f.x, y: f.y, job: f.job, flip: f.flip, dir: f.dir }); this.mourn(f); this.staff();
   }
   staysIn(f) {
     if (this.calm) return false;
@@ -441,13 +441,13 @@ export class Run {
   // --- enemies --------------------------------------------------------------
   horn() { // the wave begins
     if (!this.calm) return;
-    this.calm = false; this.started = true; this.waveT = 0; this.tally.last = {}; this.queueWave(); this.emit({ k: 'horn' });
+    this.calm = false; this.started = true; this.waveT = 0; this.wrath = 0; this.tally.last = {}; this.queueWave(); this.emit({ k: 'horn' });
     for (const f of this.folk) if (f.drop) { f.drop.by = null; f.drop = null; }
   }
   settled() { return !this.drops.length && !this.folk.some(f => f.mending) && !this.folk.some(f => f.load) && !this.grid.some(b => b && (b.prog < 1 || b.hp < b.max * 0.97)); }
   endWave() {
     const S = this.S;
-    if (this.cfg.fest) this.earn.flames++; this.wave++; this.calm = true; this.calmT = 0; this.newWave = true; this.rebornT = 0; this.rifts = []; this.fires = [];
+    if (this.cfg.fest) this.earn.flames++; this.wave++; this.calm = true; this.calmT = 0; this.newWave = true; this.rebornT = 0; this.wrath = 0; this.rifts = []; this.fires = [];
     this.mana += S.manaWave * (1 + this.card('tome'));
     this.promote();
     for (let i = 0; i < D.FREE_RETURN && this.lost; i++) { this.bringBack(); this.tally.back = (this.tally.back || 0) + 1; this.emit({ k: 'back' }); } // so losing everyone is never the end
@@ -548,7 +548,7 @@ export class Run {
   hit(e, dmg, by, crit) { // by: what dealt it, for the recap
     if (e.dead) return;
     const kind = D.kindOf(by), m = by === 'colossus' && e.E.flies ? 0 : this.takes(e, kind); if (!m) return;
-    dmg *= m * (1 + e.weak) * (e.under ? 0.5 : 1);
+    dmg *= m * (1 + e.weak) * (1 + (e.frail || 0)) * (e.under ? 0.5 : 1);
     if (e.guard > 0) { // the shield goes first; what is left over goes through at its usual strength
       const s = Math.min(dmg, e.guard); e.guard -= s; this.note('dealt', by, s); e.flash = 0.1; if (e.guard > 0) { this.emit({ k: 'dmg', x: e.x, y: e.y - e.E.r, v: s, m }); return; }
       this.emit({ k: 'shatter', x: e.x, y: e.y }); dmg = (dmg - s) / m;
@@ -636,7 +636,11 @@ export class Run {
   }
   stormChance() { return this.weapon('chain', 'chance') + this.of('obelisk').reduce((a, b) => a + b.B.chance, 0); }
   boltDamage() { return this.S.damage * this.S.aim * this.rage(); }
-  rage() { const c = D.RELIC.calm; return 1 + this.card('fury') * (c + (1 - c) * (1 - Math.max(0, this.hp) / this.S.health)); } // Last Stand
+  rage() { return 1 + this.card('fury') * Math.min(1, D.RELIC.calm + D.RELIC.loss * (this.wrath || 0)); } // Last Stand
+  mourn(at) { // something of yours has fallen: Last Stand answers until the wave ends
+    if (this.calm || !this.cfg.cards.fury) return;
+    const was = this.rage(); this.wrath = (this.wrath || 0) + 1; if (this.rage() > was) this.emit({ k: 'wrath', x: at.x, y: at.y, v: this.rage() - 1 });
+  }
 
   // --- main loop ------------------------------------------------------------
   step(dt) {
@@ -664,7 +668,7 @@ export class Run {
 
     this.atkT -= dt;
     if (this.atkT <= 0) {
-      const t = this.nearest(WIZ, S.range, Math.random() < S.multi ? 3 : 1);
+      const t = this.nearest(WIZ, S.range, 1 + 2 * (Math.floor(S.multi) + (Math.random() < S.multi % 1 ? 1 : 0)));
       if (t.length) {
         for (const e of t) this.shots.push({ k: 'bolt', ...this.tip(), e, spd: 330, crit: Math.random() < S.crit, bounce: Math.random() < S.bounce ? 2 : 0 });
         this.atkT = Math.max(0, this.atkT + 1 / S.speed); this.emit({ k: 'shoot', x: t[0].x, y: t[0].y });
@@ -672,8 +676,8 @@ export class Run {
     }
 
     const weak = Math.max(0, ...this.of('cauldron').map(b => b.B.weak));
-    for (const e of this.enemies) { e.slow = 0; e.weak = weak && this.rifts.some(v => dist(e, v) < v.r + e.E.r) ? weak : 0; }
-    if (this.cfg.cards.chill) { const c = this.card('chill'); for (const e of this.enemies) if (dist(e, WIZ) < S.range) e.slow = c; }
+    for (const e of this.enemies) { e.slow = 0; e.frail = 0; e.weak = weak && this.rifts.some(v => dist(e, v) < v.r + e.E.r) ? weak : 0; }
+    if (this.cfg.cards.chill) { const c = this.card('chill'); for (const e of this.enemies) if (dist(e, WIZ) < S.range) { e.slow = c; e.frail = c * D.RELIC.frail; } }
     for (const b of this.grid) if (b) { if (b.shake > 0) b.shake -= dt; if (b.prog >= 1) this.tower(b, dt); }
     this.weapons(dt);
     this.fly(dt);
