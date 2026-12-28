@@ -51,10 +51,35 @@ export class Meta {
     }
     d.v = 7;
   }
+  // --- builds: gold and rune upgrades, relics, plan and jobs kept as a set. The one in use lives in d itself; its place in d.builds holds only the name.
+  buildsOpen() { return this.maxTier() >= D.BUILDS.from; }
+  builds() { const d = this.d; d.builds ||= []; for (let i = 0; i < D.BUILDS.n; i++) d.builds[i] ||= { name: `Build ${i + 1}` }; d.build ||= 0; return d.builds; }
+  pack() { const d = this.d; return structuredClone({ shop: d.shop, towers: d.towers, equip: d.equip, weapons: d.weapons, plan: d.plan, jobs: d.jobs }); }
+  goldIn(b) { let v = 0; for (const [set, of] of [[b.shop, D.STATS], [b.towers, D.BUILD]]) for (const id in set) if (of[id]?.shop) for (let i = 0; i < set[id]; i++) v += D.cost(of[id].shop, i); return v; }
+  runesIn(b) { let v = 0; for (const w of Object.values(b.weapons)) for (const l of Object.values(w)) for (let i = 0; i < l; i++) v += D.weaponCost(i); return v; }
+  freeze() { const d = this.d; for (const s of [d.snap, d.day?.snap]) if (s && !s.build) { const { shop, towers, equip, weapons } = this.pack(); s.build = { shop, towers, equip, weapons }; } } // a siege under way keeps the build it began with
+  refund(gold = true, runes = true) {
+    const d = this.d, g = gold ? this.goldIn(d) : 0, r = runes ? this.runesIn(d) : 0; this.freeze(); d.tot.smith = Math.max(d.tot.smith || 0, this.count('smith'));
+    d.gold += g; d.runes += r; if (gold) { d.shop = {}; d.towers = {}; } if (runes) d.weapons = {}; return { gold: g, runes: r };
+  }
+  useBuild(i, how) { // how, for an empty place: 'copy' keeps everything as it is, 'new' starts with all gold and runes back
+    const d = this.d, all = this.builds(), to = all[i]; if (!to || i === d.build || !this.buildsOpen() || !to.shop && !how) return false;
+    Object.assign(all[d.build], this.pack()); const next = structuredClone(to); d.build = i; all[i] = { name: to.name };
+    if (!next.shop) { if (how === 'new') { this.refund(); d.equip = []; d.plan = []; } return true; }
+    this.refund(); d.plan = next.plan; d.jobs = next.jobs; d.equip = next.equip.filter(id => d.cards[id]).slice(0, d.cardSlots);
+    const steps = []; // buy it all again, cheapest first, so that anything that no longer fits is only the last few levels
+    for (const id in next.shop) if (D.STATS[id]) for (let l = 0; l < next.shop[id]; l++) steps.push([D.cost(D.STATS[id].shop, l), () => this.buyShop(id)]);
+    for (const id in next.towers) if (D.BUILD[id]?.shop) for (let l = 0; l < next.towers[id]; l++) steps.push([D.cost(D.BUILD[id].shop, l), () => this.buyTowerShop(id)]);
+    steps.sort((a, b) => a[0] - b[0]).forEach(s => s[1]());
+    const runes = []; for (const id in next.weapons) for (const k in next.weapons[id]) for (let l = 0; l < next.weapons[id][k]; l++) runes.push([D.weaponCost(l), id, k]);
+    runes.sort((a, b) => a[0] - b[0]).forEach(([, id, k]) => this.upgradeWeapon(id, k)); return true;
+  }
+  nameBuild(i, name) { const n = name.replace(/[<>&"'`]/g, '').trim().slice(0, 18); if (n) this.builds()[i].name = n; }
+
   // unlocked specials with their upgrade levels
-  specials() {
+  specials(of = this.d.weapons) {
     const u = this.unlocks(), o = {};
-    for (const id in D.WEAPONS) if (u.has('sp-' + id) || this.d.weapons[id]) o[id] = { ...this.d.weapons[id] };
+    for (const id in D.WEAPONS) if (u.has('sp-' + id) || of[id]) o[id] = { ...of[id] };
     return o;
   }
 
@@ -65,9 +90,9 @@ export class Meta {
   maxTier() { let t = 1; const u = this.unlocks(); while (u.has('tier' + (t + 1))) t++; return t; }
 
   config(snap, daily) {
-    const d = this.d;
-    return { tier: snap ? snap.tier : daily ? d.day.tier : d.tier, shop: { ...d.shop }, unlocks: this.unlocks(), towers: { ...d.towers, ...Object.fromEntries(D.WALLS.map(k => [k, d.towers.palisade || 0])) }, permits: this.permits(), plan: d.plan, auto: d.auto, autoHorn: d.autoHorn, autoCast: d.autoCast, autoWall: d.autoWall, autoRecruit: d.autoRecruit, jobs: { ...d.jobs },
-      fest: !!D.festOn() && this.past(5), twist: daily ? d.day.twist : null, cards: Object.fromEntries(d.equip.map(id => [id, this.relicPower(id)])), weapons: this.specials(), snap };
+    const d = this.d, b = snap?.build || d;
+    return { build: snap?.build, tier: snap ? snap.tier : daily ? d.day.tier : d.tier, shop: { ...b.shop }, unlocks: this.unlocks(), towers: { ...b.towers, ...Object.fromEntries(D.WALLS.map(k => [k, b.towers.palisade || 0])) }, permits: this.permits(), plan: d.plan, auto: d.auto, autoHorn: d.autoHorn, autoCast: d.autoCast, autoWall: d.autoWall, autoRecruit: d.autoRecruit, jobs: { ...d.jobs },
+      fest: !!D.festOn() && this.past(5), twist: daily ? d.day.twist : null, cards: Object.fromEntries(b.equip.map(id => [id, this.relicPower(id)])), weapons: this.specials(b.weapons), snap };
   }
 
   // Record the wave reached; hands out any milestones and returns them.
@@ -82,7 +107,7 @@ export class Meta {
   count(id) { // how far along an achievement is
     const d = this.d, t = d.tot, under = (d.snap?.kills || 0) + (d.day?.snap?.kills || 0);
     return { slayer: d.kills + under, boss: t.boss || 0, dragon: t.dragon || 0, waves: Math.max(t.waves || 0, Object.values(d.best).reduce((a, b) => a + b, 0)), tiers: this.maxTier(), caster: t.casts || 0, shepherd: t.safe || 0, supplies: Math.floor(t.supplies || 0),
-      smith: Object.values(d.shop).reduce((a, b) => a + b, 0) + Object.values(d.towers).reduce((a, b) => a + b, 0), evolver: t.evolved || 0, cards: Object.values(d.cards).filter(Boolean).length, daily: t.daily || 0 }[id];
+      smith: Math.max(t.smith || 0, Object.values(d.shop).reduce((a, b) => a + b, 0) + Object.values(d.towers).reduce((a, b) => a + b, 0)), evolver: t.evolved || 0, cards: Object.values(d.cards).filter(Boolean).length, daily: t.daily || 0 }[id];
   }
   deedReady(id) { const D1 = D.DEEDS[id], l = this.d.deeds[id] || 0; return l < D1.at.length && this.count(id) >= D1.at[l]; }
   collect(id) { if (!this.deedReady(id)) return null; const l = this.d.deeds[id] || 0, p = D.DEED_PAY[l]; this.d.deeds[id] = l + 1; this.d.gems += p.gems || 0; this.d.runes += p.runes || 0; return p; }

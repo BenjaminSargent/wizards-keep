@@ -1,7 +1,7 @@
 // All tunable game numbers live here. No drawing, no saving.
 export const SAVE_EVERY = 3; // seconds between saves during a siege
-export const VERSION = '1.72'; // shown in the game; tools/publish.sh raises it
-export const RELEASE = 72; // counts every update ever: cloud saves and file addresses compare this one
+export const VERSION = '1.73'; // shown in the game; tools/publish.sh raises it
+export const RELEASE = 73; // counts every update ever: cloud saves and file addresses compare this one
 
 // The world is a set of rings around the wizard's tower at (0, 0). Each ring is cut into slots about CS wide.
 // Slot 0 of a ring points north and they run clockwise. Cell 0 is the castle itself; buildable rings start at 2.
@@ -253,6 +253,7 @@ export const RARITY = ['Common', 'Rare', 'Epic'];
 export const RARITY_ODDS = [0.72, 0.23, 0.05];
 export const CARD_COPIES = [1, 2, 4, 7, 11, 16, 22]; // total copies needed for level 1..7
 export const CARD_COST = 20;
+export const BUILDS = { from: 4, n: 3 }; // presets and refunds open with this age
 export const cardLevel = n => CARD_COPIES.filter(c => n >= c).length;
 // Mastery: once a relic is full, gems keep it growing, a tenth of a level at a time. Each step costs more, and there is no end to it.
 export const MASTERY = { step: 0.1, cost: n => 100 + 25 * n };

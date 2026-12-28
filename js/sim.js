@@ -52,7 +52,7 @@ export class Run {
   }
 
   snapshot() {
-    return { ...(this.calm ? {} : { fight: this.battle() }), tally: structuredClone(this.tally), tier: this.tier, wave: this.wave, mana: this.mana, hp: this.hp, kills: this.kills, usedPhoenix: this.usedPhoenix, auto: this.auto,
+    return { ...(this.cfg.build ? { build: this.cfg.build } : {}), ...(this.calm ? {} : { fight: this.battle() }), tally: structuredClone(this.tally), tier: this.tier, wave: this.wave, mana: this.mana, hp: this.hp, kills: this.kills, usedPhoenix: this.usedPhoenix, auto: this.auto,
       topWall: this.topWall, lv: { ...this.lv }, earn: { ...this.earn }, jobs: { ...this.jobs }, lost: this.lost, timers: { ...this.timers }, recruits: this.recruits, fell: { ...this.fell }, inside: { ...this.inside }, folk: this.folk.map(f => ({ job: f.job, waves: f.waves, wound: 1 - f.hp / this.maxOf(f) })), plan: this.plan.map(p => ({ ...p })), drops: [...this.drops, ...this.folk.filter(f => f.load).map(f => ({ x: f.x, y: f.y, v: f.load }))].map(({ x, y, v }) => ({ x, y, v })),
       grid: this.grid.filter(Boolean).map(b => ({ c: b.c, type: b.type, evo: b.evo, first: b.first, lvl: b.lvl, prog: b.prog, hp: b.max ? b.hp / b.max : 1 })) };
   }

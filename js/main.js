@@ -114,7 +114,7 @@ const pages = {
     <button class="place" data-act="map"><span class="pic" style="background-image:url(assets/scene${t}.png)"></span><span><b>${D.landName(t)}</b><small>Year ${D.LANDS[t - 1].year} · ${best ? `Best wave ${best}` : 'Not defended yet'} · Gold ×${D.tierGold(t)}</small></span><em>Ages</em></button>
     ${ruleCard(t)}
     ${s ? `<button class="btn gold big" data-act="resume">Continue siege · wave ${s.wave}</button><div style="height:8px"></div><button class="btn big" data-act="start">Start a new siege</button>` : `<button class="btn gold big" data-act="start">Defend the castle</button>`}${d.runs ? starterCard() : ''}
-    ${meta.past(5) ? festBtn() : D.festOn() ? gated(D.FEST.name, 5, 'lantern') : ''}${meta.past(D.DAILY_AFTER) ? dailyBtn() : gated('Daily siege', D.DAILY_AFTER, 'moon')}${!meta.past(10) ? gated('Plan your defenses', 10, 'up-land') : `<button class="btn big" style="margin-top:8px;font-size:15px" data-act="plan">Plan your defenses${d.plan.length ? ` · ${d.plan.length} piece${d.plan.length > 1 ? 's' : ''}` : ''}</button>`}
+    ${meta.past(5) ? festBtn() : D.festOn() ? gated(D.FEST.name, 5, 'lantern') : ''}${meta.past(D.DAILY_AFTER) ? dailyBtn() : gated('Daily siege', D.DAILY_AFTER, 'moon')}${!meta.past(10) ? gated('Plan your defenses', 10, 'up-land') : `<button class="btn big" style="margin-top:8px;font-size:15px" data-act="plan">Plan your defenses${d.plan.length ? ` · ${d.plan.length} piece${d.plan.length > 1 ? 's' : ''}` : ''}</button>`}${buildsBtn()}
     ${d.log.length ? `<button class="daily" data-act="sieges"><img src="assets/book.png" alt=""><span><b>Recent sieges</b><small>Last: ${siegeName(d.log[0])}. See what beat you and what did the damage.</small></span><em>See</em></button>` : ''}
     ${next ? `<div style="margin-top:14px"><small>Next reward at wave ${next.w}: ${reward(next)}</small><div class="meter"><i style="width:${Math.min(100, best / next.w * 100)}%"></i></div></div>` : ''}
     ${t === meta.maxTier() && t < D.TIERS ? `<p style="margin-top:10px">Hold out to wave ${D.tierWave(t)} and the next age begins: the ${D.landName(t + 1)}${D.keepFor(t + 1) !== D.keepFor(t) ? ', with a mightier wizard and tower' : ''}.</p>` : ''}${second ? '<button class="btn" style="margin:16px auto 0;display:block;font-size:13.5px" data-act="games">Second game · Switch back</button>' : cloud.on || meta.past(10) ? `<button class="btn" style="margin:16px auto 0;display:block;font-size:13.5px" data-act="cloud">Cloud save: ${cloudState()}</button>` : ''}${offline.fresh ? `<button class="btn gold" style="margin:16px auto 0;display:block" data-act="update">A new version is ready: load it</button>` : ''}<p class="ver">Version ${D.VERSION} · Pocket Change Games</p><button class="tell" data-act="note">Send feedback${meta.notePay() ? cur('gem', '+' + meta.notePay()) : ''}</button>`;
@@ -156,7 +156,7 @@ function keepPage() {
     const loft = k === 'loft', ids = loft ? D.CHOICES.filter(openB) : roomStats(k).filter(openStat), n = loft ? ids.filter(id => meta.d.gold >= meta.towerShopCost(id)).length : ids.filter(canStudy).length;
     const first = ids.length ? '' : (loft ? D.CHOICES.map(id => D.BUILD[id].lock) : roomStats(k).map(id => D.STATS[id].lock)).filter(Boolean).sort((a, b) => order(a) - order(b))[0];
     return `<button class="floor ${k} ${ids.length ? '' : 'shut'} ${pc && room === k ? 'here' : ''}" data-act="room" data-v="${k}"><span class="who"><img src="${faceOf(k)}" alt=""></span><span class="what"><b>${R.name}</b><small>${ids.length ? R.sub : 'Unlock: ' + lockName(first)}</small><span class="ics">${ids.slice(0, 8).map(id => `<img src="${loft ? icon(id) : `assets/${D.STAT_IMG[id]}.png`}" alt="">`).join('')}</span></span>${n ? `<em>${n} ready</em>` : ''}</button>`;
-  }).join('')}</div></div><p class="foot">What you learn here lasts forever: every siege starts with it.</p>`;
+  }).join('')}</div></div>${buildsBtn()}<p class="foot">What you learn here lasts forever: every siege starts with it.</p>`;
 }
 function roomPage() {
   const d = meta.d, u = meta.unlocks(), R = D.ROOMS[room], head = `<div class="roomhead ${room}"><button class="sq" data-act="room" data-v="" aria-label="Back to the tower">‹</button><img src="${faceOf(room)}" alt=""><div><h2>${R.name}</h2><p>${R.say}</p></div></div>`;
@@ -169,6 +169,18 @@ function roomPage() {
   const steps = meta.past(10) ? [1, 5, 25] : [1], buy = n => { const [c, k] = total(S.shop, l, S.max, n); return `<button class="btn ${n === 1 ? 'gold' : ''}" data-act="buyShop" data-v="${id}" data-n="${n}" ${d.gold < c ? 'disabled' : ''}>${n === 1 ? `${R.verb} once` : `×${k}`}${cur('gold', fmt(c))}</button>`; };
   return head + `<div class="meds four">${list.map(x => { const lv = d.shop[x] || 0, top = lv >= D.STATS[x].max, open = openStat(x); return medal(x, lv, `button class="med ${x === id ? 'sel' : ''} ${open ? '' : 'lock'} ${canStudy(x) ? 'can' : ''}" data-act="pick" data-v="${x}"`, top, `<small>${open ? top ? 'MAX' : `Level ${lv}${D.endless(x) ? '' : ' of ' + D.STATS[x].max}` : KEY_IMG + lockShort(D.STATS[x].lock)}</small>`); }).join('')}</div>
     <div class="desk" data-info="stat:${id}"><div class="top"><img src="assets/${D.STAT_IMG[id]}.png" alt=""><div><b>${S.name}</b>${infoDot('stat:' + id, S.name)}<p>${S.desc}</p></div></div>${!openStat(id) ? `<p class="mid">Unlock: ${lockName(S.lock)}</p>` : `<p class="mid">${S.f(S.val(l))}${l < S.max ? ` <i>→</i> <b>${S.f(S.val(l + 1))}</b>` : ' · as good as it gets'}</p>${l < S.max ? `<div class="buys">${steps.map(buy).join('')}</div>` : ''}`}</div>`;
+}
+// Builds: presets of gold and rune upgrades, relics, plan and jobs.
+function buildsBtn() {
+  const T = D.BUILDS.from; if (!meta.buildsOpen()) return `<button class="daily shutrow" data-act="locked" data-v="<b>Builds</b><br>Reach the ${D.landName(T)} to save several builds and switch between them."><img src="assets/up-masonry.png" alt=""><span><b>Builds</b><small>Reach the ${D.landName(T)}</small></span>${KEY_IMG}</button>`;
+  return `<button class="daily" data-act="builds"><img src="assets/up-masonry.png" alt=""><span><small>Build in use</small><b>${meta.builds()[meta.d.build].name}</b></span><em>${meta.d.sawBuilds ? 'Change' : 'New!'}</em></button>`;
+}
+function buildsCard() {
+  const d = meta.d, all = meta.builds(); d.sawBuilds = true;
+  modal(`<h2>Builds</h2><p>Each build keeps its own gold upgrades, rune upgrades, relics, plan and jobs. Switching is free, and gold you have earned since is left for you to spend.</p>
+    ${all.map((b, i) => { const on = i === d.build, x = on ? d : b.shop ? b : null, n = x?.plan.length;
+      return `<div class="preset ${on ? 'on' : ''}"><div class="ptop"><b>${b.name}</b><button class="tell" data-act="buildName" data-v="${i}">Rename</button></div>${x ? `<span class="ics">${x.equip.map(id => `<img src="assets/${D.CARDS[id].img}.png" alt="${D.CARDS[id].name}">`).join('') || '<small>No relics set</small>'}</span><small>${cur('gold', fmt(meta.goldIn(x)))} in upgrades · ${cur('rune', meta.runesIn(x))} in specials · ${n ? `${n} piece${n > 1 ? 's' : ''} planned` : 'no plan'}</small>` : '<small>Empty</small>'}${on ? '<em>In use</em>' : `<button class="btn ${x ? 'gold' : ''}" data-act="${x ? 'buildUse' : 'buildAsk'}" data-v="${i}">${x ? 'Use this build' : 'Set it up'}</button>`}</div>`; }).join('')}
+    ${d.snap ? '<p><small>The siege you have under way keeps the build it began with.</small></p>' : ''}<button class="btn" data-act="resetAsk">Take back gold or runes</button><button class="btn" data-act="close">Done</button>`);
 }
 // The Ages: one valley and one tower, from the oldest age at the top to the last at the bottom.
 function agesPage() {
@@ -394,7 +406,7 @@ function begin(snap, daily) {
 function bank(ended) {
   const d = meta.d;
   d.gold += run.earn.gold - banked.gold; d.gems += run.earn.gems - banked.gems; d.runes += run.earn.runes - banked.runes; banked = { ...run.earn };
-  if (ended) d.last = run.plan.map(p => ({ ...p })); d.jobs = Object.fromEntries(Object.keys(run.jobs).map(k => [k, run.jobs[k] + run.fell[k]])); d.auto = run.auto;
+  if (ended) d.last = run.plan.map(p => ({ ...p })); if (!run.cfg.build) d.jobs = Object.fromEntries(Object.keys(run.jobs).map(k => [k, run.jobs[k] + run.fell[k]])); d.auto = run.auto;
   const c = sums(run); meta.addUp(c, counted); counted = c;
   if (run.earn.flames > flamed) { const was = meta.festReady(); flamesWon += meta.addFlames(run.earn.flames - flamed); if (meta.festReady() > was) { toast('<img src="assets/lantern.png"><span><b>A lantern is ready to light!</b><br>Find it on the Siege page.</span>', true); sound('loot'); } } flamed = run.earn.flames;
   if (run.daily) for (const p of meta.reachDaily(run.wave)) { toast(`<b>Daily siege, wave ${p.w}!</b> ${reward(p)}`); sound('loot'); }
@@ -625,6 +637,14 @@ const act = {
     sound('cast'); clearTimeout(chime); chime = setTimeout(() => sound('loot'), still ? 0 : 750); },
   cardSlot() { many(1, () => meta.buyCardSlot()); }, equip(v) { if (!meta.toggleCard(v)) toast('Every place by the crystal is taken. Tap a relic there to put it back.'); else sound('buy'); },
   track(v, e) { many(1, () => meta.upgradeWeapon(v, e.dataset.k)); },
+  builds() { buildsCard(); save(); home(); },
+  buildUse(v) { if (meta.useBuild(+v)) { save(); home(); sound('build'); buildsCard(); } },
+  buildAsk(v) { modal(`<h2>${meta.builds()[v].name}</h2><p>How should it begin?</p><button class="btn gold" data-act="buildNew" data-v="${v}" data-k="copy">Copy the build in use</button><button class="btn" data-act="buildNew" data-v="${v}" data-k="new">Start empty, with all gold and runes back</button><p><small>The build in use is saved either way, and you can switch back whenever you like.</small></p><button class="btn" data-act="builds">Back</button>`); },
+  buildNew(v, b) { if (meta.useBuild(+v, b.dataset.k)) { save(); home(); sound('build'); buildsCard(); } },
+  buildName(v) { modal(`<h2>Name this build</h2><input id="bname" class="code plain" maxlength="18" value="${meta.builds()[v].name}" autocomplete="off" aria-label="Build name"><button class="btn gold" data-act="buildNamed" data-v="${v}">Save name</button><button class="btn" data-act="builds">Back</button>`); $('#bname').select(); },
+  buildNamed(v) { meta.nameBuild(+v, $('#bname').value); save(); home(); buildsCard(); },
+  resetAsk() { const g = meta.goldIn(meta.d), r = meta.runesIn(meta.d); modal(`<h2>Take back upgrades</h2><p>This empties the upgrades of <b>${meta.builds()[meta.d.build].name}</b> and gives back everything you spent on them. Your relics, plan and other builds stay as they are.</p><button class="btn gold" data-act="resetGo" data-v="gold" ${g ? '' : 'disabled'}>Take back ${cur('gold', fmt(g))}</button><button class="btn gold" data-act="resetGo" data-v="runes" ${r ? '' : 'disabled'}>Take back ${cur('rune', r)}</button><button class="btn" data-act="builds">Back</button>`); },
+  resetGo(v) { const got = meta.refund(v === 'gold', v === 'runes'); save(); home(); sound('loot'); buildsCard(); toast(`<b>You have ${v === 'gold' ? cur('gold', fmt(got.gold)) : cur('rune', got.runes)} back to spend.</b>`); },
   close() { closeModal(); }, closeInfo() { hideInfo(); }, info(v) { showInfo(...v.split(':')); },
   // the plan
   goHome() { if (run.over) return; if (run.planner) keepPlan(); else { keep(); sync(); toast('Siege saved. Continue whenever you like.'); } leave('siege'); },
