@@ -361,8 +361,16 @@ function folkPanel() {
 }
 const allIn = () => Object.values(run.inside).every(Boolean);
 // What makes this age different, and what to bring for it.
-const ruleCard = t => { const R = D.RULES[t - 1]; return !R.w ? '' : `<div class="rule"><img src="${face(dress(D.ENEMIES[R.img].img, t))}" alt=""><span><b>${R.name}</b><small>${R.say}</small><small><i>Bring:</i> ${R.answer}</small></span></div>`; };
-function warn() { const R = D.RULES[run.tier - 1], h = meta.d.hints; if (!R.w || h['rule-' + run.tier]) return; h['rule-' + run.tier] = 1; toast(`<img src="${face(dress(D.ENEMIES[R.img].img, run.tier))}"><span><b>${D.landName(run.tier)}: ${R.name}</b><br>${R.say} It starts at wave ${R.w}.<br><b>Bring:</b> ${R.answer}</span>`, true); }
+const ruleCard = t => { const R = D.RULES[t - 1]; return !R.w ? '' : `<div class="rule"><img src="${face(dress(D.ENEMIES[R.img].img, t))}" alt=""><span><b>${R.name}</b><small>${R.say}</small>${R.ward ? `<small><b class="wd">${D.wardText(t)}</b></small>` : ''}<small><i>Bring:</i> ${R.answer}</small>${R.best?.length ? `<small><i>Relic sets:</i> ${D.setNames(t)}</small>` : ''}</span></div>`; };
+// After a fall in an age that asks for a certain build: what held, and what to try.
+function advice(e) {
+  const R = D.RULES[run.tier - 1]; if (!R.best || run.hp > 0 || run.wave < D.WARD[0] || run.wave >= D.tierWave(run.tier)) return '';
+  const by = {}; let all = 0; for (const [k, v] of Object.entries(e.dealt || {})) { const s = D.sideOf(k); by[s] = (by[s] || 0) + v; all += v; } if (!all) return '';
+  const [top, v] = Object.entries(by).sort((a, b) => b[1] - a[1])[0], share = Math.round(v / all * 100), who = D.SIDES[top], bad = R.ward?.[top] < 0.5, lone = !R.best.length && share > 60;
+  const say = bad ? `${share}% of your damage came from ${who}, and this age shrugs most of that off. Try a build around ${D.setNames(run.tier)}.` : lone ? `${share}% of your damage came from ${who}. Enemies here harden against a single source, so build around two.` : R.best.length ? `Builds around ${D.setNames(run.tier)} do best in this age.` : 'Two relic sets worn together do best in this age.';
+  return `<div class="rule advice"><img src="${face(dress(D.ENEMIES[R.img].img, run.tier))}" alt=""><span><b>${R.name}</b><small>${say}</small>${meta.buildsOpen ? '<button class="btn" data-act="builds">See your builds</button>' : ''}</span></div>`;
+}
+function warn() { const R = D.RULES[run.tier - 1], h = meta.d.hints; if (!R.w || h['rule-' + run.tier]) return; h['rule-' + run.tier] = 1; toast(`<img src="${face(dress(D.ENEMIES[R.img].img, run.tier))}"><span><b>${D.landName(run.tier)}: ${R.name}</b><br>${R.say} It starts at wave ${R.w}.${R.ward ? '<br>' + D.wardText(run.tier) : ''}<br><b>Bring:</b> ${R.answer}</span>`, true); }
 // The first time a new kind of enemy turns up, say who it is and what it does.
 function meet() {
   for (const k of new Set([...run.pending, ...run.enemies].map(p => p.type))) { const E = D.ENEMIES[k], h = meta.d.hints; if (!E.tell || h['met-' + k]) continue; h['met-' + k] = 1; toast(`<img src="${face(dress(E.img, run.tier))}"><span><b>New enemy: ${E.name}</b><br>It ${E.short}.</span>`, true); }
@@ -486,7 +494,7 @@ function finish() {
   const nx = run.daily ? D.DAILY[meta.d.day.got] : D.MILESTONES.find(m => m.t === run.tier && !meta.d.claimed.includes(m.id));
   const fell = run.hp <= 0 && D.ENEMIES[run.killer];
   modal(`<h2>${run.hp <= 0 ? 'The tower has fallen' : 'You retreat'}</h2>${felled(e)}
-    <div>${run.daily ? `${run.twist.name}, ` : ''}${D.landName(run.tier)}, wave ${run.wave}${r ? ' · best yet' : ` · best ${before}`}</div>${won(e)}
+    <div>${run.daily ? `${run.twist.name}, ` : ''}${D.landName(run.tier)}, wave ${run.wave}${r ? ' · best yet' : ` · best ${before}`}</div>${won(e)}${run.daily ? '' : advice(e)}
     ${guided ? starterNote(gift, fell) : ''}${nx ? `<p><small>Next reward at wave ${nx.w}: ${reward(nx)}</small></p>` : ''}
     ${guided ? '<details><summary>See the full recap</summary>' : ''}${details(e)}${guided ? '</details>' : ''}
     ${run.plan.length && !samePlan(run.plan, meta.d.plan) ? `<button class="btn" data-act="keepLayout">${meta.d.plan.length ? 'Replace my plan with this layout' : 'Save this layout as my plan'}</button>` : ''}

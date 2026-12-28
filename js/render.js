@@ -381,7 +381,7 @@ export class View {
     if (e.lamp) { const g = this.g, l = img.lantern; g.save(); g.translate(e.x + (e.flip ? 9 : -9), foot - 22); g.rotate(Math.sin(this.t * 5 + w.n) * 0.22); g.drawImage(l, -6, 0, 12, 15); g.restore(); }
     const wide = e.E.boss ? 44 : e.E.r * 1.7, top = foot - up - headOf(n) - 5; if (mark === 'shield' && e.guard < e.shield) this.bar(e.x, top - 4, wide, e.guard / e.shield, '#8fb4e8');
     if (e.hp < e.max) this.bar(e.x, top, wide, e.hp / e.max, '#d8504a');
-    if (mark) { const g = this.g, m = markOf(mark); g.imageSmoothingEnabled = false; if (mark === 'crystal') g.globalAlpha = 1 - (e.same || 0) * 0.5; g.drawImage(m, Math.round(e.x - 7), Math.round(top - (mark === 'shield' && e.guard < e.shield ? 20 : 16)), 14, 14); g.globalAlpha = 1; }
+    if (mark) { const g = this.g, m = markOf(mark); g.imageSmoothingEnabled = false; if (mark === 'crystal') g.globalAlpha = e.took && Object.values(e.took).some(v => v >= e.max * D.TRAITS.crystal.half) ? 0.5 : 1; g.drawImage(m, Math.round(e.x - 7), Math.round(top - (mark === 'shield' && e.guard < e.shield ? 20 : 16)), 14, 14); g.globalAlpha = 1; }
   }
   pose(f) { // [attacking?, frame]
     const n = D.JOBS[f.job].img, cd = D.JOBS[f.job].cd;

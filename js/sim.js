@@ -549,13 +549,16 @@ export class Run {
     if (e.guard > 0 && T.breaks?.includes(kind)) { e.guard -= e.shield * T.chip; if (e.guard <= 0) { e.guard = 0; if (!e.E.boss) e.stun = Math.max(e.stun || 0, T.stagger); this.emit({ k: 'shatter', x: e.x, y: e.y }); } }
     if (e.trait === 'ember' && kind === 'frost') { e.trait = null; this.emit({ k: 'douse', x: e.x, y: e.y }); }
     if (T.take && (e.trait !== 'shield' || e.guard > 0)) m *= T.take[kind] ?? 1;
-    if (e.trait === 'crystal') { e.same = e.last === kind ? Math.min(T.most, (e.same || 0) + T.learn) : 0; e.last = kind; m *= 1 - e.same; }
     return m;
   }
   hit(e, dmg, by, crit) { // by: what dealt it, for the recap
     if (e.dead) return;
-    const kind = D.kindOf(by), m = by === 'colossus' && e.E.flies ? 0 : this.takes(e, kind); if (!m) return;
+    let m; const kind = D.kindOf(by); m = by === 'colossus' && e.E.flies ? 0 : this.takes(e, kind) * D.wardOf(this.tier, this.wave, D.sideOf(by)); if (!m) return;
     dmg *= m * (1 + e.weak) * (1 + (e.frail || 0)) * (e.under ? 0.5 : 1);
+    if (e.trait === 'crystal') { // it hardens against a source that has already dealt half its health
+      const T = D.TRAITS.crystal, side = D.sideOf(by), took = (e.took ||= {}), room = Math.max(0, e.max * T.half - (took[side] || 0)), full = dmg;
+      if (dmg > room) dmg = room + (dmg - room) * T.after; took[side] = (took[side] || 0) + dmg; m *= dmg / full;
+    }
     if (e.guard > 0) { // the shield goes first; what is left over goes through at its usual strength
       const s = Math.min(dmg, e.guard); e.guard -= s; this.note('dealt', by, s); e.flash = 0.1; if (e.guard > 0) { this.emit({ k: 'dmg', x: e.x, y: e.y - e.E.r, v: s, m }); return; }
       this.emit({ k: 'shatter', x: e.x, y: e.y }); dmg = (dmg - s) / m;
@@ -806,7 +809,7 @@ export class Run {
     if (E.shoot) this.loose(e, foe === 'castle' ? { x: 0, y: -10 } : foe);
     else if (foe === 'castle') this.hurt(e, e.dmg);
     else if (foe.job) this.wound(foe, e.dmg);
-    else this.damageBuilding(foe, e.dmg * E.siege * (D.TRAITS[e.trait]?.siege || 1), e);
+    else this.damageBuilding(foe, e.dmg * E.siege * (D.TRAITS[e.trait]?.siege || 1) * D.siegeOf(this.tier, this.wave), e);
   }
 
   loose(e, to) { this.shots.push({ k: 'arrow', x: e.x, y: e.y - (e.E.flame ? 40 : 4), e, to, dmg: e.dmg, flame: e.E.flame, hex: !!e.E.mend }); }

@@ -179,11 +179,11 @@ function job(r, id) {
 }
 
 function enemy(r, e) {
-  const E = e.E, rows = [['Health', `${fmt(e.hp)} of ${fmt(e.max)}`], ['Hits the castle for', fmt(e.dmg * D.castleHit(r.tier) * (1 - r.S.armor))], ['Hits walls for', fmt(e.dmg * E.siege * (1 - r.S.armor))], ['Hits people for', fmt(e.E.dmg * D.peopleHit(r.wave, r.tier))]];
+  const E = e.E, rows = [['Health', `${fmt(e.hp)} of ${fmt(e.max)}`], ['Hits the castle for', fmt(e.dmg * D.castleHit(r.tier) * (1 - r.S.armor))], ['Hits walls for', fmt(e.dmg * E.siege * D.siegeOf(r.tier, r.wave) * (1 - r.S.armor))], ['Hits people for', fmt(e.E.dmg * D.peopleHit(r.wave, r.tier))]];
   const T = D.TRAITS[e.trait]; if (e.guard > 0) rows.splice(1, 0, ['Shield', `${fmt(e.guard)} of ${fmt(e.shield)}`]);
   const speed = E.spd > 40 ? 'Very fast' : E.spd > 22 ? 'Quick' : E.spd > 16 ? 'Steady' : 'Slow';
   return { title: e.lamp ? 'Lamp Thief' : T && e.trait !== 'caller' && !(e.trait === 'shield' && !(e.guard > 0)) ? `${T.name} ${E.name}` : T ? (e.trait === 'caller' ? T.name : E.name) : E.name, img: E.img, foe: true, desc: e.lamp ? `A goblin with one of the castle's lights. Defeat it to win back ${D.FEST.thief} flames.` : T && !(e.trait === 'shield' && !(e.guard > 0)) && !e.risen ? T.tell : E.tell || E.smash && 'Heads straight for the tower and breaks whatever is in the way.' || (E.shoot ? 'Shoots people, walls and towers as it advances, and the castle once close.' : 'Looks for a gap in your walls, and chases people caught outside.'),
-    rows, more: [['Speed', speed], ...(E.hunt ? [['Spots people from', rings(E.hunt)]] : []), ['Drops', fmt(E.mana * D.waveMana(e.wave) * r.S.manaMult) + ' supplies']] };
+    rows, note: D.wardText(r.tier) && r.wave >= D.WARD[0] ? D.landName(r.tier) + ': every enemy here ' + D.wardText(r.tier).replace('Shrugs', 'shrugs').replace('. Weak', ', but is weak') + (r.wave < D.WARD[1] ? ` This grows until wave ${D.WARD[1]}.` : '') : undefined, more: [['Speed', speed], ...(E.hunt ? [['Spots people from', rings(E.hunt)]] : []), ['Drops', fmt(E.mana * D.waveMana(e.wave) * r.S.manaMult) + ' supplies']] };
 }
 
 function castle(r) {

@@ -1,7 +1,7 @@
 // All tunable game numbers live here. No drawing, no saving.
 export const SAVE_EVERY = 3; // seconds between saves during a siege
-export const VERSION = '1.75'; // shown in the game; tools/publish.sh raises it
-export const RELEASE = 75; // counts every update ever: cloud saves and file addresses compare this one
+export const VERSION = '1.76'; // shown in the game; tools/publish.sh raises it
+export const RELEASE = 76; // counts every update ever: cloud saves and file addresses compare this one
 
 // The world is a set of rings around the wizard's tower at (0, 0). Each ring is cut into slots about CS wide.
 // Slot 0 of a ring points north and they run clockwise. Cell 0 is the castle itself; buildable rings start at 2.
@@ -301,26 +301,35 @@ export const KINDS = { pierce: 'Bolts and arrows', steel: 'Blades and spikes', f
 const DEALS = { pierce: ['bolt', 'bow'], fire: ['fireball', 'ballista', 'inferno', 'bomber', 'roost', 'shrine', 'runewall', 'lava'], frost: ['nova', 'frost', 'winterheart'], blast: ['meteor', 'bombard', 'starfall', 'colossus', 'imp'], storm: ['chain', 'obelisk', 'tempest'], arcane: ['vortex', 'cauldron', 'maw', 'apprentice'] };
 const KIND_OF = Object.fromEntries(Object.entries(DEALS).flatMap(([k, l]) => l.map(x => [x, k])));
 export const kindOf = by => KIND_OF[by] || 'steel';
+// Where damage comes from, one per build. From the fourth age on, an age shrugs off some of these (ward in RULES: the share that still gets through).
+export const SIDES = { wizard: "your wizard's bolts", walls: 'thorns and pits', magic: 'towers and specials', people: 'your people' };
+const SIDE_OF = Object.fromEntries(Object.entries({ wizard: ['bolt'], walls: ['thorns', 'spikes', 'lava', 'runewall'], people: ['bow', 'guard', 'bomber', 'apprentice'] }).flatMap(([k, l]) => l.map(x => [x, k])));
+export const sideOf = by => SIDE_OF[by] || 'magic';
+export const wardText = t => { const w = RULES[t - 1].ward; if (!w) return ''; const of = f => Object.keys(w).filter(k => f(w[k])).map(k => SIDES[k]).join(', '), yes = of(v => v > 1); return `Shrugs off ${of(v => v < 0.5)}.${yes ? ` Weak to ${yes}.` : ''}`; };
+export const siegeOf = (tier, wave) => wave < WARD[0] ? 1 : RULES[tier - 1].siege || 1;
+export const setNames = t => RULES[t - 1].best.map(k => SETS[k].name).join(' or ');
+export const WARD = [4, 20]; // the waves over which an age's resistance sets in
+export const wardOf = (tier, wave, side) => { const v = RULES[tier - 1].ward?.[side] ?? 1; return 1 - (1 - v) * Math.max(0, Math.min(1, (wave - WARD[0] + 1) / (WARD[1] - WARD[0]))); };
 // Traits: what makes some of an age's enemies need a different answer. who: enemy types that can have it; share: how many of them do.
 export const TRAITS = {
   shield: { name: 'Shielded', who: ['goblin', 'orc', 'troll', 'boss'], share: 0.75, guard: 2.5, chip: 0.4, take: { pierce: 0.35, steel: 0.35 }, breaks: ['fire', 'blast'], stagger: 1.5, tell: 'The shield stops most of what bolts, arrows and blades do. Three hits of fire or blast break it, whatever their strength, and stun the bearer.' },
   husk:   { name: 'Restless', who: ['goblin', 'orc', 'wolf', 'archer', 'troll'], share: 0.8, back: 1, burnt: 4, tell: 'Gets up again once after it falls, unless fire touched it in its last few seconds or it falls frozen.' },
   caller: { name: 'Bone Caller', who: ['shaman'], share: 1, every: 3, range: 130, raise: 3, tell: 'Raises the fallen around it instead of healing. Slay it first: aim your specials at it, or keep them from dying near it.' },
   ember:  { name: 'Burning', who: ['goblin', 'orc', 'troll', 'archer', 'ram'], share: 0.75, siege: 2, take: { fire: 0, pierce: 0.45, steel: 0.45, blast: 0.45, storm: 0.45, arcane: 0.45 }, tell: 'Fire cannot hurt it, everything else does less than half, and it does twice the damage to walls and towers. Any frost puts the flames out for good.' },
-  crystal: { name: 'Crystal-skinned', who: ['goblin', 'orc', 'wolf', 'archer', 'troll', 'ram', 'demon'], share: 0.8, learn: 0.25, most: 0.85, tell: 'Hardens against whatever kind of damage hit it last, more with every hit. A different kind cracks it open again.' },
+  crystal: { name: 'Crystal-skinned', who: ['goblin', 'orc', 'wolf', 'archer', 'troll', 'ram', 'demon'], share: 0.9, half: 0.5, after: 0.06, tell: 'Once one source has dealt half its health, it hardens and that source does almost nothing more. The four sources are your wizard, thorns and pits, towers and specials, and your people.' },
 };
 // One per age, from wave `w`. answer: what to bring. The Last Age mixes them all.
 export const RULES = [
   { name: 'Hold the line', say: 'No tricks yet. Learn your walls, your people and your specials.', answer: 'Anything you like.' },
   { name: 'Shield wall', w: 4, traits: ['shield'], img: 'orc', say: 'Many goblins and orcs carry shields that stop bolts, arrows and blades.', answer: 'Fire and blasts: Flame Tower, Meteor Spire, Alchemists.' },
   { name: 'Under the walls', w: 4, foe: 'digger', img: 'digger', say: 'Digger bands tunnel under your walls.', answer: 'Pits outside the wall stop them. Guards and towers inside catch the rest.' },
-  { name: 'They get up again', w: 4, traits: ['husk'], img: 'goblin', say: 'Most of the fallen rise once more.', answer: 'Burn them before they fall, or finish them while they are frozen.' },
-  { name: 'Nothing to strike', w: 4, foe: 'wraith', img: 'wraith', say: 'Wraith packs drift through walls, and bolts and blades barely hurt them.', answer: 'Magic: any attacking tower, your specials, Apprentices.' },
-  { name: 'The bone callers', w: 4, traits: ['caller'], foe: 'shaman', img: 'shaman', say: 'Shamans raise the fallen around them, again and again.', answer: 'Slay the shamans first. Aim your specials at them.' },
-  { name: 'From above', w: 4, foe: 'gargoyle', img: 'gargoyle', say: 'Gargoyles fly over walls and pits, and dive at your towers.', answer: 'Bolts, arrows and lightning: Archer Towers, Storm Obelisk, Far Sight.' },
-  { name: 'Walking fires', w: 4, traits: ['ember'], img: 'orc', say: 'Many enemies burn. Fire cannot hurt them, little else does, and they burn walls down faster.', answer: 'Frost puts them out: Frost Crystal, Frost Nova.' },
-  { name: 'Crystal skin', w: 4, traits: ['crystal'], img: 'goblin', say: 'Many enemies harden against whatever hit them last.', answer: 'A mix. Several different towers beat many of the same.' },
-  { name: 'Every age at once', w: 4, traits: ['shield', 'husk', 'ember', 'crystal', 'caller'], img: 'demon', say: 'Shields, restless dead, walking fires, crystal skin and wings, all together.', answer: 'Everything you have learned.' },
+  { name: 'They get up again', w: 4, traits: ['husk'], ward: { wizard: 0.12, people: 0.12 }, best: ['bulwark', 'elements'], img: 'goblin', say: 'Most of the fallen rise once more.', answer: 'Strong walls with Briar Walls, or fire and frost.' },
+  { name: 'Nothing to strike', w: 4, foe: 'wraith', ward: { wizard: 0.09, walls: 0.09, people: 0.9 }, best: ['elements', 'warband'], img: 'wraith', say: 'Wraith packs drift through walls, and bolts and blades barely hurt them.', answer: 'Magic: any attacking tower, your specials, Apprentices.' },
+  { name: 'The bone callers', w: 4, traits: ['caller'], siege: 3, ward: { walls: 0.05, people: 0.12, wizard: 1.8 }, best: ['barrage', 'elements'], foe: 'shaman', img: 'shaman', say: 'Shamans raise the fallen around them, again and again, and the dead tear walls down three times as fast.', answer: 'Far-reaching bolts, and specials aimed at the shamans.' },
+  { name: 'From above', w: 4, foe: 'gargoyle', ward: { walls: 0.12, magic: 0.12, wizard: 1.8 }, best: ['warband', 'barrage'], img: 'gargoyle', say: 'Gargoyles fly over walls and pits, and dive at your towers.', answer: 'Bolts and arrows: many archers in Archer Towers, Far Sight.' },
+  { name: 'Walking fires', w: 4, traits: ['ember'], ward: { wizard: 0.12, walls: 0.06, people: 0.9, magic: 4 }, best: ['elements', 'warband'], img: 'orc', say: 'Many enemies burn. Fire cannot hurt them, little else does, and they burn walls down faster.', answer: 'Frost puts them out: Frost Crystal, Frost Nova.' },
+  { name: 'Crystal skin', w: 4, traits: ['crystal'], best: [], img: 'goblin', say: 'Once one source has dealt half their health, most enemies harden against it.', answer: 'Two builds at once: wear two relic sets.' },
+  { name: 'Every age at once', w: 4, traits: ['shield', 'husk', 'ember', 'crystal', 'crystal', 'caller'], best: [], img: 'demon', say: 'Shields, restless dead, walking fires, crystal skin and wings, all together.', answer: 'Two builds at once: wear two relic sets.' },
 ];
 export const traitFor = (tier, wave, type) => { const R = RULES[tier - 1]; if (!R.traits || wave < R.w) return null; const l = R.traits.filter(k => TRAITS[k].who.includes(type)), k = l[Math.floor(Math.random() * l.length)]; return k && Math.random() < TRAITS[k].share ? k : null; };
 export const shareOf = (E, tier) => E.home && tier === E.t ? E.home : E.home2?.[0] === tier ? E.home2[1] : E.share; // more of them in the age that is about them
@@ -371,8 +380,8 @@ export const LANDS = [
 export const landName = t => LANDS[t - 1].name;
 // Tiers 1 to 3 climb steeply, because upgrades are still cheap. After that each tier asks for about 2 to 2.5 times the strength and pays about
 // 2.8 times the gold, which is what keeps every tier roughly as long as the one before. Check with FROM=<tier> SHOP=<levels> in tools/balance.mjs.
-export const tierHp = t => [0, 1, 9, 81, 250, 600, 1400, 3100, 6600, 13500, 27000][t];
-export const tierDmg = t => [0, 1, 6, 36, 90, 190, 400, 760, 1400, 2500, 4400][t];
+export const tierHp = t => [0, 1, 9, 81, 350, 1320, 3100, 8700, 33000, 34000, 54000][t]; // steeper from the fourth age, where the right build starts to matter
+export const tierDmg = t => [0, 1, 6, 36, 110, 305, 640, 1420, 3300, 4400, 6700][t];
 export const tierGold = t => [0, 1, 1.9, 3.2, 8, 22, 60, 165, 450, 1250, 3500][t];
 export const tierWave = t => t === 1 ? 40 : 60; // reach this wave to open the next tier. Tier 1 is the way in, so it is shorter
 
