@@ -60,6 +60,7 @@ export class Run {
   emit(e) { if (!this.cfg.quiet) this.fx.push(e); }
   fervor() { const l = this.card('phoenix'); return l && this.usedPhoenix ? D.PHOENIX.might(l) : 0; } // what the phoenix leaves behind
   card(id) { const l = this.cfg.cards[id]; return l ? D.CARDS[id].v(l) : 0; }
+  set(id) { return D.setPower(id, this.cfg.cards); } // 0 unless all three of its relics are worn
   weapon(id, track) { const w = this.cfg.weapons[id]; return w ? D.WEAPONS[id].tracks[track].val(w[track] || 0) * (track === 'cd' && this.twist.cd || 1) : 0; }
   level(id) { return Math.min(D.STATS[id].max, (this.cfg.shop[id] || 0) + this.lv[id]); }
   available(id) { const l = D.STATS[id].lock; return !l || this.cfg.unlocks.has(l); }
@@ -76,6 +77,7 @@ export class Run {
     S.crit += this.card('eye'); S.critMult += this.card('eye') * D.RELIC.crit;
     S.range *= 1 + this.card('glass'); S.aim *= 1 + this.card('glass') * D.RELIC.aim;
     S.multi += this.card('volley');
+    const wall = this.set('bulwark'); if (wall) { S.thorns *= 1 + D.SETS.bulwark.thorns * wall; S.masonry *= 1 + D.SETS.bulwark.stone * wall; } this.knit = wall * D.SETS.bulwark.mend;
     S.damage *= this.twist.damage || 1; S.range *= this.twist.range || 1;
     S.spell = S.damage * S.aim * (1 + Math.min(1, S.crit) * (S.critMult - 1) / 2); // the specials he casts: true aim and half the gain from overcharge count for them too
     let shrine = 0;
@@ -587,7 +589,7 @@ export class Run {
 
   hurt(e, dmg) {
     if (this.rebornT > 0) { if (!e.dead && !e.E.shoot) this.thorn(e); return; }
-    dmg *= D.CASTLE_HIT * (1 - this.S.armor); this.note('tower', e.type, Math.min(dmg, this.hp)); this.note('last', e.type, Math.min(dmg, this.hp)); this.hp -= dmg;
+    dmg *= D.castleHit(this.tier) * (1 - this.S.armor); this.note('tower', e.type, Math.min(dmg, this.hp)); this.note('last', e.type, Math.min(dmg, this.hp)); this.hp -= dmg;
     this.emit({ k: 'hurt' });
     if (!e.dead && !e.E.shoot) this.thorn(e);
     if (this.hp > 0 || this.over) return;
@@ -662,6 +664,7 @@ export class Run {
       this.rebornT -= dt; if (this.rebornT > D.PHOENIX.safe(this.card('phoenix')) - 0.5) for (const o of this.enemies) { const d = dist(o, WIZ) || 1; o.x += o.x / d * 160 * dt; o.y += o.y / d * 160 * dt; }
     }
     this.hp = Math.min(S.health, this.hp + S.regen * dt);
+    if (this.knit) for (const b of this.grid) if (b?.max && b.prog >= 1 && b.hp < b.max) b.hp = Math.min(b.max, b.hp + b.max * this.knit * dt);
     while (this.pending.length && this.pending[0].at <= this.waveT) { const p = this.pending.shift(), e = this.spawn(p.type); if (p.lamp) e.lamp = true; }
     if (!this.pending.length && !this.enemies.length) { this.endWave(); return; }
     if (this.waveT > D.WAVE_LIMIT) { this.endWave(); this.horn(); } // too slow: the next wave arrives on top

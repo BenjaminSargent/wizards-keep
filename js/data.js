@@ -1,7 +1,7 @@
 // All tunable game numbers live here. No drawing, no saving.
 export const SAVE_EVERY = 3; // seconds between saves during a siege
-export const VERSION = '1.73'; // shown in the game; tools/publish.sh raises it
-export const RELEASE = 73; // counts every update ever: cloud saves and file addresses compare this one
+export const VERSION = '1.74'; // shown in the game; tools/publish.sh raises it
+export const RELEASE = 74; // counts every update ever: cloud saves and file addresses compare this one
 
 // The world is a set of rings around the wizard's tower at (0, 0). Each ring is cut into slots about CS wide.
 // Slot 0 of a ring points north and they run clockwise. Cell 0 is the castle itself; buildable rings start at 2.
@@ -249,6 +249,11 @@ export const CARDS = {
   fury:    { name: 'Last Stand', img: 'bolt', rar: 2, v: l => 0.7 + 0.45 * l, d: v => `Your wizard hits ${fine(v * RELIC.calm)} harder, and ${fine(v * RELIC.loss)} more each time a wall, building or villager falls, up to ${fine(v)}, until the wave ends` },
   phoenix: { name: 'Phoenix', img: 'phoenix', rar: 2, v: l => l, d: l => `The first time the tower falls: back at full health, safe for ${+PHOENIX.safe(l).toFixed(1)}s, then +${pct(PHOENIX.might(l))} damage all siege` },
 };
+// Sets: three relics worn together wake a bonus, as strong as the weakest of the three (p is 1 when all are full).
+export const SETS = {
+  bulwark: { name: 'The Bulwark', img: 'up-thorns', of: ['heart', 'draught', 'chill'], thorns: 2, stone: 1, mend: 0.015, say: p => `Briar Walls bite ${pct(2 * p)} harder, walls and buildings are ${pct(p)} stronger, and they mend ${(1.5 * p).toFixed(1)}% of their strength a second.` },
+};
+export const setPower = (id, cards) => Math.min(...SETS[id].of.map(r => (cards[r] || 0) / 7)); // cards: the level of each relic being worn
 export const RARITY = ['Common', 'Rare', 'Epic'];
 export const RARITY_ODDS = [0.72, 0.23, 0.05];
 export const CARD_COPIES = [1, 2, 4, 7, 11, 16, 22]; // total copies needed for level 1..7
@@ -326,7 +331,7 @@ export const soft = (w, tier) => tier > 1 || w >= 10 ? 1 : 0.5 + 0.05 * w;
 export const waveMana = w => 1.3 + 0.04 * w;
 export const START_SUPPLIES = 45;
 
-export const CASTLE_HIT = 3; // enemies at the tower do real damage, so stop them at the walls
+export const castleHit = t => [3, 1.6, 0.9, 0.45][Math.min(t, 4) - 1]; // enemies at the tower do real damage, so stop them at the walls; later, when every blow is huge, the castle has to be able to take a few
 export const TIERS = 10;
 // What the horde wears in each age. set: the armour (sheets named goblin-iron and so on; enemies without one keep their own). dye: colour changes on top, first match wins:
 // [hue from, hue to, least colour, most colour, new hue, colour ×, light ×, never less colour than], hues in degrees; "least" and "most" are how strong the colour is, 0 to 1. kin: the same, but only for enemies that have no such armour.

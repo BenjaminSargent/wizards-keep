@@ -21,7 +21,7 @@ const EFFECTS = {
   multi: r => [['Targets when it triggers', r.S.multi > 1 ? `${1 + 2 * Math.floor(r.S.multi)} or ${3 + 2 * Math.floor(r.S.multi)}` : 3]],
   bounce: () => [['Extra enemies hit', 'up to 2']],
   drill: r => Object.values(D.JOBS).filter(J => J.mult && (!J.lock || r.cfg.unlocks.has(J.lock))).map(J => [J.one, `${fmt(r.S.damage * r.S.drill * J.mult)} every ${J.cd === 1 ? 'second' : J.cd + 's'}`]),
-  health: r => ['goblin', 'orc', 'troll'].map(t => [D.ENEMIES[t].name + ' hits to fall', fmt(Math.ceil(r.S.health / (blow(r, t) * D.CASTLE_HIT * (1 - r.S.armor))))]),
+  health: r => ['goblin', 'orc', 'troll'].map(t => [D.ENEMIES[t].name + ' hits to fall', fmt(Math.ceil(r.S.health / (blow(r, t) * D.castleHit(r.tier) * (1 - r.S.armor))))]),
   masonry: r => open(r, 'wall').map(id => [D.BUILD[id].name + ' strength', fmt(r.maxHp(id))]),
   grit: r => ['goblin', 'wolf', 'orc', 'archer'].map(t => [`${D.ENEMIES[t].name} hits, wave ${r.wave}`, hitsOnFolk(r, t)]),
   regen: r => [['Each bolt that hits mends', fmt(r.S.damage * r.S.aim * r.S.steal)], ['Full repair takes', r.S.regen > 0 ? fmt(r.S.health / r.S.regen) + 's of battle' : 'never']],
@@ -163,7 +163,7 @@ function card(r, id, home, copies, grown = 0) {
   const C = D.CARDS[id], l = D.cardLevel(copies), top = D.CARD_COPIES.length, rows = [['Level', `${l} of ${top}`], ['Found', copies + (copies === 1 ? ' time' : ' times')]];
   if (l < top) rows.push(['Next level at', D.CARD_COPIES[l] + ' found']);
   else rows.push(['Mastery', grown || 'None yet']);
-  return { title: C.name, img: C.img, desc: C.d(C.v(l + grown * D.MASTERY.step)), rows, more: Array.from({ length: top }, (_, i) => [`Level ${i + 1}${i + 1 === l && !grown ? ' (now)' : ''}`, C.d(C.v(i + 1))]), note: `${D.RARITY[C.rar]} relic. Works only while it is set by the crystal, from the start of your next siege.` };
+  return { title: C.name, img: C.img, desc: C.d(C.v(l + grown * D.MASTERY.step)), rows, more: Array.from({ length: top }, (_, i) => [`Level ${i + 1}${i + 1 === l && !grown ? ' (now)' : ''}`, C.d(C.v(i + 1))]), note: `${D.RARITY[C.rar]} relic.${Object.values(D.SETS).filter(s => s.of.includes(id)).map(s => ` Part of ${s.name}, with ${s.of.filter(r => r !== id).map(r => D.CARDS[r].name).join(' and ')}.`).join('')} Works only while it is set by the crystal, from the start of your next siege.` };
 }
 
 function job(r, id) {
@@ -179,7 +179,7 @@ function job(r, id) {
 }
 
 function enemy(r, e) {
-  const E = e.E, rows = [['Health', `${fmt(e.hp)} of ${fmt(e.max)}`], ['Hits the castle for', fmt(e.dmg * D.CASTLE_HIT * (1 - r.S.armor))], ['Hits walls for', fmt(e.dmg * E.siege * (1 - r.S.armor))], ['Hits people for', fmt(e.E.dmg * D.peopleHit(r.wave, r.tier))]];
+  const E = e.E, rows = [['Health', `${fmt(e.hp)} of ${fmt(e.max)}`], ['Hits the castle for', fmt(e.dmg * D.castleHit(r.tier) * (1 - r.S.armor))], ['Hits walls for', fmt(e.dmg * E.siege * (1 - r.S.armor))], ['Hits people for', fmt(e.E.dmg * D.peopleHit(r.wave, r.tier))]];
   const T = D.TRAITS[e.trait]; if (e.guard > 0) rows.splice(1, 0, ['Shield', `${fmt(e.guard)} of ${fmt(e.shield)}`]);
   const speed = E.spd > 40 ? 'Very fast' : E.spd > 22 ? 'Quick' : E.spd > 16 ? 'Steady' : 'Slow';
   return { title: e.lamp ? 'Lamp Thief' : T && e.trait !== 'caller' && !(e.trait === 'shield' && !(e.guard > 0)) ? `${T.name} ${E.name}` : T ? (e.trait === 'caller' ? T.name : E.name) : E.name, img: E.img, foe: true, desc: e.lamp ? `A goblin with one of the castle's lights. Defeat it to win back ${D.FEST.thief} flames.` : T && !(e.trait === 'shield' && !(e.guard > 0)) && !e.risen ? T.tell : E.tell || E.smash && 'Heads straight for the tower and breaks whatever is in the way.' || (E.shoot ? 'Shoots people, walls and towers as it advances, and the castle once close.' : 'Looks for a gap in your walls, and chases people caught outside.'),

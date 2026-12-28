@@ -128,7 +128,8 @@ const pages = {
     <p class="foot">${d.equip.length ? '' : 'Tap a relic to set it by the crystal. '}Only relics around the crystal work. Finding one again makes it stronger.</p>
     <button class="dig" data-act="draw" ${d.gems < D.CARD_COST || done ? 'disabled' : ''}><img src="assets/ruins.png" alt=""><span><b>${done ? 'Every relic is full' : 'Search the ruins'}</b><small>${done ? 'Relic mastery keeps them growing' : D.RARITY.map((r, i) => `${r} ${Math.round(D.RARITY_ODDS[i] * 100)}%`).join(' · ')}</small></span>${done ? '' : cur('gem', D.CARD_COST)}</button>
     ${masteryBtn()}${looksBtn()}
-    <div class="shelves">${Object.entries(D.CARDS).map(([id, C]) => relicHtml(id, C)).join('')}</div>`;
+    <div class="shelves">${Object.entries(D.CARDS).map(([id, C]) => relicHtml(id, C)).join('')}</div>
+    <h3>Relic sets</h3><p>Wear all three relics of a set together to wake its bonus. It is as strong as the weakest of the three.</p>${Object.keys(D.SETS).map(setRow).join('')}`;
   },
   arcana() {
     const d = meta.d, have = meta.specials(), all = Object.keys(D.WEAPONS), ids = [...all.filter(id => have[id]), ...later(all.filter(id => !have[id]), id => 'sp-' + id)];
@@ -230,6 +231,10 @@ function dailyCard() {
   modal(`<h2>${T.name}</h2><div class="felled"><img src="assets/${T.img}.png" alt=""><span>${T.say}</span></div><p>Today you fight in the ${D.landName(y.tier)}, with all your upgrades, relics and plan. You keep the gold you earn. Play it as often as you like, but each reward below can be won once. A new siege starts in ${h > 1 ? h + ' hours' : 'less than an hour'}.</p>
     ${D.DAILY.map((p, i) => `<div class="ms ${i < y.got ? 'got' : ''}"><small>Wave ${p.w}</small><span>${reward(p)}</span><span>${i < y.got ? '✓' : ''}</span></div>`).join('')}${y.best ? `<p><small>Best today: wave ${y.best}</small></p>` : ''}
     ${y.snap ? `<button class="btn gold big" data-act="dailyOn">Continue · wave ${y.snap.wave}</button><button class="btn" data-act="dailyGo">Start it again</button>` : '<button class="btn gold big" data-act="dailyGo">Begin</button>'}<button class="btn" data-act="close">Not now</button>`);
+}
+function setRow(k) {
+  const B = D.SETS[k], d = meta.d, p = D.setPower(k, Object.fromEntries(d.equip.map(id => [id, meta.relicPower(id)]))), could = D.setPower(k, Object.fromEntries(B.of.map(id => [id, meta.relicPower(id)])));
+  return `<div class="rset ${p ? 'on' : ''}"><div class="ptop"><b>${B.name}</b><small>${p ? 'Awake' : `${B.of.filter(id => d.equip.includes(id)).length} of 3 worn`}</small></div><span class="ics">${B.of.map(id => `<span class="${d.equip.includes(id) ? 'on' : ''}" data-info="card:${id}"><img src="assets/${D.CARDS[id].img}.png" alt=""><small>${D.CARDS[id].name}</small></span>`).join('')}</span><p>${B.say(p || could || 1)}</p>${p || could ? '' : '<small>With every relic at level 7</small>'}</div>`;
 }
 function relicHtml(id, C) {
   const n = meta.d.cards[id] || 0, l = D.cardLevel(n), need = D.CARD_COPIES[l];
