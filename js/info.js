@@ -144,7 +144,7 @@ function facts(r, id, b) { // b: the one standing on the map, if any
 }
 
 function spec(r, id, home) {
-  const W = D.WEAPONS[id], own = r.cfg.weapons[id], d = id === 'chain' ? r.S.damage : r.S.spell, w = k => W.tracks[k].val(own?.[k] || 0), more = [];
+  const W = D.WEAPONS[id], own = r.cfg.weapons[id], d = id === 'chain' ? r.S.damage * r.S.magic : r.S.spell, w = k => W.tracks[k].val(own?.[k] || 0), more = [];
   const rows = Object.entries(W.tracks).map(([k, T]) => { const l = own?.[k] || 0; return [`${T.name} · Lv ${l}`, T.f(T.val(l)) + (l < D.WEAPON_MAX ? ` → ${T.f(T.val(l + 1))}` : ' (max)')]; });
   if (['fireball', 'nova', 'meteor', 'vortex', 'chain'].includes(id)) more.push(['Kind of damage', D.KINDS[D.kindOf(id)]]);
   if (id === 'fireball') more.push(['Damage to each enemy', fmt(d * w('power'))]);

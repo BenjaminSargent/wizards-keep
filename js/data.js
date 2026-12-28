@@ -1,7 +1,7 @@
 // All tunable game numbers live here. No drawing, no saving.
 export const SAVE_EVERY = 3; // seconds between saves during a siege
-export const VERSION = '1.74'; // shown in the game; tools/publish.sh raises it
-export const RELEASE = 74; // counts every update ever: cloud saves and file addresses compare this one
+export const VERSION = '1.75'; // shown in the game; tools/publish.sh raises it
+export const RELEASE = 75; // counts every update ever: cloud saves and file addresses compare this one
 
 // The world is a set of rings around the wizard's tower at (0, 0). Each ring is cut into slots about CS wide.
 // Slot 0 of a ring points north and they run clockwise. Cell 0 is the castle itself; buildable rings start at 2.
@@ -56,7 +56,7 @@ export const keepFor = tier => KEEPS[LOOK[Math.max(1, Math.min(LOOK.length, tier
 export const PHOENIX = { safe: l => 4 + l, might: l => +(0.3 + 0.2 * l).toFixed(2) };
 export const spawnDist = land => (land + 5) * CS;
 
-const pct = v => (v * 100).toFixed(v < 0.1 ? 1 : 0) + '%';
+export const pct = v => (v * 100).toFixed(v < 0.1 ? 1 : 0) + '%';
 const fine = v => +(v * 100).toFixed(1) + '%'; // relics grow in small steps
 const num = v => fmt(v);
 
@@ -234,25 +234,33 @@ export const weaponCost = l => 2 + l * 2 + Math.floor(l * l / 3);
 
 // Cards: v(level) with level 1..7.
 // What some relics add besides their main number, as a share of it.
-export const RELIC = { stone: 0.5, tough: 1, might: 0.7, crit: 2, aim: 1.8, frail: 0.7, calm: 0.5, loss: 0.1 };
+export const RELIC = { stone: 0.5, tough: 1, might: 0.7, crit: 2, aim: 1.8, frail: 0.7, calm: 0.5, loss: 0.1, sand: 0.6, march: 0.25 };
 export const CARDS = {
   haste:   { name: 'Winged Boots', img: 'boots', rar: 0, v: l => 0.12 + 0.08 * l, d: v => `+${fine(v)} casting speed` },
   heart:   { name: 'Iron Heart', img: 'heart', rar: 0, v: l => 0.2 + 0.15 * l, d: v => `+${fine(v)} castle health, and buildings are ${fine(v * RELIC.stone)} stronger` },
   draught: { name: 'Healing Draught', img: 'potion', rar: 0, v: l => 0.25 + 0.2 * l, d: v => `Your people have ${fine(v * RELIC.tough)} more health and hit ${fine(v * RELIC.might)} harder, and +${fine(v)} Mending Stone` },
   eye:     { name: 'Keen Eye', img: 'target', rar: 0, v: l => 0.05 + 0.025 * l, d: v => `+${fine(v)} Focus, and overcharged bolts hit for ×${(v * RELIC.crit).toFixed(2)} more` },
   glass:   { name: 'Spyglass', img: 'spyglass', rar: 0, v: l => 0.05 + 0.04 * l, d: v => `+${fine(v)} range, and bolts and aimed specials hit ${fine(v * RELIC.aim)} harder` },
+  hourglass: { name: 'Hourglass', img: 'hourglass', rar: 0, v: l => 0.1 + 0.05 * l, d: v => `Specials recharge ${fine(v)} faster, and towers strike ${fine(v * RELIC.sand)} faster` },
   blades:  { name: 'Sharp Blades', img: 'sword', rar: 1, v: l => 0.15 + 0.1 * l, d: v => `+${fine(v)} damage` },
   volley:  { name: 'Volley', img: 'arrows', rar: 1, v: l => 0.2 + 0.16 * l, d: v => `+${fine(v)} Split Bolt chance. Past 100%, bolts can split again` },
   chill:   { name: 'Frost Aura', img: 'snow', rar: 1, v: l => Math.min(0.6, 0.08 + 0.04 * l), d: v => `Enemies in range move ${fine(v)} slower and take ${fine(v * RELIC.frail)} more damage from everything` },
+  prism:   { name: 'Prism', img: 'prism', rar: 1, v: l => 0.3 + 0.25 * l, d: v => `Towers and specials hit ${fine(v)} harder` },
+  warhorn: { name: 'War Horn', img: 'warhorn', rar: 1, v: l => 0.4 + 0.3 * l, d: v => `Your people hit ${fine(v)} harder and strike ${fine(v * RELIC.march)} faster` },
   sack:    { name: 'Coin Sack', img: 'sack', rar: 1, v: l => 0.15 + 0.1 * l, d: v => `+${fine(v)} gold` },
   tome:    { name: "Steward's Ledger", img: 'book', rar: 2, v: l => 0.15 + 0.1 * l, d: v => `+${fine(v)} supplies` },
   fury:    { name: 'Last Stand', img: 'bolt', rar: 2, v: l => 0.7 + 0.45 * l, d: v => `Your wizard hits ${fine(v * RELIC.calm)} harder, and ${fine(v * RELIC.loss)} more each time a wall, building or villager falls, up to ${fine(v)}, until the wave ends` },
   phoenix: { name: 'Phoenix', img: 'phoenix', rar: 2, v: l => l, d: l => `The first time the tower falls: back at full health, safe for ${+PHOENIX.safe(l).toFixed(1)}s, then +${pct(PHOENIX.might(l))} damage all siege` },
 };
-// Sets: three relics worn together wake a bonus, as strong as the weakest of the three (p is 1 when all are full).
+// Sets: three relics worn together wake a bonus, as strong as the weakest of the three (p is 1 when all are full). No relic is in two sets, so six places hold two sets; the Epics belong to none.
 export const SETS = {
+  barrage: { name: 'The Barrage', img: 'arrows', of: ['volley', 'haste', 'eye'], force: 0.3, say: p => `Your wizard's bolts hit another ${pct(0.3 * p)} harder.` },
   bulwark: { name: 'The Bulwark', img: 'up-thorns', of: ['heart', 'draught', 'chill'], thorns: 2, stone: 1, mend: 0.015, say: p => `Briar Walls bite ${pct(2 * p)} harder, walls and buildings are ${pct(p)} stronger, and they mend ${(1.5 * p).toFixed(1)}% of their strength a second.` },
+  elements: { name: 'The Elements', img: 'prism', of: ['prism', 'hourglass', 'glass'], force: 1.4, say: p => `Towers and specials hit another ${pct(1.4 * p)} harder.` },
+  warband: { name: 'The Warband', img: 'warhorn', of: ['warhorn', 'blades', 'sack'], force: 0.2, tough: 0.5, say: p => `Your people hit another ${pct(0.2 * p)} harder, can overcharge like your wizard's bolts, and have ${pct(p / 2)} more health.` },
 };
+export const UNION = 0.6; // two sets awake at once: everything hits this much harder, and the castle, buildings and people are as much tougher
+export const unionPower = cards => Object.keys(SETS).map(k => setPower(k, cards)).sort((a, b) => b - a)[1] || 0;
 export const setPower = (id, cards) => Math.min(...SETS[id].of.map(r => (cards[r] || 0) / 7)); // cards: the level of each relic being worn
 export const RARITY = ['Common', 'Rare', 'Epic'];
 export const RARITY_ODDS = [0.72, 0.23, 0.05];

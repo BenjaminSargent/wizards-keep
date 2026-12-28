@@ -69,7 +69,8 @@ export class Run {
     const old = this.S?.health, S = {};
     for (const id in D.STATS) S[id] = D.STATS[id].val(this.level(id)); // locked upgrades still have their starting value
     S.steal = D.siphon(this.level('regen')); S.aim = D.aim(this.level('range'));
-    S.damage *= (1 + this.card('blades')) * (1 + this.fervor());
+    const both = 1 + D.UNION * D.unionPower(this.cfg.cards); S.masonry *= both; S.health *= both; S.grit *= both;
+    S.damage *= (1 + this.card('blades')) * (1 + this.fervor()) * both;
     S.speed *= 1 + this.card('haste');
     S.health *= 1 + this.card('heart');
     S.masonry *= 1 + this.card('heart') * D.RELIC.stone;
@@ -77,6 +78,8 @@ export class Run {
     S.crit += this.card('eye'); S.critMult += this.card('eye') * D.RELIC.crit;
     S.range *= 1 + this.card('glass'); S.aim *= 1 + this.card('glass') * D.RELIC.aim;
     S.multi += this.card('volley');
+    S.magic = (1 + this.card('prism')) * (1 + D.SETS.elements.force * this.set('elements')); S.spell *= S.magic; // towers and specials
+    const band = this.set('warband'); S.drill *= (1 + this.card('warhorn')) * (1 + D.SETS.warband.force * band); S.grit *= 1 + D.SETS.warband.tough * band; this.band = band;
     const wall = this.set('bulwark'); if (wall) { S.thorns *= 1 + D.SETS.bulwark.thorns * wall; S.masonry *= 1 + D.SETS.bulwark.stone * wall; } this.knit = wall * D.SETS.bulwark.mend;
     S.damage *= this.twist.damage || 1; S.range *= this.twist.range || 1;
     S.spell = S.damage * S.aim * (1 + Math.min(1, S.crit) * (S.critMult - 1) / 2); // the specials he casts: true aim and half the gain from overcharge count for them too
@@ -168,10 +171,11 @@ export class Run {
   }
   of(type) { return this.towers.filter(b => b.type === type); } // the finished ones
   bannerAt(p, f) { let v = 0; for (const b of this.towers) if (b.type === 'banner' && b !== p && dist(b, p) < b.B.range) v = Math.max(v, f(b.lvl, this.cfg.towers.banner || 0) * (1 + (b.boost || 0))); return v; } // two banners do not add up
-  haste(p) { return 1 + this.bannerAt(p, D.bannerHaste) * (this.wardT > 0 ? D.WARD_HASTE : 1); }
+  haste(p) { return (1 + (p.job ? this.card('warhorn') * D.RELIC.march : this.card('hourglass') * D.RELIC.sand)) * this.cheer(p); }
+  cheer(p) { return 1 + this.bannerAt(p, D.bannerHaste) * (this.wardT > 0 ? D.WARD_HASTE : 1); }
   guarded(p) { return (1 - Math.min(0.65, this.bannerAt(p, D.bannerGuard))) * (this.wardT > 0 ? 1 - this.weapon('ward', 'power') : 1); } // share of damage that gets through
   link(type) { return 1 + D.LINK * (this.cfg.weapons[D.BUILD[type].with]?.power || 0); } // runes spent on a special also strengthen its tower
-  force(type, B, lvl) { return this.S.damage * B.mult * D.towerPower(lvl, this.cfg.towers[type] || 0) * this.link(type); }
+  force(type, B, lvl) { return this.S.damage * (B.kind === 'tower' ? this.S.magic : 1) * B.mult * D.towerPower(lvl, this.cfg.towers[type] || 0) * this.link(type); }
   echo(b) { return D.echoShare(b.lvl, this.cfg.towers[b.type] || 0, b.evo) * (1 + (b.boost || 0)); }
   forceOf(b) { return this.force(b.type, b.B, b.lvl) * (1 + (b.boost || 0)); }
   refund(c) { const b = this.grid[c]; let v = b.B.build; for (let l = 1; l < b.lvl; l++) v += D.upgradeCost(b.type, l); if (b.evo) v += D.evolveCost(b.type); return Math.floor(v * 0.5); }
@@ -288,12 +292,13 @@ export class Run {
     }
     return f.fear > 0 && (f.fear -= dt) > 0;
   }
+  blow() { return this.band && Math.random() < this.S.crit * this.band ? this.S.critMult : 1; } // the Warband's people overcharge too
   shoot(f, dt) { // archers, alchemists and apprentices
     const J = D.JOBS[f.job], up = f.at?.B.far ? f.at : null;
     f.t -= dt * this.haste(f); if (f.t > 0) return;
     const range = J.range * (up ? up.B.far : 1), e = this.nearest(f, range)[0]; f.aim = !!e; if (!e) return;
     f.t = J.cd; turn(f, e.x - f.x, e.y - f.y);
-    const from = up ? { x: up.x, y: up.y - 34 } : { x: f.x, y: f.y - 8 }, dmg = this.S.damage * this.S.drill * J.mult * this.skill(f) * (up ? this.might(up) : 1);
+    const from = up ? { x: up.x, y: up.y - 34 } : { x: f.x, y: f.y - 8 }, dmg = this.S.damage * this.blow() * this.S.drill * J.mult * this.skill(f) * (up ? this.might(up) : 1);
     if (J.blast) { const c = this.crowd(f, range) || e; this.shots.push({ k: 'shell', by: f.job, size: 13, small: true, ...from, tx: c.x, ty: c.y, t: 0, dur: 0.55, r: J.blast * (up?.B.wide || 1), dmg, burn: dmg * (up?.B.fire || 0), burnT: up?.B.fireT }); }
     else this.shots.push({ k: 'bow', by: f.job === 'bowman' ? 'bow' : f.job, ...from, e, spd: 260, dmg });
   }
@@ -380,7 +385,7 @@ export class Run {
       if (!e) { this.walk(f, p.x, p.y, dt); return; }
       if (dist(e, f) - e.E.r > J.range) { this.walk(f, e.x, e.y, dt); return; }
       f.moving = false; f.aim = true; turn(f, e.x - f.x, e.y - f.y);
-      if (f.t <= 0) { f.t = J.cd; this.emit({ k: 'jab', x: f.x, y: f.y - 5, to: { x: e.x, y: e.y } }); const hall = this.postNear('barracks', f); this.hit(e, this.S.damage * this.S.drill * J.mult * this.skill(f) * (hall ? this.might(hall) : 1), 'guard'); }
+      if (f.t <= 0) { f.t = J.cd; this.emit({ k: 'jab', x: f.x, y: f.y - 5, to: { x: e.x, y: e.y } }); const hall = this.postNear('barracks', f); this.hit(e, this.S.damage * this.blow() * this.S.drill * J.mult * this.skill(f) * (hall ? this.might(hall) : 1), 'guard'); }
       return;
     }
     if (this.walk(f, p.x + (f.n % 3 - 1) * 3, p.y, dt)) this.shoot(f, dt); else f.t -= dt;
@@ -634,10 +639,10 @@ export class Run {
   top(b) { return { x: b.x, y: b.y - (b.evo ? 22 : 10) }; } // where a tower's magic comes from
   storm(e) { // Stormcall (chain), from one of the wizard's bolts
     const o = this.of('obelisk'), sum = k => o.reduce((a, b) => a + b.B[k], 0);
-    this.chain(this.tip(), this.nearest(e, 60, 1, new Set([e]))[0] || e, this.weapon('chain', 'count') + sum('more'), this.S.damage * this.weapon('chain', 'power'), 'chain', 60 + Math.max(0, ...o.map(b => b.B.farther)));
+    this.chain(this.tip(), this.nearest(e, 60, 1, new Set([e]))[0] || e, this.weapon('chain', 'count') + sum('more'), this.S.damage * this.S.magic * this.weapon('chain', 'power'), 'chain', 60 + Math.max(0, ...o.map(b => b.B.farther)));
   }
   stormChance() { return this.weapon('chain', 'chance') + this.of('obelisk').reduce((a, b) => a + b.B.chance, 0); }
-  boltDamage() { return this.S.damage * this.S.aim * this.rage(); }
+  boltDamage() { return this.S.damage * this.S.aim * this.rage() * (1 + D.SETS.barrage.force * this.set('barrage')); }
   rage() { return 1 + this.card('fury') * Math.min(1, D.RELIC.calm + D.RELIC.loss * (this.wrath || 0)); } // Last Stand
   mourn(at) { // something of yours has fallen: Last Stand answers until the wave ends
     if (this.calm || !this.cfg.cards.fury) return;
@@ -883,7 +888,7 @@ export class Run {
   join(id, x, y) { // towers paired with this special take part
     const spots = [{ x, y }], w = k => this.weapon(id, k);
     for (const b of this.towers) if (b.B.with === id || b.B.with === '*') {
-      const B = b.B, dmg = this.S.damage * w('power') * this.echo(b); this.emit({ k: 'join', id, x: b.x, y: this.top(b).y });
+      const B = b.B, dmg = this.S.damage * this.S.magic * w('power') * this.echo(b); this.emit({ k: 'join', id, x: b.x, y: this.top(b).y });
       if (b.type === 'ballista') this.throwFire(b, x, y, dmg, w('size') * (b.evo ? 1.1 : 0.8));
       else if (b.type === 'frost') this.freeze(b, B.range * B.burst, w('dur'), dmg);
       else if (b.type === 'bombard') for (let i = 0; i < B.extra; i++) { const a = Math.random() * 6.3, d = Math.sqrt(Math.random()) * 60; this.callMeteor(b, x + Math.cos(a) * d, y + Math.sin(a) * d, dmg, 40, 0.1 + i * 0.22); }
@@ -904,7 +909,7 @@ export class Run {
       if (v.t <= 0 && v.collapse) { this.splash(v.x, v.y, v.r * 1.2, v.dmg * v.collapse, v.by); this.emit({ k: 'implode', x: v.x, y: v.y, r: v.r * 1.2 }); }
     }
     if (this.rifts.length) this.rifts = this.rifts.filter(v => v.t > 0);
-    const quick = dt * this.focus(); for (const id in this.cfg.weapons) if (this.timers[id] > 0) this.timers[id] -= quick;
+    const quick = dt * this.focus() * (1 + this.card('hourglass')); for (const id in this.cfg.weapons) if (this.timers[id] > 0) this.timers[id] -= quick;
     if (this.autoCast && (this.castT = (this.castT || 0) - dt) <= 0) {
       this.castT = 0.5;
       for (const id in this.cfg.weapons) if (this.ready(id)) {
