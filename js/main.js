@@ -238,7 +238,7 @@ function unionRow() { // two sets at once
 }
 function setRow(k) {
   const B = D.SETS[k], d = meta.d, p = D.setPower(k, Object.fromEntries(d.equip.map(id => [id, meta.relicPower(id)]))), could = D.setPower(k, Object.fromEntries(B.of.map(id => [id, meta.relicPower(id)])));
-  return `<div class="rset ${p ? 'on' : ''}"><div class="ptop"><b>${B.name}</b><small>${p ? 'Awake' : `${B.of.filter(id => d.equip.includes(id)).length} of 3 worn`}</small></div><span class="ics">${B.of.map(id => `<span class="${d.equip.includes(id) ? 'on' : ''}" data-info="card:${id}"><img src="assets/${D.CARDS[id].img}.png" alt=""><small>${D.CARDS[id].name}</small></span>`).join('')}</span><p>${B.say(p || could || 1)}</p>${p || could ? '' : '<small>With every relic at level 7</small>'}</div>`;
+  return `<div class="rset ${p ? 'on' : ''}"><div class="ptop"><b>${B.name}</b><small>${p ? 'Awake' : `${B.of.filter(id => d.equip.includes(id)).length} of 3 worn`}</small></div><span class="ics">${B.of.map(id => `<span ${d.cards[id] ? `class="${d.equip.includes(id) ? 'on' : ''}" data-info="card:${id}"` : 'class="unk"'}><img src="assets/${D.CARDS[id].img}.png" alt=""><small>${d.cards[id] ? D.CARDS[id].name : 'Not found yet'}</small></span>`).join('')}</span><p>${B.say(p || could || 1)}</p>${p || could ? '' : '<small>With every relic at level 7</small>'}</div>`;
 }
 function relicHtml(id, C) {
   const n = meta.d.cards[id] || 0, l = D.cardLevel(n), need = D.CARD_COPIES[l];
@@ -705,7 +705,7 @@ function showInfo(kind, v) {
 }
 function describe(kind, v) { // what a thing does, as a card
   const r = run || new Run({ ...meta.config(), quiet: true }), home = !run || run.planner;
-  const i = kind === 'spot' ? r.grid[v] && info.build(r, r.grid[v].type, r.grid[v]) : kind === 'build' ? info.build(r, v) : info[kind](r, v, home, meta.d.cards[v] || 0, meta.d.mastery[v] || 0); if (!i) return;
+  const i = kind === 'spot' ? r.grid[v] && info.build(r, r.grid[v].type, r.grid[v]) : kind === 'build' ? info.build(r, v) : info[kind](r, v, home, meta.d.cards[v] || 0, meta.d.mastery[v] || 0, meta.d.cards); if (!i) return;
   const table = rows => rows?.length ? `<dl>${rows.map(([a, b, c]) => `<div><dt>${a}</dt><dd>${b}${c ? `<small class="loft">${c}</small>` : ''}</dd></div>`).join('')}</dl>` : '';
   return `<div class="info">${i.img ? `<img src="${D.BUILD[i.img] ? icon(i.img) : i.foe ? face(dress(i.img, r.tier)) : i.img.startsWith('keep') ? portrait(i.img) : `assets/${i.img}.png`}" alt="">` : ''}<h2>${i.title}</h2></div><p>${i.desc}</p>${table(i.rows)}${table(i.more)}${i.note ? `<p>${i.note}</p>` : ''}`;
 }

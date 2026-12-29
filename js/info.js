@@ -159,11 +159,11 @@ function spec(r, id, home) {
   return { title: W.name, img: W.img, desc: W.desc + (h ? ` With a ${D.BUILD[h].name}: ${D.BUILD[h].joins}` : ''), rows, more, note: own ? 'Upgraded with runes between sieges, up to level 10.' + (W.passive ? '' : ' Cooldowns only run down during battle.') : 'Unlock: ' + lockText('sp-' + id) };
 }
 
-function card(r, id, home, copies, grown = 0) {
+function card(r, id, home, copies, grown = 0, found = {}) {
   const C = D.CARDS[id], l = D.cardLevel(copies), top = D.CARD_COPIES.length, rows = [['Level', `${l} of ${top}`], ['Found', copies + (copies === 1 ? ' time' : ' times')]];
   if (l < top) rows.push(['Next level at', D.CARD_COPIES[l] + ' found']);
   else rows.push(['Mastery', grown || 'None yet']);
-  return { title: C.name, img: C.img, desc: C.d(C.v(l + grown * D.MASTERY.step)), rows, more: Array.from({ length: top }, (_, i) => [`Level ${i + 1}${i + 1 === l && !grown ? ' (now)' : ''}`, C.d(C.v(i + 1))]), note: `${D.RARITY[C.rar]} relic.${Object.values(D.SETS).filter(s => s.of.includes(id)).map(s => ` Part of ${s.name}, with ${s.of.filter(r => r !== id).map(r => D.CARDS[r].name).join(' and ')}.`).join('')} Works only while it is set by the crystal, from the start of your next siege.` };
+  return { title: C.name, img: C.img, desc: C.d(C.v(l + grown * D.MASTERY.step)), rows, more: Array.from({ length: top }, (_, i) => [`Level ${i + 1}${i + 1 === l && !grown ? ' (now)' : ''}`, C.d(C.v(i + 1))]), note: `${D.RARITY[C.rar]} relic.${Object.values(D.SETS).filter(s => s.of.includes(id)).map(s => ` Part of ${s.name}, with ${s.of.filter(r => r !== id).map(r => found[r] ? D.CARDS[r].name : 'a relic you have not found yet').join(' and ').replace('a relic you have not found yet and a relic you have not found yet', 'two relics you have not found yet')}.`).join('')} Works only while it is set by the crystal, from the start of your next siege.` };
 }
 
 function job(r, id) {
