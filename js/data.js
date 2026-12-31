@@ -1,7 +1,7 @@
 // All tunable game numbers live here. No drawing, no saving.
 export const SAVE_EVERY = 3; // seconds between saves during a siege
-export const VERSION = '1.77'; // shown in the game; tools/publish.sh raises it
-export const RELEASE = 77; // counts every update ever: cloud saves and file addresses compare this one
+export const VERSION = '1.78'; // shown in the game; tools/publish.sh raises it
+export const RELEASE = 78; // counts every update ever: cloud saves and file addresses compare this one
 
 // The world is a set of rings around the wizard's tower at (0, 0). Each ring is cut into slots about CS wide.
 // Slot 0 of a ring points north and they run clockwise. Cell 0 is the castle itself; buildable rings start at 2.
@@ -334,6 +334,7 @@ export const RULES = [
 export const traitFor = (tier, wave, type) => { const R = RULES[tier - 1]; if (!R.traits || wave < R.w) return null; const l = R.traits.filter(k => TRAITS[k].who.includes(type)), k = l[Math.floor(Math.random() * l.length)]; return k && Math.random() < TRAITS[k].share ? k : null; };
 export const shareOf = (E, tier) => E.home && tier === E.t ? E.home : E.home2?.[0] === tier ? E.home2[1] : E.share; // more of them in the age that is about them
 export const bossOf = tier => ['boss', 'boss', 'king', 'king', 'lich', 'lich', 'dragon', 'dragon', 'demon', 'demon'][tier - 1];
+export const bossEase = (tier, wave) => tier === 2 && wave === 20 ? 0.6 : 1; // the first shielded boss worth the name stopped new players for hours
 export const NEWCOMERS = Object.keys(ENEMIES).filter(k => ENEMIES[k].share);
 export const CALLED_MAX = 10, BLAST = 32, STOMP_HIT = 0.6; // helpers a boss may have on the field, an imp's bomb, a stomp as a share of the blow
 export const MAX_SPEED = 5, EASE_TO = 2; // the speed button, and the speed for waves you have not reached before

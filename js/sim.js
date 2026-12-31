@@ -448,8 +448,13 @@ export class Run {
   // --- enemies --------------------------------------------------------------
   horn() { // the wave begins
     if (!this.calm) return;
-    this.calm = false; this.started = true; this.waveT = 0; this.wrath = 0; this.tally.last = {}; this.queueWave(); this.emit({ k: 'horn' });
+    this.calm = false; this.started = true; this.waveT = 0; this.wrath = 0; this.tally.last = {}; this.tally.shut = this.shut(); this.tally.fire = this.jobs.bomber > 0 || this.grid.some(b => b && (b.type === 'ballista' || b.type === 'bombard')); this.queueWave(); this.emit({ k: 'horn' });
     for (const f of this.folk) if (f.drop) { f.drop.by = null; f.drop = null; }
+  }
+  shut() { // is there no way in to the tower except through a wall or a building?
+    const seen = new Uint8Array(D.CELLS), todo = []; for (let c = 1; c < D.CELLS; c++) if (D.ring(c) === D.ring(D.CELLS - 1) && !this.solid(c)) { seen[c] = 1; todo.push(c); }
+    while (todo.length) for (const v of D.NEAR[todo.pop()]) { if (!v) return false; if (!seen[v] && !this.solid(v)) { seen[v] = 1; todo.push(v); } }
+    return true;
   }
   settled() { return !this.drops.length && !this.folk.some(f => f.mending) && !this.folk.some(f => f.load) && !this.grid.some(b => b && (b.prog < 1 || b.hp < b.max * 0.97)); }
   endWave() {
@@ -482,7 +487,7 @@ export class Run {
   }
 
   spawn(type, by) { // by: the boss who called it, or nobody
-    const E = D.ENEMIES[type], soft = D.soft(this.wave, this.tier), hp = E.hp * D.waveHp(this.wave) * D.tierHp(this.tier) * soft * (E.boss ? 1 : this.twist.hp || 1);
+    const E = D.ENEMIES[type], soft = D.soft(this.wave, this.tier) * (E.boss ? D.bossEase(this.tier, this.wave) : 1), hp = E.hp * D.waveHp(this.wave) * D.tierHp(this.tier) * soft * (E.boss ? 1 : this.twist.hp || 1);
     const F = D.fronts(this.wave), f = F[E.boss ? 0 : Math.floor(Math.random() * F.length)], d = D.spawnDist(this.S.land), a = (Math.random() - 0.5) * 2 * Math.min(110 / d, 0.5), c = Math.cos(a) * d, l = Math.sin(a) * d;
     this.enemies.push({ type, E, x: f.x * c + f.y * l, y: f.y * c + f.x * l, ox: (Math.random() - 0.5) * 18, oy: (Math.random() - 0.5) * 14, hp, max: hp,
       dmg: E.dmg * D.waveDmg(this.wave) * D.tierDmg(this.tier) * soft * (E.boss ? 1 : this.twist.dmg || 1), t: 0.4, wave: this.wave, slow: 0, weak: 0, flash: 0, ph: Math.random() * 40, dir: 0 });

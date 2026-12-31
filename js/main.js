@@ -362,9 +362,17 @@ function folkPanel() {
 const allIn = () => Object.values(run.inside).every(Boolean);
 // What makes this age different, and what to bring for it.
 const ruleCard = t => { const R = D.RULES[t - 1]; return !R.w ? '' : `<div class="rule"><img src="${face(dress(D.ENEMIES[R.img].img, t))}" alt=""><span><b>${R.name}</b><small>${R.say}</small>${R.ward ? `<small><b class="wd">${D.wardText(t)}</b></small>` : ''}<small><i>Bring:</i> ${R.answer}</small>${R.best?.length ? `<small><i>Relic sets:</i> ${D.setNames(t)}</small>` : ''}</span></div>`; };
+// After a fall in the ages before that: the wall, and in the Age of War something that breaks shields.
+function basics(R) {
+  const T = run.tally; if (run.hp > 0 || run.wave < R.w || run.wave >= D.tierWave(run.tier) || T.shut === undefined) return '';
+  const war = R.traits?.includes('shield'), open = !T.shut, cold = war && !T.fire;
+  const fire = 'Build a Flame Tower or Meteor Spire: three hits of fire or a blast break a shield.';
+  const [title, say, img] = open ? ['Close your wall', `Your wall had an opening when the last wave began, and the horde pours through a gap. Close it all the way around.${cold ? ' ' + fire : ''}`, 'palisade'] : cold ? ['Break their shields', `You had no fire or blasts. ${fire}`, 'ballista'] : ['Grow stronger', 'Your wall was closed. Raise Bolt Power first, then Masonry and Castle Health.', 'up-damage'];
+  return `<div class="rule advice"><img src="${D.BUILD[img] ? icon(img) : `assets/${img}.png`}" alt=""><span><b>${title}</b><small>${say}</small></span></div>`;
+}
 // After a fall in an age that asks for a certain build: what held, and what to try.
 function advice(e) {
-  const R = D.RULES[run.tier - 1]; if (!R.best || run.hp > 0 || run.wave < D.WARD[0] || run.wave >= D.tierWave(run.tier)) return '';
+  const R = D.RULES[run.tier - 1]; if (!R.best && R.w) return basics(R); if (!R.best || run.hp > 0 || run.wave < D.WARD[0] || run.wave >= D.tierWave(run.tier)) return '';
   const by = {}; let all = 0; for (const [k, v] of Object.entries(e.dealt || {})) { const s = D.sideOf(k); by[s] = (by[s] || 0) + v; all += v; } if (!all) return '';
   const [top, v] = Object.entries(by).sort((a, b) => b[1] - a[1])[0], share = Math.round(v / all * 100), who = D.SIDES[top], bad = R.ward?.[top] < 0.5, lone = !R.best.length && share > 60;
   const say = bad ? `${share}% of your damage came from ${who}, and this age shrugs most of that off. Try a build around ${D.setNames(run.tier)}.` : lone ? `${share}% of your damage came from ${who}. Enemies here harden against a single source, so build around two.` : R.best.length ? `Builds around ${D.setNames(run.tier)} do best in this age.` : 'Two relic sets worn together do best in this age.';
